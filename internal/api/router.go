@@ -24,6 +24,7 @@ type Deps struct {
 	Auth        *service.AuthService
 	Hosts       *service.HostService
 	Credentials *service.CredentialService
+	Plugins     *service.PluginService
 	Metrics     *metrics.Registry
 	WebFS       fs.FS
 	Version     string
@@ -95,6 +96,13 @@ func NewRouter(d Deps) *gin.Engine {
 	credWrite.POST("/credentials", credH.Create)
 	credWrite.PATCH("/credentials/:id", credH.Update)
 	credWrite.DELETE("/credentials/:id", credH.Delete)
+
+	pluginH := &PluginHandler{plugins: d.Plugins}
+	authed.GET("/plugins", pluginH.List)
+	authed.GET("/plugins/:name/:version", pluginH.Get)
+	authed.GET("/plugins/:name/:version/params-schema", pluginH.Schema)
+	authed.GET("/plugins/:name/:version/topologies", pluginH.Topologies)
+	authed.POST("/plugins/reload", RequireRole(store.RoleAdmin), pluginH.Reload)
 
 	authed.GET("/system/info", func(c *gin.Context) {
 		ok(c, gin.H{

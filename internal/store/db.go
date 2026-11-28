@@ -28,6 +28,7 @@ type Store struct {
 	Credentials *CredentialRepo
 	Hosts       *HostRepo
 	KnownHosts  *KnownHostRepo
+	Plugins     *PluginRepo
 }
 
 // Open 建立数据库连接并完成迁移。
@@ -46,6 +47,7 @@ func Open(cfg *config.Config) (*Store, error) {
 	s.Credentials = &CredentialRepo{db: gdb}
 	s.Hosts = &HostRepo{db: gdb}
 	s.KnownHosts = &KnownHostRepo{db: gdb}
+	s.Plugins = &PluginRepo{db: gdb}
 	return s, nil
 }
 
