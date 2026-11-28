@@ -672,6 +672,7 @@ plugins:
     publicKeyFile: ""
 
 executor:
+  mode: ssh               # ssh | fake（内存模拟，用于本地演示与集成测试）
   maxParallelHosts: 20
   maxConcurrentTasks: 4
   ssh:
@@ -679,6 +680,9 @@ executor:
     keepalive: 30s
     maxConnPerHost: 3
     idleTimeout: 5m
+  fake:
+    latency: 0s           # 模拟每条命令耗时，便于观察进度
+    seed: 0
 
 log:
   level: info

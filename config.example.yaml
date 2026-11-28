@@ -1,0 +1,75 @@
+# MWDeploy 配置示例
+# 复制为 config.yaml 后按需修改；所有项均可用环境变量覆盖，见文件末尾。
+
+server:
+  addr: ":8080"
+  readTimeout: 30s
+  writeTimeout: 60s
+  corsOrigins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"
+
+database:
+  # sqlite（默认，免外部依赖）或 mysql
+  driver: sqlite
+  dsn: "./data/mwdeploy.db"
+  # MySQL 示例：
+  # driver: mysql
+  # dsn: "user:pass@tcp(127.0.0.1:3306)/mwdeploy?charset=utf8mb4&parseTime=True&loc=Local"
+  maxOpenConns: 20
+  maxIdleConns: 5
+
+auth:
+  # 留空则由主密钥派生 JWT 签名密钥
+  jwtSecret: ""
+  tokenTTL: 8h
+  bootstrapAdmin:
+    username: admin
+    # 留空则首次启动生成随机密码并打印到日志
+    password: ""
+
+plugins:
+  dir: "./examples/plugins"
+  watch: true
+  trust:
+    enabled: false          # 开启后校验 checksums.txt
+    publicKeyFile: ""       # 配置后用 Ed25519 校验 checksums.txt.sig
+    requireChecksums: false
+
+executor:
+  # ssh：直连目标主机；fake：内存模拟，用于本地演示与测试
+  mode: ssh
+  maxParallelHosts: 20
+  maxConcurrentTasks: 4
+  defaultTimeout: 300s
+  ssh:
+    connectTimeout: 10s
+    keepalive: 30s
+    maxConnPerHost: 3
+    idleTimeout: 5m
+    maxOutputBytes: 1048576
+  fake:
+    latency: 0s
+    seed: 0
+
+log:
+  level: info
+  format: text
+  persistDebug: false
+  maxTaskLogBytes: 2097152
+
+security:
+  masterKeyEnv: MWDEPLOY_MASTER_KEY
+  masterKeyFile: "./data/master.key"
+  auditRetentionDays: 180
+  logRetentionDays: 30
+
+# 常用环境变量覆盖：
+#   MWDEPLOY_SERVER_ADDR=:9000
+#   MWDEPLOY_DATABASE_DRIVER=mysql
+#   MWDEPLOY_DATABASE_DSN="user:pass@tcp(host:3306)/mwdeploy?..."
+#   MWDEPLOY_PLUGINS_DIR=/var/lib/mwdeploy/plugins
+#   MWDEPLOY_EXECUTOR_MODE=fake
+#   MWDEPLOY_LOG_LEVEL=debug
+#   MWDEPLOY_MASTER_KEY=<base64 32 字节>
+#   MWDEPLOY_ADMIN_PASSWORD=<初始管理员密码>

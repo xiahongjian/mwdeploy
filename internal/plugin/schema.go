@@ -161,7 +161,11 @@ func (s *ParamSchema) Apply(input map[string]any) (map[string]any, []Issue) {
 		v, exists := out[name]
 		if !exists || v == nil {
 			if p.HasDefault {
-				out[name] = p.Default
+				if converted, cerr := p.coerce(p.Default); cerr == nil {
+					out[name] = converted
+				} else {
+					out[name] = p.Default
+				}
 			}
 			continue
 		}

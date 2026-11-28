@@ -4,7 +4,7 @@
 
 平台不硬编码任何中间件逻辑，**所有中间件能力由声明式部署包（插件）提供**：新增一个中间件 = 新增一个目录，平台代码零改动。
 
-> **当前状态**：设计阶段。本仓库只包含设计文档与示例插件包，不含业务代码。
+> **当前状态**：M1–M3 已实现并通过端到端验证（Go 后端 + React 控制台 + 单二进制内嵌前端）：插件热加载与校验、七阶段编排、幂等与续跑、实时日志、RBAC、凭据加密、Prometheus 指标均已可用。M4（五类中间件在真实主机上的打磨）与 M5（生产化交付）仍在推进。
 
 ---
 
@@ -44,6 +44,39 @@ precheck → baseline → install → configure → start → cluster → verify
 
 ---
 
+## 快速开始
+
+```bash
+# 1) 直接运行（前端已内嵌到二进制）
+go run ./cmd/mwdeploy --config config.example.yaml
+# 浏览器打开 http://localhost:8080
+# 首次启动会在日志中打印 admin 的初始密码（也可用 MWDEPLOY_ADMIN_PASSWORD 指定）
+
+# 2) 假执行器模式：无需真实主机即可完整演示
+MWDEPLOY_EXECUTOR_MODE=fake MWDEPLOY_ADMIN_PASSWORD=admin12345 \
+  go run ./cmd/mwdeploy --addr :8080
+```
+
+演示路径：登录 → 「系统设置 / 凭据管理」新建凭据 → 「主机」添加 3 台主机（fake 模式下会返回模拟 facts）→ 「中间件目录」选择 Redis 哨兵 → 选择 3 台主机 → 填参数 → 创建实例 → 「开始部署」→ 在任务详情页查看阶段进度、步骤表与实时日志。
+
+```bash
+# 前端开发模式（热更新，/api 代理到 :8080）
+cd web && npm install && npm run dev
+
+# 一键构建（Windows）
+./build.ps1
+# 一键构建（Linux/macOS）
+make build
+
+# 测试与插件校验
+go test ./... -count=1
+go run ./cmd/mwdeploy plugin validate ./examples/plugins/redis
+```
+
+> 配置项见 `config.example.yaml`；假执行器仅用于演示与测试，真实部署请使用 `executor.mode: ssh`。
+
+---
+
 ## 文档索引
 
 | 文档 | 内容 | 读者 |
@@ -63,21 +96,24 @@ precheck → baseline → install → configure → start → cluster → verify
 
 ```text
 deploy/
-├── README.md
-├── docs/
-│   ├── 01-architecture.md
-│   ├── 02-plugin-spec.md
-│   ├── 03-host-baseline.md
-│   ├── 04-data-model-api.md
-│   ├── 05-deploy-workflows.md
-│   └── 06-roadmap-risk.md
-└── examples/plugins/
-    ├── README.md
-    ├── redis/          # 最完整参考：单机 + 主从哨兵
-    ├── mysql/          # 单机 + InnoDB Cluster（Shell + Router）
-    ├── nginx/          # 单机 + Keepalived VIP
-    ├── rabbitmq/       # 单机 + 集群
-    └── elasticsearch/  # 单机 + 集群
+├── cmd/mwdeploy/            # 服务入口 + plugin validate CLI
+├── internal/
+│   ├── api/                 # 路由、中间件、处理器
+│   ├── service/             # 主机、凭据、插件、实例、任务用例
+│   ├── plugin/              # 清单解析、四层校验、注册表热加载
+│   ├── engine/              # Planner、Runner、动作执行、变量与表达式
+│   ├── executor/            # SSH/SFTP 执行器、facts 采集、假执行器
+│   ├── baseline/            # 10 个系统基线模块
+│   ├── template/            # 模板渲染与自定义函数
+│   ├── store/               # GORM 模型与仓储
+│   ├── ws/                  # 事件总线与 WebSocket
+│   └── webfs/               # 内嵌前端静态资源
+├── web/                     # React + TS + AntD 控制台
+├── docs/                    # 设计文档（1–6）
+├── examples/plugins/        # 5 个示例插件包
+├── config.example.yaml
+├── Makefile / build.ps1
+└── README.md
 ```
 
 ---

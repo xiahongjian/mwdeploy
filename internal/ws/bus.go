@@ -175,6 +175,16 @@ func (b *Bus) TaskChanged(ctx context.Context, task *store.Task) {
 		if b.metrics != nil {
 			b.metrics.TaskFinished.WithLabelValues(task.Type, task.Status).Inc()
 		}
+		// 终态时同步实例状态，便于列表页直接展示
+		clusterStatus := store.ClusterStatusFailed
+		if task.Status == store.TaskStatusSucceeded {
+			clusterStatus = store.ClusterStatusRunning
+		}
+		ctxBg, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := b.store.Clusters.UpdateStatus(ctxBg, task.ClusterID, clusterStatus); err != nil {
+			b.log.Warn("更新实例状态失败", "clusterId", task.ClusterID, "error", err)
+		}
 	}
 }
 

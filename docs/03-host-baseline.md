@@ -231,7 +231,7 @@ LC_ALL=C LANG=C <sudo 前缀> /bin/sh -c '<rendered command>'
 
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- | --- |
-| `entries` | []string | 是 | — | `"<ip> <hostname> [alias...]"` 行数组，通常用 `{{ cluster.hostsEntries }}` |
+| `entries` | []string | 是 | — | `"<ip> <hostname> [alias...]"` 行数组，通常用 `{{ .cluster.hostsEntries }}` |
 | `file` | string | 否 | `/etc/hosts` | 目标文件 |
 | `removeStale` | bool | 否 | true | 清理标记块内的旧内容 |
 
@@ -408,7 +408,7 @@ net.ipv4.tcp_fin_timeout = 15
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- | --- |
 | `state` | string | 是 | — | `stopped`（关闭）\| `open-ports`（放行端口）\| `keep`（不动） |
-| `ports` | string 或 []string | 否 | — | `"6379/tcp,26379/tcp"` 或 `{{ cluster.openPorts }}` |
+| `ports` | string 或 []string | 否 | — | `"6379/tcp,26379/tcp"` 或 `{{ .cluster.openPorts }}` |
 | `zone` | string | 否 | 默认 zone | 如 `public` |
 | `richRules` | []string | 否 | — | 预留 |
 

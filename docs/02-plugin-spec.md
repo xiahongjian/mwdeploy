@@ -145,7 +145,7 @@ software:
       stripComponents: 1
       build:                          # tarball 且需编译时
         enabled: true
-        command: "make -j{{ cluster.cpuCores }}"
+        command: "make -j{{ .cluster.cpuCores }}"
         timeout: 1800s
 ```
 
@@ -465,7 +465,7 @@ retry:
 
 ## 7. 动作（Action）
 
-动作是步骤内唯一可执行的单元，共 8 种。
+动作是步骤内唯一可执行的单元，共 8 种。所有动作都支持通用字段 `when`（条件表达式）与 `name`（展示名）。
 
 ### 7.1 `command` —— 远端命令
 
@@ -476,8 +476,8 @@ retry:
   sudo: true
   dir: /tmp
   env:
-    REDIS_PORT: "{{ cluster.ports.client }}"
-  stdin: "{{ params.password }}"          # 敏感数据用 stdin，不进命令行
+    REDIS_PORT: "{{ .cluster.ports.client }}"
+  stdin: "{{ .params.password }}"          # 敏感数据用 stdin，不进命令行
   timeout: 60s
   ignoreExitCode: false
   expect:
@@ -499,9 +499,11 @@ retry:
 | `expect` | object | 否 | — | 结果断言，见下表 |
 | `redactStdin` | bool | 否 | true | stdin 不出现在日志 |
 
-`expect` 字段：`exitCode`（int）、`stdoutContains`（string）、`stdoutMatches`（正则）、`stderrNotMatches`（正则）。
+`expect` 字段：`exitCode`（int）、`stdoutContains`（string）、`stdoutMatches`（正则）、`stderrContains`（string）、`stderrNotMatches`（正则）。
 
-> **命令书写约束**：① 不使用交互式命令（`vi`、`top`）；② 所有变量插值必须用 `quote` 函数包裹字符串参数，如 `mkdir -p {{ params.dataDir | quote }}`；③ 依赖 `&&` 串联以保证失败短路；④ 禁止 `sudo sh -c 'curl ... | bash'`（校验器会告警）。
+> 所有动作都支持通用字段 `when`（条件表达式，为 false 时跳过该动作），用于同一插件内按角色差异化执行，例如仅在主节点通过 VIP 发起探测。
+
+> **命令书写约束**：① 不使用交互式命令（`vi`、`top`）；② 所有变量插值必须用 `quote` 函数包裹字符串参数，如 `mkdir -p {{ .params.dataDir | quote }}`；③ 依赖 `&&` 串联以保证失败短路；④ 禁止 `sudo sh -c 'curl ... | bash'`（校验器会告警）。
 
 ### 7.2 `script` —— 上传并执行脚本
 
@@ -510,7 +512,7 @@ retry:
   name: 编译安装 Redis
   src: scripts/install-redis.sh
   interpreter: /bin/bash
-  args: ["{{ software.version }}", "{{ params.installDir }}"]
+  args: ["{{ .software.version }}", "{{ .params.installDir }}"]
   sudo: true
   timeout: 1800s
   cleanup: true
@@ -547,12 +549,12 @@ echo "[mwdeploy] downloading redis ${VERSION}"
 ```yaml
 - type: upload
   name: 分发安装包
-  src: "files/redis-{{ software.version }}.tar.gz"
-  dst: "/tmp/mwdeploy/redis-{{ software.version }}.tar.gz"
+  src: "files/redis-{{ .software.version }}.tar.gz"
+  dst: "/tmp/mwdeploy/redis-{{ .software.version }}.tar.gz"
   mode: "0644"
   owner: root:root
   backup: false
-  checksum: "{{ software.sha256 }}"
+  checksum: "{{ .software.sha256 }}"
   createDirs: true
 ```
 
@@ -580,7 +582,7 @@ echo "[mwdeploy] downloading redis ${VERSION}"
   owner: redis:redis
   backup: true
   keepBackups: 5
-  validate: "redis-server {{ params.installDir }}/etc/redis.conf --test-memory 1 >/dev/null 2>&1 || true"
+  validate: "redis-server {{ .params.installDir }}/etc/redis.conf --test-memory 1 >/dev/null 2>&1 || true"
   skipIfUnchanged: true
 ```
 
@@ -615,8 +617,8 @@ echo "[mwdeploy] downloading redis ${VERSION}"
   name: 等待端口监听
   until: port            # port | process | file | command | cluster
   params:
-    host: "{{ node.ip }}"
-    port: "{{ cluster.ports.client }}"
+    host: "{{ .node.ip }}"
+    port: "{{ .cluster.ports.client }}"
   interval: 2s
   timeout: 120s
 ```
@@ -674,25 +676,50 @@ steps:
     scope: {targets: all, order: parallel, concurrency: 20}
     check:
       type: command
-      run: "test -f /etc/mwdeploy/baseline.done && grep -q '{{ cluster.id }}' /etc/mwdeploy/baseline.done"
+      run: "test -f /etc/mwdeploy/baseline.done && grep -q '{{ .cluster.id }}' /etc/mwdeploy/baseline.done"
     actions:
-      - {type: baseline, module: hosts,     params: {entries: "{{ cluster.hostsEntries }}"}}
+      - {type: baseline, module: hosts,     params: {entries: "{{ .cluster.hostsEntries }}"}}
       - {type: baseline, module: selinux,   params: {state: disabled}}
       - {type: baseline, module: swap,      params: {enabled: false}}
       - {type: baseline, module: ulimit,    params: {nofile: 65535, nproc: 65535}}
-      - {type: baseline, module: sysctl,    params: {profile: "{{ params.sysctlProfile }}"}}
+      - {type: baseline, module: sysctl,    params: {profile: "{{ .params.sysctlProfile }}"}}
       - {type: baseline, module: thp,       params: {state: never}}
-      - {type: baseline, module: firewalld, params: {state: stopped_or_open, ports: "{{ cluster.openPorts }}"}}
+      - {type: baseline, module: firewalld, params: {state: stopped_or_open, ports: "{{ .cluster.openPorts }}"}}
       - {type: baseline, module: chrony,    params: {ensureSynced: true}}
     verify:
       - type: assert
         expr: 'facts.selinux != "enforcing" || params.selinuxMode == "keep"'
-        message: "SELinux 未关闭，请检查 {{ node.ip }}"
+        message: "SELinux 未关闭，请检查 {{ .node.ip }}"
 ```
 
 ---
 
 ## 8. 变量命名空间
+
+### 8.0 模板语法（必读）
+
+插件中的命令、配置模板、`message` 等文本均按 Go `text/template` 语法渲染，**访问变量必须带 `.` 前缀**：
+
+```gotemplate
+port {{ .cluster.ports.client }}
+requirepass {{ .params.password | quote }}
+
+{{- range .params.upstreamServers }}
+server {{ . }} max_fails=3;
+{{- end }}
+
+{{- if eq .node.role "replica" }}
+replicaof {{ .cluster.primaryIp }} {{ .cluster.ports.client }}
+{{- end }}
+```
+
+| 规则 | 说明 |
+| --- | --- |
+| `.` 前缀 | `{{ params.password }}` 会被解析为函数调用并报 `function "params" not defined`，必须写 `{{ .params.password }}` |
+| 关键字后同样需要 | `{{ if eq .node.role "replica" }}`、`{{ range .params.backends }}` |
+| 缺失即失败 | 渲染开启 `missingkey=error`，未定义变量直接失败，不会静默输出空值 |
+| 残留检测 | 渲染结果中若仍含 `{{`，整步失败，避免半渲染产物落盘 |
+| 引号 | 字符串进入 shell 必须用 `quote`（单引号转义），如 `mkdir -p {{ .params.dataDir | quote }}` |
 
 ### 8.1 全局变量表
 
@@ -709,7 +736,7 @@ steps:
 | `secrets.*` | 由 `secretRef` 声明的敏感变量 | — | 日志恒为 `******` |
 | `result.*` | 上一个动作结果：`exitCode`、`stdout`、`stderr`、`durationMs` | `result.exitCode` | 仅 `verify`/`assert` 可见 |
 
-> 变量在渲染前后各做一次**未知变量检测**：任何渲染后仍含 `{{ ... }}` 的产物直接失败，避免 `maxmemory {{ params.maxmemory }}` 这类静默错误落盘。
+> 变量在渲染前后各做一次**未知变量检测**：任何渲染后仍含 `{{ ... }}` 的产物直接失败，避免 `maxmemory {{ .params.maxmemory }}` 这类静默错误落盘。
 
 ### 8.2 内置派生变量（`cluster.*` 计算规则）
 
@@ -769,7 +796,7 @@ health:
     timeout: 10s
     check:
       type: command
-      run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} -a {{ params.password | quote }} --no-auth-warning PING"
+      run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.client }} -a {{ .params.password | quote }} --no-auth-warning PING"
       expect: {stdoutContains: PONG}
     severity: critical            # critical | warning
 
@@ -778,8 +805,8 @@ health:
     scope: {targets: role:sentinel}
     check:
       type: command
-      run: "redis-cli -p {{ cluster.ports.sentinel }} SENTINEL get-master-addr-by-name {{ cluster.name }}"
-      expect: {stdoutContains: "{{ cluster.primaryIp }}"}
+      run: "redis-cli -p {{ .cluster.ports.sentinel }} SENTINEL get-master-addr-by-name {{ .cluster.name }}"
+      expect: {stdoutContains: "{{ .cluster.primaryIp }}"}
     severity: critical
 ```
 
@@ -927,7 +954,7 @@ health:
     rolling: true
     check:
       type: command
-      run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ node.ip }}:{{ cluster.ports.http }}/healthz"
+      run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ .node.ip }}:{{ .cluster.ports.http }}/healthz"
       expect: {stdoutMatches: "^200$"}
     severity: critical
 reserved: {}

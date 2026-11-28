@@ -1,0 +1,25 @@
+phase: cluster
+steps:
+  - id: scoped-by-role
+    name: 按角色执行
+    scope:
+      targets: role:replica
+      order: serial
+    check:
+      type: command
+      run: "true"
+    actions:
+      - type: command
+        run: "echo role"
+
+  - id: scoped-by-index
+    name: 按下标执行
+    scope:
+      targets: [0, 2]
+      order: parallel
+    check:
+      type: command
+      run: "true"
+    actions:
+      - type: command
+        run: "echo index"
