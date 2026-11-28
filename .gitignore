@@ -26,3 +26,6 @@ master.key
 .vscode/
 *.swp
 .DS_Store
+
+# 本地计划与工作目录
+.codebuddy/
