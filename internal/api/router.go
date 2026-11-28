@@ -151,6 +151,9 @@ func NewRouter(d Deps) *gin.Engine {
 			fail(c, errs.NotFound("资源不存在"))
 			return
 		}
+		// Gin 在进入 NoRoute 前已把状态码记为 404，这里显式改回 200，
+		// 否则单页应用的所有路由都会返回 404。
+		c.Status(http.StatusOK)
 		spa.ServeHTTP(c.Writer, c.Request)
 	})
 

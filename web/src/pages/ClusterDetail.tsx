@@ -1,0 +1,251 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  App as AntdApp,
+  Button,
+  Card,
+  Col,
+  Descriptions,
+  Popconfirm,
+  Row,
+  Space,
+  Table,
+  Tag,
+} from 'antd'
+import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Play, RefreshCw, Trash2 } from 'lucide-react'
+import dayjs from 'dayjs'
+import { api, errorText } from '../api/client'
+import type { ClusterDetail as ClusterDetailType, Page, Task } from '../api/types'
+import StatusBadge from '../components/StatusBadge'
+import EmptyState from '../components/EmptyState'
+import { brand } from '../theme'
+
+export default function ClusterDetail() {
+  const { id } = useParams()
+  const clusterId = Number(id)
+  const navigate = useNavigate()
+  const { message } = AntdApp.useApp()
+  const [data, setData] = useState<ClusterDetailType | null>(null)
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api.get<ClusterDetailType>(`/clusters/${clusterId}`)
+      setData(res.data)
+      const t = await api.get<Page<Task>>('/tasks', {
+        params: { clusterId, pageSize: 10 },
+      })
+      setTasks(t.data.items)
+    } catch (err) {
+      message.error(errorText(err))
+    }
+  }, [clusterId, message])
+
+  useEffect(() => {
+    if (!Number.isFinite(clusterId)) return
+    load()
+  }, [clusterId, load])
+
+  useEffect(() => {
+    if (!data) return
+    if (data.cluster.status !== 'deploying') return
+    const timer = setInterval(load, 3000)
+    return () => clearInterval(timer)
+  }, [data, load])
+
+  const deploy = async (type: 'deploy' | 'verify') => {
+    setBusy(true)
+    try {
+      const res = await api.post<{ taskId: number }>(`/clusters/${clusterId}/tasks`, { type })
+      message.success('任务已创建')
+      navigate(`/tasks/${res.data.taskId}`)
+    } catch (err) {
+      message.error(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    try {
+      await api.delete(`/clusters/${clusterId}`)
+      message.success('实例已删除')
+      navigate('/clusters')
+    } catch (err) {
+      message.error(errorText(err))
+    }
+  }
+
+  if (!data) {
+    return <Card size="small">正在加载实例…</Card>
+  }
+
+  const { cluster, nodes, params } = data
+  const paramEntries = Object.entries(params ?? {})
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card size="small" styles={{ body: { padding: 16 } }}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Button type="text" size="small" icon={<ArrowLeft size={16} />} onClick={() => navigate(-1)} />
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[16px] font-semibold" style={{ color: brand.text }}>
+                  {cluster.name}
+                </span>
+                <StatusBadge status={cluster.status} size="normal" />
+              </div>
+              <div className="mt-1 text-[12px]" style={{ color: brand.textMuted }}>
+                {cluster.pluginName} · {cluster.topology} · 软件 {cluster.softwareVersion} · {cluster.nodeCount} 节点
+              </div>
+            </div>
+          </div>
+          <Space>
+            <Button
+              type="primary"
+              icon={<Play size={14} />}
+              loading={busy}
+              onClick={() => deploy('deploy')}
+              disabled={cluster.status === 'deploying'}
+            >
+              开始部署
+            </Button>
+            <Button icon={<RefreshCw size={14} />} loading={busy} onClick={() => deploy('verify')}>
+              健康校验
+            </Button>
+            <Popconfirm
+              title="删除实例"
+              description="仅删除平台记录，不会卸载目标机上的中间件。"
+              onConfirm={remove}
+            >
+              <Button danger icon={<Trash2 size={14} />} />
+            </Popconfirm>
+          </Space>
+        </div>
+
+        <Descriptions
+          size="small"
+          className="mt-3"
+          column={{ xs: 1, sm: 2, md: 4 }}
+          items={[
+            { key: 'id', label: '实例 ID', children: `#${cluster.id}` },
+            { key: 'created', label: '创建时间', children: dayjs(cluster.createdAt).format('YYYY-MM-DD HH:mm') },
+            { key: 'updated', label: '更新时间', children: dayjs(cluster.updatedAt).format('YYYY-MM-DD HH:mm') },
+            {
+              key: 'task',
+              label: '最近任务',
+              children: cluster.lastTaskId ? (
+                <a onClick={() => navigate(`/tasks/${cluster.lastTaskId}`)}>#{cluster.lastTaskId}</a>
+              ) : (
+                '-'
+              ),
+            },
+          ]}
+        />
+      </Card>
+
+      <Row gutter={[16, 16]}>
+        <Col xs={24} xl={14}>
+          <Card size="small" title="节点" styles={{ body: { padding: 0 } }}>
+            <Table
+              rowKey="id"
+              size="small"
+              pagination={false}
+              dataSource={nodes}
+              columns={[
+                { title: '#', dataIndex: 'nodeIndex', width: 50 },
+                { title: '主机', render: (_, row) => row.host?.name ?? `#${row.hostId}`, width: 160 },
+                {
+                  title: 'IP',
+                  render: (_, row) => <span className="mono text-[12px]">{row.host?.ip ?? '-'}</span>,
+                  width: 140,
+                },
+                {
+                  title: '角色',
+                  dataIndex: 'roles',
+                  render: (roles: string[]) => (
+                    <span className="flex flex-wrap gap-1">
+                      {(roles?.length ? roles : ['-']).map((r) => (
+                        <Tag key={r} bordered={false} style={{ fontSize: 11 }}>
+                          {r}
+                        </Tag>
+                      ))}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </Card>
+
+          <Card size="small" title="实例参数" className="mt-4">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-2">
+              {paramEntries.length === 0 && <span className="text-[12px]">无参数</span>}
+              {paramEntries.map(([k, v]) => (
+                <div key={k} className="flex items-baseline justify-between gap-3 border-b py-1" style={{ borderColor: '#F1F5F9' }}>
+                  <span className="mono text-[11px]" style={{ color: brand.textMuted }}>
+                    {k}
+                  </span>
+                  <span className="mono truncate text-[12px]" style={{ color: brand.text, maxWidth: 260 }}>
+                    {String(v)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </Col>
+
+        <Col xs={24} xl={10}>
+          <Card size="small" title="任务历史" styles={{ body: { padding: 0 } }}>
+            <Table<Task>
+              rowKey="id"
+              size="small"
+              pagination={false}
+              dataSource={tasks}
+              columns={[
+                {
+                  title: '任务',
+                  dataIndex: 'id',
+                  width: 80,
+                  render: (v: number) => <span className="mono">#{v}</span>,
+                },
+                {
+                  title: '类型',
+                  dataIndex: 'type',
+                  width: 80,
+                  render: (t: string) => (t === 'deploy' ? '部署' : t === 'verify' ? '校验' : '续跑'),
+                },
+                {
+                  title: '状态',
+                  dataIndex: 'status',
+                  width: 100,
+                  render: (s: string) => <StatusBadge status={s} />,
+                },
+                {
+                  title: '时间',
+                  dataIndex: 'createdAt',
+                  render: (v: string) => (
+                    <span className="text-[12px]">{dayjs(v).format('MM-DD HH:mm')}</span>
+                  ),
+                },
+              ]}
+              locale={{
+                emptyText: (
+                  <EmptyState
+                    title="尚未执行部署"
+                    description="点击「开始部署」后，平台会按七个阶段依次执行并实时展示日志。"
+                  />
+                ),
+              }}
+              onRow={(row) => ({
+                onClick: () => navigate(`/tasks/${row.id}`),
+                style: { cursor: 'pointer' },
+              })}
+            />
+          </Card>
+        </Col>
+      </Row>
+    </div>
+  )
+}
