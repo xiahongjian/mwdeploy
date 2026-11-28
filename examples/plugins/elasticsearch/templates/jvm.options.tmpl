@@ -1,8 +1,8 @@
 ## managed-by: mwdeploy
 ## 堆大小固定，禁止动态调整（避免运行期扩容导致长时间 GC）
 
--Xms{{ params.heapSize }}
--Xmx{{ params.heapSize }}
+-Xms{{ .params.heapSize }}
+-Xmx{{ .params.heapSize }}
 
 -XX:+UseG1GC
 -XX:G1HeapRegionSize=16m

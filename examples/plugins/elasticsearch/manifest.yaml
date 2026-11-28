@@ -100,7 +100,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health?wait_for_status=yellow&timeout=10s' | grep -o '\"status\":\"[a-z]*\"'"
+      run: "curl -fsS 'http://127.0.0.1:{{ .cluster.ports.http }}/_cluster/health?wait_for_status=yellow&timeout=10s' | grep -o '\"status\":\"[a-z]*\"'"
       expect: {stdoutMatches: "\"(green|yellow)\""}
 
   - id: es-node-count
@@ -111,7 +111,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health' | grep -o '\"number_of_nodes\":[0-9]*' | cut -d: -f2"
-      expect: {stdoutMatches: "^{{ cluster.nodeCount }}$"}
+      run: "curl -fsS 'http://127.0.0.1:{{ .cluster.ports.http }}/_cluster/health' | grep -o '\"number_of_nodes\":[0-9]*' | cut -d: -f2"
+      expect: {stdoutMatches: "^{{ .cluster.nodeCount }}$"}
 
 reserved: {}

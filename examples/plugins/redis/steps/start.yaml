@@ -31,7 +31,7 @@ steps:
       - type: wait
         name: 等待端口监听
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.client }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.client }}"}
         interval: 2s
         timeout: 60s
     verify:
@@ -56,7 +56,7 @@ steps:
       - type: wait
         name: 等待哨兵端口
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.sentinel }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.sentinel }}"}
         interval: 2s
         timeout: 60s
     verify:

@@ -12,7 +12,7 @@ steps:
       - type: baseline
         name: 配置 hosts
         module: hosts
-        params: {entries: "{{ cluster.hostsEntries }}"}
+        params: {entries: "{{ .cluster.hostsEntries }}"}
       - type: baseline
         name: 关闭 SELinux
         module: selinux
@@ -44,7 +44,7 @@ steps:
       - type: baseline
         name: 放行端口
         module: firewalld
-        params: {state: open-ports, ports: "{{ cluster.openPorts }}"}
+        params: {state: open-ports, ports: "{{ .cluster.openPorts }}"}
     verify:
       - type: command
         name: 校验 vm.max_map_count

@@ -20,9 +20,9 @@ steps:
           shell: /sbin/nologin
           home: /var/lib/rabbitmq
           dirs:
-            - {path: "{{ params.installDir }}", owner: "root:root", mode: "0755"}
-            - {path: "{{ params.dataDir }}", owner: "rabbitmq:rabbitmq", mode: "0750"}
-            - {path: "{{ params.dataDir }}/mnesia", owner: "rabbitmq:rabbitmq", mode: "0750"}
+            - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ .params.dataDir }}", owner: "rabbitmq:rabbitmq", mode: "0750"}
+            - {path: "{{ .params.dataDir }}/mnesia", owner: "rabbitmq:rabbitmq", mode: "0750"}
             - {path: "/var/lib/rabbitmq", owner: "rabbitmq:rabbitmq", mode: "0750"}
             - {path: "/var/log/rabbitmq", owner: "rabbitmq:rabbitmq", mode: "0755"}
             - {path: "/etc/rabbitmq", owner: "rabbitmq:rabbitmq", mode: "0750"}
@@ -45,34 +45,34 @@ steps:
         run: "erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().'"
       - type: assert
         expr: "int(result.stdout) >= 26"
-        message: "RabbitMQ 3.13 需要 Erlang/OTP 26+，当前 {{ result.stdout }}"
+        message: "RabbitMQ 3.13 需要 Erlang/OTP 26+，当前 {{ .result.stdout }}"
 
   - id: upload-artifact
     name: 分发 RabbitMQ 安装包
     timeout: 600s
     check:
       type: command
-      run: "test -f /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz"
+      run: "test -f /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz"
     actions:
       - type: upload
-        src: "artifacts://rabbitmq/{{ software.version }}/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz"
-        dst: "/tmp/mwdeploy/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz"
+        src: "artifacts://rabbitmq/{{ .software.version }}/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz"
+        dst: "/tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz"
         mode: "0644"
-        checksum: "sha256:{{ software.sha256 }}"
+        checksum: "sha256:{{ .software.sha256 }}"
 
   - id: extract-rabbitmq
     name: 解压 RabbitMQ
     timeout: 300s
     check:
       type: command
-      run: "test -x {{ params.installDir }}/sbin/rabbitmq-server"
+      run: "test -x {{ .params.installDir }}/sbin/rabbitmq-server"
     actions:
       - type: command
         name: 解压到安装目录
         sudo: true
-        run: "tar -xJf /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz -C {{ params.installDir }} --strip-components=1 && ln -sf {{ params.installDir }}/sbin/rabbitmqctl /usr/local/bin/rabbitmqctl && ln -sf {{ params.installDir }}/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server"
+        run: "tar -xJf /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz -C {{ .params.installDir }} --strip-components=1 && ln -sf {{ .params.installDir }}/sbin/rabbitmqctl /usr/local/bin/rabbitmqctl && ln -sf {{ .params.installDir }}/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server"
     verify:
       - type: command
         name: 校验版本
-        run: "{{ params.installDir }}/sbin/rabbitmqctl version"
-        expect: {stdoutContains: "{{ software.version }}"}
+        run: "{{ .params.installDir }}/sbin/rabbitmqctl version"
+        expect: {stdoutContains: "{{ .software.version }}"}

@@ -27,7 +27,7 @@ steps:
     name: 渲染 jvm.options
     check:
       type: command
-      run: "grep -q '^-Xms{{ params.heapSize }}$' /etc/elasticsearch-mwdeploy/jvm.options 2>/dev/null"
+      run: "grep -q '^-Xms{{ .params.heapSize }}$' /etc/elasticsearch-mwdeploy/jvm.options 2>/dev/null"
     actions:
       - type: template
         src: templates/jvm.options.tmpl

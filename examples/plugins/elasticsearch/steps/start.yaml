@@ -20,13 +20,13 @@ steps:
       - type: wait
         name: 等待 HTTP 端口
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.http }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.http }}"}
         interval: 3s
         timeout: 540s
     verify:
       - type: command
         name: 校验节点存活
-        run: "curl -fsS http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health | grep -o '\"status\":\"[a-z]*\"'"
+        run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.http }}/_cluster/health | grep -o '\"status\":\"[a-z]*\"'"
         expect: {stdoutMatches: "\"(green|yellow)\""}
 
   - id: check-bootstrap
@@ -35,5 +35,5 @@ steps:
     actions:
       - type: command
         name: 检查启动日志中的 bootstrap 错误
-        run: "grep -c 'bootstrap checks failed' /var/log/elasticsearch/{{ params.esClusterName }}.log 2>/dev/null || true"
+        run: "grep -c 'bootstrap checks failed' /var/log/elasticsearch/{{ .params.esClusterName }}.log 2>/dev/null || true"
         expect: {stdoutMatches: "^0$"}

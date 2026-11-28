@@ -116,6 +116,6 @@ health:
     check:
       type: command
       run: "/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:all_running()).' 2>/dev/null | tr -d '\\r'"
-      expect: {stdoutMatches: "^{{ cluster.nodeCount }}$"}
+      expect: {stdoutMatches: "^{{ .cluster.nodeCount }}$"}
 
 reserved: {}

@@ -1,11 +1,11 @@
 # managed-by: mwdeploy
-# cluster: {{ cluster.name }} (#{{ cluster.id }})
-# node: {{ node.hostname }} / {{ node.ip }} / role={{ node.role }}
+# cluster: {{ .cluster.name }} (#{{ .cluster.id }})
+# node: {{ .node.hostname }} / {{ .node.ip }} / role={{ .node.role }}
 
 bind 0.0.0.0
 protected-mode yes
-port {{ cluster.ports.client }}
-tcp-backlog {{ params.tcpBacklog }}
+port {{ .cluster.ports.client }}
+tcp-backlog {{ .params.tcpBacklog }}
 timeout 0
 tcp-keepalive 300
 
@@ -17,7 +17,7 @@ logfile ""
 databases 16
 always-show-logo no
 
-dir {{ params.dataDir }}
+dir {{ .params.dataDir }}
 dbfilename dump.rdb
 save 3600 1
 save 300 100
@@ -26,17 +26,17 @@ stop-writes-on-bgsave-error yes
 rdbcompression yes
 rdbchecksum yes
 
-appendonly {{ ternary "yes" "no" params.appendonly }}
-appendfsync {{ params.appendfsync }}
+appendonly {{ ternary "yes" "no" .params.appendonly }}
+appendfsync {{ .params.appendfsync }}
 no-appendfsync-on-rewrite no
 auto-aof-rewrite-percentage 100
 auto-aof-rewrite-min-size 64mb
 
-maxmemory {{ params.maxmemory }}
-maxmemory-policy {{ params.maxmemoryPolicy }}
+maxmemory {{ .params.maxmemory }}
+maxmemory-policy {{ .params.maxmemoryPolicy }}
 
-requirepass {{ params.password | quote }}
-masterauth {{ params.password | quote }}
+requirepass {{ .params.password | quote }}
+masterauth {{ .params.password | quote }}
 
 replica-serve-stale-data yes
 replica-read-only yes
@@ -44,8 +44,8 @@ repl-diskless-sync yes
 repl-diskless-sync-delay 5
 repl-disable-tcp-nodelay no
 
-{{- if eq node.role "replica" }}
-replicaof {{ cluster.primaryIp }} {{ cluster.ports.client }}
+{{- if eq .node.role "replica" }}
+replicaof {{ .cluster.primaryIp }} {{ .cluster.ports.client }}
 {{- end }}
 
 latency-monitor-threshold 100

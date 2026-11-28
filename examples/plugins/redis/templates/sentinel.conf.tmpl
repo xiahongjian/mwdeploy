@@ -1,20 +1,20 @@
 # managed-by: mwdeploy
-# sentinel for cluster: {{ cluster.name }} (#{{ cluster.id }})
-# node: {{ node.hostname }} / {{ node.ip }}
+# sentinel for cluster: {{ .cluster.name }} (#{{ .cluster.id }})
+# node: {{ .node.hostname }} / {{ .node.ip }}
 
-port {{ cluster.ports.sentinel }}
+port {{ .cluster.ports.sentinel }}
 bind 0.0.0.0
 protected-mode yes
 daemonize no
 supervised systemd
-dir {{ params.dataDir }}/sentinel
+dir {{ .params.dataDir }}/sentinel
 pidfile /run/redis/redis-sentinel.pid
 logfile ""
 
 sentinel resolve-hostnames no
 sentinel announce-hostnames no
-sentinel monitor {{ cluster.name }} {{ cluster.primaryIp }} {{ cluster.ports.client }} {{ params.sentinelQuorum }}
-sentinel auth-pass {{ cluster.name }} {{ params.password | quote }}
-sentinel down-after-milliseconds {{ cluster.name }} {{ params.sentinelDownAfterMs }}
-sentinel failover-timeout {{ cluster.name }} 60000
-sentinel parallel-syncs {{ cluster.name }} 1
+sentinel monitor {{ .cluster.name }} {{ .cluster.primaryIp }} {{ .cluster.ports.client }} {{ .params.sentinelQuorum }}
+sentinel auth-pass {{ .cluster.name }} {{ .params.password | quote }}
+sentinel down-after-milliseconds {{ .cluster.name }} {{ .params.sentinelDownAfterMs }}
+sentinel failover-timeout {{ .cluster.name }} 60000
+sentinel parallel-syncs {{ .cluster.name }} 1

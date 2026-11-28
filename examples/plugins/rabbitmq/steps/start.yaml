@@ -20,7 +20,7 @@ steps:
       - type: wait
         name: 等待 AMQP 端口
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.amqp }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.amqp }}"}
         interval: 3s
         timeout: 240s
     verify:
@@ -33,15 +33,15 @@ steps:
     name: 确认管理插件已启用
     check:
       type: command
-      run: "runuser -u rabbitmq -- env HOME=/var/lib/rabbitmq {{ params.installDir }}/sbin/rabbitmq-plugins list -e 2>/dev/null | grep -q rabbitmq_management"
+      run: "runuser -u rabbitmq -- env HOME=/var/lib/rabbitmq {{ .params.installDir }}/sbin/rabbitmq-plugins list -e 2>/dev/null | grep -q rabbitmq_management"
     actions:
       - type: command
         name: 启用 management 与 prometheus
         sudo: true
-        run: "runuser -u rabbitmq -- env HOME=/var/lib/rabbitmq {{ params.installDir }}/sbin/rabbitmq-plugins enable rabbitmq_management rabbitmq_prometheus"
+        run: "runuser -u rabbitmq -- env HOME=/var/lib/rabbitmq {{ .params.installDir }}/sbin/rabbitmq-plugins enable rabbitmq_management rabbitmq_prometheus"
       - type: wait
         name: 等待管理端口
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.management }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.management }}"}
         interval: 3s
         timeout: 120s

@@ -15,14 +15,14 @@ steps:
         name: 等待 master_link_status:up
         until: command
         params:
-          run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} INFO replication | grep -q 'master_link_status:up'"
+          run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.client }} --no-auth-warning -a {{ .params.password | quote }} INFO replication | grep -q 'master_link_status:up'"
           expect: {exitCode: 0}
         interval: 5s
         timeout: 540s
     verify:
       - type: command
         name: 校验复制偏移
-        run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} INFO replication"
+        run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.client }} --no-auth-warning -a {{ .params.password | quote }} INFO replication"
         expect: {stdoutContains: "master_link_status:up"}
 
   - id: wait-sentinel-quorum
@@ -35,7 +35,7 @@ steps:
         name: 等待已知哨兵数达到法定人数
         until: command
         params:
-          run: "test $(redis-cli -h {{ node.ip }} -p {{ cluster.ports.sentinel }} --no-auth-warning -a {{ params.password | quote }} SENTINEL sentinels {{ cluster.name }} | grep -c '^name$') -ge {{ params.sentinelQuorum }}"
+          run: "test $(redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} --no-auth-warning -a {{ .params.password | quote }} SENTINEL sentinels {{ .cluster.name }} | grep -c '^name$') -ge {{ .params.sentinelQuorum }}"
           expect: {exitCode: 0}
         interval: 5s
         timeout: 240s
@@ -47,7 +47,7 @@ steps:
     actions:
       - type: command
         name: 获取哨兵记录的主节点
-        run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.sentinel }} --no-auth-warning -a {{ params.password | quote }} SENTINEL get-master-addr-by-name {{ cluster.name }} | head -1"
+        run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} --no-auth-warning -a {{ .params.password | quote }} SENTINEL get-master-addr-by-name {{ .cluster.name }} | head -1"
       - type: assert
         expr: "result.stdout == cluster.primaryIp"
-        message: "哨兵 {{ node.ip }} 记录的主节点为 {{ result.stdout }}，期望 {{ cluster.primaryIp }}"
+        message: "哨兵 {{ .node.ip }} 记录的主节点为 {{ .result.stdout }}，期望 {{ .cluster.primaryIp }}"

@@ -1,15 +1,15 @@
 # managed-by: mwdeploy
-# cluster: {{ cluster.name }} (#{{ cluster.id }}) vip={{ params.vip }}
-# node: {{ node.hostname }} / role={{ node.role }}
+# cluster: {{ .cluster.name }} (#{{ .cluster.id }}) vip={{ .params.vip }}
+# node: {{ .node.hostname }} / role={{ .node.role }}
 
 global_defs {
-    router_id {{ node.hostname }}
+    router_id {{ .node.hostname }}
     enable_script_security
     script_user root
 }
 
 vrrp_script chk_nginx {
-    script "/bin/sh -c 'curl -fsS -o /dev/null http://127.0.0.1:{{ cluster.ports.http }}/healthz'"
+    script "/bin/sh -c 'curl -fsS -o /dev/null http://127.0.0.1:{{ .cluster.ports.http }}/healthz'"
     interval 2
     weight -30
     fall 3
@@ -17,20 +17,20 @@ vrrp_script chk_nginx {
 }
 
 vrrp_instance VI_MWDEPLOY {
-    state {{ if eq node.role "active" }}MASTER{{ else }}BACKUP{{ end }}
-    interface {{ params.vipInterface }}
-    virtual_router_id {{ params.virtualRouterId }}
-    priority {{ if eq node.role "active" }}150{{ else }}100{{ end }}
+    state {{ if eq .node.role "active" }}MASTER{{ else }}BACKUP{{ end }}
+    interface {{ .params.vipInterface }}
+    virtual_router_id {{ .params.virtualRouterId }}
+    priority {{ if eq .node.role "active" }}150{{ else }}100{{ end }}
     advert_int 1
     nopreempt
 
     authentication {
         auth_type PASS
-        auth_pass {{ params.vrrpPassword }}
+        auth_pass {{ .params.vrrpPassword }}
     }
 
     virtual_ipaddress {
-        {{ params.vip }} dev {{ params.vipInterface }}
+        {{ .params.vip }} dev {{ .params.vipInterface }}
     }
 
     track_script {

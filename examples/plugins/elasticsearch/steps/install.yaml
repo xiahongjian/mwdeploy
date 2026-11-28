@@ -10,7 +10,7 @@ steps:
     timeout: 60s
     check:
       type: command
-      run: "id -u elasticsearch >/dev/null 2>&1 && test -d {{ params.dataDir | quote }}"
+      run: "id -u elasticsearch >/dev/null 2>&1 && test -d {{ .params.dataDir | quote }}"
     actions:
       - type: baseline
         name: 创建 elasticsearch 用户
@@ -20,8 +20,8 @@ steps:
           shell: /sbin/nologin
           home: /var/lib/elasticsearch
           dirs:
-            - {path: "{{ params.installDir }}", owner: "root:root", mode: "0755"}
-            - {path: "{{ params.dataDir }}", owner: "elasticsearch:elasticsearch", mode: "0750"}
+            - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ .params.dataDir }}", owner: "elasticsearch:elasticsearch", mode: "0750"}
             - {path: "/var/log/elasticsearch", owner: "elasticsearch:elasticsearch", mode: "0755"}
             - {path: "/etc/elasticsearch-mwdeploy", owner: "root:elasticsearch", mode: "0750"}
 
@@ -30,27 +30,27 @@ steps:
     timeout: 900s
     check:
       type: command
-      run: "test -f /tmp/mwdeploy/elasticsearch-{{ software.version }}-linux-x86_64.tar.gz"
+      run: "test -f /tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz"
     actions:
       - type: upload
-        src: "artifacts://elasticsearch/{{ software.version }}/elasticsearch-{{ software.version }}-linux-x86_64.tar.gz"
-        dst: "/tmp/mwdeploy/elasticsearch-{{ software.version }}-linux-x86_64.tar.gz"
+        src: "artifacts://elasticsearch/{{ .software.version }}/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz"
+        dst: "/tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz"
         mode: "0644"
-        checksum: "sha256:{{ software.sha256 }}"
+        checksum: "sha256:{{ .software.sha256 }}"
 
   - id: extract-elasticsearch
     name: 解压 Elasticsearch
     timeout: 300s
     check:
       type: command
-      run: "test -x {{ params.installDir }}/bin/elasticsearch"
+      run: "test -x {{ .params.installDir }}/bin/elasticsearch"
     actions:
       - type: command
         name: 解压并授权
         sudo: true
-        run: "tar -xzf /tmp/mwdeploy/elasticsearch-{{ software.version }}-linux-x86_64.tar.gz -C {{ params.installDir }} --strip-components=1 && chown root:root {{ params.installDir }}"
+        run: "tar -xzf /tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz -C {{ .params.installDir }} --strip-components=1 && chown root:root {{ .params.installDir }}"
     verify:
       - type: command
         name: 校验版本
-        run: "{{ params.installDir }}/bin/elasticsearch --version 2>/dev/null | head -2"
-        expect: {stdoutContains: "{{ software.version }}"}
+        run: "{{ .params.installDir }}/bin/elasticsearch --version 2>/dev/null | head -2"
+        expect: {stdoutContains: "{{ .software.version }}"}

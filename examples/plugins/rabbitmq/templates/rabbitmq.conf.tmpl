@@ -1,19 +1,19 @@
 # managed-by: mwdeploy
-# cluster: {{ cluster.name }} (#{{ cluster.id }}) topology={{ cluster.topology }}
-# node: {{ node.hostname }} / role={{ node.role }}
+# cluster: {{ .cluster.name }} (#{{ .cluster.id }}) topology={{ .cluster.topology }}
+# node: {{ .node.hostname }} / role={{ .node.role }}
 
-listeners.tcp.default = 0.0.0.0:{{ cluster.ports.amqp }}
-management.tcp.port = {{ cluster.ports.management }}
+listeners.tcp.default = 0.0.0.0:{{ .cluster.ports.amqp }}
+management.tcp.port = {{ .cluster.ports.management }}
 management.tcp.ip = 0.0.0.0
-prometheus.tcp.port = {{ cluster.ports.prometheus }}
+prometheus.tcp.port = {{ .cluster.ports.prometheus }}
 
 loopback_users.guest = false
-default_user = {{ params.adminUser }}
-default_pass = {{ params.adminPassword }}
+default_user = {{ .params.adminUser }}
+default_pass = {{ .params.adminPassword }}
 
-vm_memory_high_watermark.relative = {{ params.vmMemoryHighWatermark }}
-disk_free_limit.absolute = {{ params.diskFreeLimit }}
-heartbeat = {{ params.heartbeat }}
+vm_memory_high_watermark.relative = {{ .params.vmMemoryHighWatermark }}
+disk_free_limit.absolute = {{ .params.diskFreeLimit }}
+heartbeat = {{ .params.heartbeat }}
 
 log.file.level = info
 log.console = false

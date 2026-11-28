@@ -43,7 +43,7 @@ software:
       stripComponents: 1
       build:
         enabled: true
-        command: "make -j{{ cluster.cpuCores }} MALLOC=libc"
+        command: "make -j{{ .cluster.cpuCores }} MALLOC=libc"
         timeout: 1800s
 
 topologies:
@@ -122,7 +122,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} PING"
+      run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.client }} --no-auth-warning -a {{ .params.password | quote }} PING"
       expect: {stdoutContains: PONG}
 
   - id: redis-replication
@@ -132,7 +132,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} INFO replication | grep -E 'master_link_status:up|master_sync_in_progress:0'"
+      run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.client }} --no-auth-warning -a {{ .params.password | quote }} INFO replication | grep -E 'master_link_status:up|master_sync_in_progress:0'"
       expect: {stdoutContains: "master_link_status:up"}
 
   - id: sentinel-see-master
@@ -142,7 +142,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.sentinel }} --no-auth-warning -a {{ params.password | quote }} SENTINEL get-master-addr-by-name {{ cluster.name }}"
-      expect: {stdoutContains: "{{ cluster.primaryIp }}"}
+      run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} --no-auth-warning -a {{ .params.password | quote }} SENTINEL get-master-addr-by-name {{ .cluster.name }}"
+      expect: {stdoutContains: "{{ .cluster.primaryIp }}"}
 
 reserved: {}

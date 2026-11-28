@@ -9,7 +9,7 @@ steps:
     name: 渲染 redis.conf
     check:
       type: command
-      run: "grep -q '^# managed-by: mwdeploy' /etc/redis/redis.conf 2>/dev/null && grep -q '^port {{ cluster.ports.client }}$' /etc/redis/redis.conf"
+      run: "grep -q '^# managed-by: mwdeploy' /etc/redis/redis.conf 2>/dev/null && grep -q '^port {{ .cluster.ports.client }}$' /etc/redis/redis.conf"
     actions:
       - type: template
         name: 生成 redis.conf
@@ -43,19 +43,19 @@ steps:
     when: "cluster.topology == 'sentinel'"
     check:
       type: command
-      run: "grep -q 'sentinel monitor {{ cluster.name }}' {{ params.dataDir }}/sentinel/sentinel.conf 2>/dev/null"
+      run: "grep -q 'sentinel monitor {{ .cluster.name }}' {{ .params.dataDir }}/sentinel/sentinel.conf 2>/dev/null"
     actions:
       - type: template
         name: 生成 sentinel.conf
         src: templates/sentinel.conf.tmpl
-        dst: "{{ params.dataDir }}/sentinel/sentinel.conf"
+        dst: "{{ .params.dataDir }}/sentinel/sentinel.conf"
         mode: "0640"
         owner: "redis:redis"
         backup: true
     verify:
       - type: command
         name: 校验哨兵配置
-        run: "grep -c '^sentinel ' {{ params.dataDir }}/sentinel/sentinel.conf"
+        run: "grep -c '^sentinel ' {{ .params.dataDir }}/sentinel/sentinel.conf"
         expect: {stdoutMatches: "^[4-9]$"}
 
   - id: render-sentinel-service

@@ -29,6 +29,8 @@ type Store struct {
 	Hosts       *HostRepo
 	KnownHosts  *KnownHostRepo
 	Plugins     *PluginRepo
+	Clusters    *ClusterRepo
+	Tasks       *TaskRepo
 }
 
 // Open 建立数据库连接并完成迁移。
@@ -48,6 +50,8 @@ func Open(cfg *config.Config) (*Store, error) {
 	s.Hosts = &HostRepo{db: gdb}
 	s.KnownHosts = &KnownHostRepo{db: gdb}
 	s.Plugins = &PluginRepo{db: gdb}
+	s.Clusters = &ClusterRepo{db: gdb}
+	s.Tasks = &TaskRepo{db: gdb}
 	return s, nil
 }
 

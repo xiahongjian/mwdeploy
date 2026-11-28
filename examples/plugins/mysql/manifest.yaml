@@ -115,7 +115,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "mysqladmin -h 127.0.0.1 -P {{ cluster.ports.mysql }} -uroot -p{{ params.rootPassword | quote }} ping"
+      run: "mysqladmin -h 127.0.0.1 -P {{ .cluster.ports.mysql }} -uroot -p{{ .params.rootPassword | quote }} ping"
       expect: {stdoutContains: alive}
 
   - id: mysql-gr-member
@@ -126,7 +126,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "mysql -h 127.0.0.1 -P {{ cluster.ports.mysql }} -uroot -p{{ params.rootPassword | quote }} -N -e \"SELECT MEMBER_STATE FROM performance_schema.replication_group_members WHERE MEMBER_HOST = '{{ node.hostname }}'\""
+      run: "mysql -h 127.0.0.1 -P {{ .cluster.ports.mysql }} -uroot -p{{ .params.rootPassword | quote }} -N -e \"SELECT MEMBER_STATE FROM performance_schema.replication_group_members WHERE MEMBER_HOST = '{{ .node.hostname }}'\""
       expect: {stdoutContains: ONLINE}
 
 reserved: {}

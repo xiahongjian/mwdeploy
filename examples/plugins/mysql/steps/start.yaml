@@ -30,7 +30,7 @@ steps:
       - type: wait
         name: 等待 3306 监听
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.mysql }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.mysql }}"}
         interval: 2s
         timeout: 180s
     verify:
@@ -43,20 +43,20 @@ steps:
     timeout: 60s
     check:
       type: command
-      run: "MYSQL_PWD={{ params.rootPassword | quote }} {{ params.installDir }}/bin/mysql -uroot -N -e 'SELECT 1' >/dev/null 2>&1"
+      run: "MYSQL_PWD={{ .params.rootPassword | quote }} {{ .params.installDir }}/bin/mysql -uroot -N -e 'SELECT 1' >/dev/null 2>&1"
     actions:
       - type: command
         name: 设置密码并创建远程管理账号
         stdin: |
-          ALTER USER 'root'@'localhost' IDENTIFIED BY '{{ params.rootPassword }}';
-          CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '{{ params.rootPassword }}';
+          ALTER USER 'root'@'localhost' IDENTIFIED BY '{{ .params.rootPassword }}';
+          CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '{{ .params.rootPassword }}';
           GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
           FLUSH PRIVILEGES;
-        run: "{{ params.installDir }}/bin/mysql --protocol=socket -uroot --skip-password"
+        run: "{{ .params.installDir }}/bin/mysql --protocol=socket -uroot --skip-password"
         redactStdin: true
         expect: {exitCode: 0}
     verify:
       - type: command
         name: 校验远程账号可用
-        run: "MYSQL_PWD={{ params.rootPassword | quote }} {{ params.installDir }}/bin/mysql -h {{ node.ip }} -P {{ cluster.ports.mysql }} -uroot -N -e 'SELECT @@server_id'"
+        run: "MYSQL_PWD={{ .params.rootPassword | quote }} {{ .params.installDir }}/bin/mysql -h {{ .node.ip }} -P {{ .cluster.ports.mysql }} -uroot -N -e 'SELECT @@server_id'"
         expect: {exitCode: 0}

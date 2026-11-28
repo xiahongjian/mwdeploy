@@ -1,6 +1,6 @@
 # managed-by: mwdeploy
 [Unit]
-Description=Elasticsearch ({{ cluster.name }})
+Description=Elasticsearch ({{ .cluster.name }})
 After=network-online.target
 Wants=network-online.target
 
@@ -10,7 +10,7 @@ User=elasticsearch
 Group=elasticsearch
 Environment=ES_PATH_CONF=/etc/elasticsearch-mwdeploy
 Environment=ES_TMPDIR=/var/lib/elasticsearch/tmp
-ExecStart={{ params.installDir }}/bin/elasticsearch
+ExecStart={{ .params.installDir }}/bin/elasticsearch
 Restart=on-failure
 RestartSec=10
 TimeoutStartSec=600

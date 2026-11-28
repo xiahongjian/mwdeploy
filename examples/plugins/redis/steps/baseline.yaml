@@ -13,7 +13,7 @@ steps:
         name: 配置 hosts
         module: hosts
         params:
-          entries: "{{ cluster.hostsEntries }}"
+          entries: "{{ .cluster.hostsEntries }}"
       - type: baseline
         name: 关闭 SELinux
         module: selinux
@@ -52,7 +52,7 @@ steps:
         module: firewalld
         params:
           state: open-ports
-          ports: "{{ cluster.openPorts }}"
+          ports: "{{ .cluster.openPorts }}"
     verify:
       - type: assert
         expr: "facts.swapEnabled == true || facts.swapEnabled == false"

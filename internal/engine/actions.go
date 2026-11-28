@@ -1,0 +1,632 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/mwdeploy/mwdeploy/internal/baseline"
+	"github.com/mwdeploy/mwdeploy/internal/executor"
+	"github.com/mwdeploy/mwdeploy/internal/exprx"
+	"github.com/mwdeploy/mwdeploy/internal/plugin"
+	"github.com/mwdeploy/mwdeploy/internal/template"
+)
+
+// AssertionError 表示断言类失败，通常不需要重试。
+type AssertionError struct{ Message string }
+
+func (e *AssertionError) Error() string { return e.Message }
+
+// ExecEnvironment 是动作执行上下文。
+type ExecEnvironment struct {
+	Exec       executor.Executor
+	Vars       map[string]any
+	Root       string
+	PluginName string
+	// IsFake 表示当前使用假执行器，部分断言与安装包解析会放宽。
+	IsFake bool
+	Logger func(level, line string)
+}
+
+// ActionRunner 执行单个动作。
+type ActionRunner struct {
+	env  *ExecEnvironment
+	tpl  *template.Renderer
+	expr *exprx.Engine
+}
+
+// NewActionRunner 创建动作执行器。
+func NewActionRunner(env *ExecEnvironment) *ActionRunner {
+	return &ActionRunner{env: env, tpl: template.New(), expr: exprx.New()}
+}
+
+// Render 渲染一段模板文本，供调用方获取最终命令。
+func (r *ActionRunner) Render(s string) (string, error) { return r.render(s) }
+
+// RunAll 顺序执行动作列表。
+func (r *ActionRunner) RunAll(ctx context.Context, actions []plugin.Action, isCheck bool) error {
+	for i := range actions {
+		if err := r.RunAction(ctx, &actions[i], isCheck); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RunAction 执行单个动作。
+func (r *ActionRunner) RunAction(ctx context.Context, a *plugin.Action, isCheck bool) error {
+	if a.When != "" {
+		ok, err := r.expr.EvalBool(a.When, r.env.Vars)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			r.log("info", "动作条件不满足，跳过")
+			return nil
+		}
+	}
+
+	switch a.Type {
+	case "command":
+		return r.runCommand(ctx, a, isCheck)
+	case "script":
+		return r.runScript(ctx, a)
+	case "upload":
+		return r.runUpload(ctx, a)
+	case "template":
+		return r.runTemplate(ctx, a)
+	case "wait":
+		return r.runWait(ctx, a)
+	case "assert":
+		return r.runAssert(ctx, a)
+	case "sleep":
+		return r.runSleep(ctx, a)
+	case "baseline":
+		return r.runBaseline(ctx, a)
+	default:
+		return fmt.Errorf("不支持的动作类型: %s", a.Type)
+	}
+}
+
+func (r *ActionRunner) runCommand(ctx context.Context, a *plugin.Action, isCheck bool) error {
+	cmdline, err := r.render(a.Run)
+	if err != nil {
+		return err
+	}
+	stdin, err := r.render(a.Stdin)
+	if err != nil {
+		return err
+	}
+	dir, err := r.render(a.Dir)
+	if err != nil {
+		return err
+	}
+	env := map[string]string{}
+	for k, v := range a.Env {
+		rendered, rerr := r.render(v)
+		if rerr != nil {
+			return rerr
+		}
+		env[k] = rendered
+	}
+
+	cmd := executor.Command{
+		Cmd:         cmdline,
+		Sudo:        a.Sudo,
+		Env:         env,
+		Dir:         dir,
+		Stdin:       stdin,
+		Timeout:     parseDuration(a.Timeout, 5*time.Minute),
+		IsCheck:     isCheck,
+		ExpectHints: stdoutHints(a.Expect),
+		StderrHints: stderrHints(a.Expect),
+	}
+	res, err := r.env.Exec.Run(ctx, cmd)
+	if err != nil {
+		return err
+	}
+	SetResult(r.env.Vars, res)
+	r.logResult(res)
+
+	if !a.IgnoreExitCode && res.ExitCode != 0 {
+		msg := strings.TrimSpace(res.Stderr)
+		if msg == "" {
+			msg = strings.TrimSpace(res.Stdout)
+		}
+		return fmt.Errorf("命令退出码 %d: %s", res.ExitCode, truncate(msg, 400))
+	}
+	return r.checkExpect(a.Expect, res)
+}
+
+func (r *ActionRunner) checkExpect(exp *plugin.Expect, res executor.Result) error {
+	if exp == nil {
+		return nil
+	}
+	if exp.ExitCode != nil && res.ExitCode != *exp.ExitCode {
+		return &AssertionError{Message: fmt.Sprintf("期望退出码 %d，实际 %d", *exp.ExitCode, res.ExitCode)}
+	}
+	if exp.StdoutContains != "" && !strings.Contains(res.Stdout, exp.StdoutContains) {
+		return &AssertionError{Message: "输出中未找到预期内容: " + exp.StdoutContains}
+	}
+	if exp.StdoutMatches != "" && !r.env.IsFake {
+		re, err := regexp.Compile(exp.StdoutMatches)
+		if err != nil {
+			return fmt.Errorf("stdoutMatches 正则非法: %w", err)
+		}
+		if !re.MatchString(res.Stdout) {
+			return &AssertionError{Message: "输出不匹配 " + exp.StdoutMatches}
+		}
+	}
+	if exp.StderrContains != "" && !strings.Contains(res.Stderr, exp.StderrContains) {
+		return &AssertionError{Message: "错误输出中未找到预期内容: " + exp.StderrContains}
+	}
+	if exp.StderrNotMatches != "" && !r.env.IsFake {
+		re, err := regexp.Compile(exp.StderrNotMatches)
+		if err != nil {
+			return fmt.Errorf("stderrNotMatches 正则非法: %w", err)
+		}
+		if re.MatchString(res.Stderr) {
+			return &AssertionError{Message: "错误输出命中禁止模式 " + exp.StderrNotMatches}
+		}
+	}
+	return nil
+}
+
+func (r *ActionRunner) runScript(ctx context.Context, a *plugin.Action) error {
+	rel, err := r.render(a.Src)
+	if err != nil {
+		return err
+	}
+	content, err := os.ReadFile(filepath.Join(r.env.Root, filepath.FromSlash(rel)))
+	if err != nil {
+		return fmt.Errorf("读取脚本 %s 失败: %w", rel, err)
+	}
+
+	args := make([]string, 0, len(a.Args))
+	for _, arg := range a.Args {
+		rendered, rerr := r.render(arg)
+		if rerr != nil {
+			return rerr
+		}
+		args = append(args, shellQuote(rendered))
+	}
+
+	remoteDir := a.RemoteDir
+	if remoteDir == "" {
+		remoteDir = "/tmp/mwdeploy"
+	}
+	remotePath := path.Join(remoteDir, fmt.Sprintf("%s.%d", filepath.Base(rel), time.Now().UnixNano()%1e6))
+
+	if err := r.env.Exec.Upload(ctx, executor.UploadRequest{
+		Content:    content,
+		Dst:        remotePath,
+		Mode:       "0700",
+		CreateDirs: true,
+	}); err != nil {
+		return fmt.Errorf("上传脚本失败: %w", err)
+	}
+
+	interpreter := a.Interpreter
+	var cmdline string
+	if interpreter != "" {
+		cmdline = interpreter + " " + shellQuote(remotePath)
+	} else {
+		cmdline = "chmod +x " + shellQuote(remotePath) + " && " + shellQuote(remotePath)
+	}
+	if len(args) > 0 {
+		cmdline += " " + strings.Join(args, " ")
+	}
+
+	res, err := r.env.Exec.Run(ctx, executor.Command{
+		Cmd:     cmdline,
+		Sudo:    a.Sudo,
+		Timeout: parseDuration(a.Timeout, 30*time.Minute),
+	})
+	if err != nil {
+		return err
+	}
+	SetResult(r.env.Vars, res)
+	r.logResult(res)
+
+	cleanup := true
+	if a.Cleanup != nil {
+		cleanup = *a.Cleanup
+	}
+	if cleanup {
+		_, _ = r.env.Exec.Run(ctx, executor.Command{Cmd: "rm -f " + shellQuote(remotePath), Sudo: a.Sudo})
+	}
+	if res.ExitCode != 0 {
+		return fmt.Errorf("脚本退出码 %d: %s", res.ExitCode, truncate(res.Stderr, 400))
+	}
+	return r.checkExpect(a.Expect, res)
+}
+
+func (r *ActionRunner) runUpload(ctx context.Context, a *plugin.Action) error {
+	content, err := r.readSource(a.Src)
+	if err != nil {
+		return err
+	}
+	dst, err := r.render(a.Dst)
+	if err != nil {
+		return err
+	}
+	mode, _ := r.render(a.Mode)
+	owner, _ := r.render(a.Owner)
+	createDirs := true
+	if a.CreateDirs != nil {
+		createDirs = *a.CreateDirs
+	}
+	req := executor.UploadRequest{
+		Content:    content,
+		Dst:        dst,
+		Mode:       firstNonEmpty(mode, "0644"),
+		Owner:      owner,
+		Backup:     a.Backup != nil && *a.Backup,
+		CreateDirs: createDirs,
+		SHA256:     a.Checksum,
+		Sudo:       a.Sudo,
+	}
+	if err := r.env.Exec.Upload(ctx, req); err != nil {
+		return err
+	}
+	r.log("info", fmt.Sprintf("已上传 %s（%d 字节）", dst, len(content)))
+	return nil
+}
+
+func (r *ActionRunner) runTemplate(ctx context.Context, a *plugin.Action) error {
+	rel, err := r.render(a.Src)
+	if err != nil {
+		return err
+	}
+	tplContent, err := os.ReadFile(filepath.Join(r.env.Root, filepath.FromSlash(rel)))
+	if err != nil {
+		return fmt.Errorf("读取模板 %s 失败: %w", rel, err)
+	}
+	rendered, err := r.tpl.Render(string(tplContent), r.env.Vars)
+	if err != nil {
+		return fmt.Errorf("渲染 %s 失败: %w", rel, err)
+	}
+	dst, err := r.render(a.Dst)
+	if err != nil {
+		return err
+	}
+	mode, _ := r.render(a.Mode)
+	owner, _ := r.render(a.Owner)
+	if mode == "" {
+		mode = "0644"
+	}
+
+	skipUnchanged := true
+	if a.SkipIfUnchanged != nil {
+		skipUnchanged = *a.SkipIfUnchanged
+	}
+	existing, _ := r.env.Exec.Download(ctx, dst, 4<<20)
+	if skipUnchanged && existing != nil && string(existing) == rendered {
+		r.log("info", fmt.Sprintf("%s 内容未变化，跳过写入", dst))
+		return nil
+	}
+
+	backup := true
+	if a.Backup != nil {
+		backup = *a.Backup
+	}
+	if backup && existing != nil {
+		backupPath := fmt.Sprintf("%s.bak.%d", dst, time.Now().Unix())
+		if err := r.env.Exec.Upload(ctx, executor.UploadRequest{
+			Content:    existing,
+			Dst:        backupPath,
+			Mode:       mode,
+			Owner:      owner,
+			CreateDirs: false,
+			Sudo:       a.Sudo,
+		}); err == nil {
+			r.log("info", "已备份原文件到 "+backupPath)
+		}
+	}
+
+	if err := r.env.Exec.Upload(ctx, executor.UploadRequest{
+		Content:    []byte(rendered),
+		Dst:        dst,
+		Mode:       mode,
+		Owner:      owner,
+		CreateDirs: true,
+		Sudo:       a.Sudo,
+	}); err != nil {
+		return err
+	}
+	r.log("info", fmt.Sprintf("已渲染 %s（%d 字节）", dst, len(rendered)))
+	return nil
+}
+
+func (r *ActionRunner) runWait(ctx context.Context, a *plugin.Action) error {
+	interval := parseDuration(a.Interval, 2*time.Second)
+	timeout := parseDuration(a.Timeout, 120*time.Second)
+	deadline := time.Now().Add(timeout)
+
+	for {
+		ok, msg := r.checkWait(ctx, a)
+		if ok {
+			r.log("info", "等待条件已满足: "+msg)
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("等待超时（%s）: %s", timeout, msg)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(interval):
+		}
+	}
+}
+
+func (r *ActionRunner) checkWait(ctx context.Context, a *plugin.Action) (bool, string) {
+	params := renderMap(a.Params, func(s string) string {
+		out, _ := r.render(s)
+		return out
+	})
+	switch a.Until {
+	case "port":
+		host := fmt.Sprint(params["host"])
+		port := fmt.Sprint(params["port"])
+		if host == "" || host == "<nil>" {
+			return false, "缺少 host 参数"
+		}
+		script := fmt.Sprintf(`(exec 3<>/dev/tcp/%s/%s) 2>/dev/null && exec 3>&- && exit 0 || exit 1`, host, port)
+		res, err := r.env.Exec.Run(ctx, executor.Command{Cmd: "bash -c " + shellQuote(script), Timeout: 10 * time.Second})
+		if err != nil {
+			return false, err.Error()
+		}
+		return res.ExitCode == 0, fmt.Sprintf("端口 %s:%s", host, port)
+	case "process":
+		name := fmt.Sprint(params["name"])
+		res, err := r.env.Exec.Run(ctx, executor.Command{Cmd: "pgrep -f " + shellQuote(name), Timeout: 10 * time.Second})
+		if err != nil {
+			return false, err.Error()
+		}
+		return res.ExitCode == 0, "进程 " + name
+	case "file":
+		p := fmt.Sprint(params["path"])
+		cmd := "test -f " + shellQuote(p)
+		if contains := fmt.Sprint(params["contains"]); contains != "" && contains != "<nil>" {
+			cmd += " && grep -q " + shellQuote(contains) + " " + shellQuote(p)
+		}
+		res, err := r.env.Exec.Run(ctx, executor.Command{Cmd: cmd, Timeout: 10 * time.Second})
+		if err != nil {
+			return false, err.Error()
+		}
+		return res.ExitCode == 0, "文件 " + p
+	case "command":
+		run := fmt.Sprint(params["run"])
+		if run == "" || run == "<nil>" {
+			run = a.Run
+		}
+		res, err := r.env.Exec.Run(ctx, executor.Command{Cmd: run, Timeout: 30 * time.Second})
+		if err != nil {
+			return false, err.Error()
+		}
+		return res.ExitCode == 0, "命令返回 0"
+	case "cluster":
+		return false, "cluster 类型等待需要在 health 中声明"
+	default:
+		return false, "未知的等待类型: " + a.Until
+	}
+}
+
+func (r *ActionRunner) runAssert(ctx context.Context, a *plugin.Action) error {
+	ok, err := r.expr.EvalBool(a.Expr, r.env.Vars)
+	if err != nil {
+		return err
+	}
+	if ok {
+		return nil
+	}
+	msg := a.Message
+	if msg != "" {
+		if rendered, rerr := r.render(msg); rerr == nil {
+			msg = rendered
+		} else {
+			r.log("warn", "断言消息渲染失败: "+rerr.Error())
+		}
+	}
+	if msg == "" {
+		msg = "断言失败: " + a.Expr
+	}
+	return &AssertionError{Message: msg}
+}
+
+func (r *ActionRunner) runSleep(ctx context.Context, a *plugin.Action) error {
+	d := parseDuration(a.Duration, time.Second)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+func (r *ActionRunner) runBaseline(ctx context.Context, a *plugin.Action) error {
+	module, ok := baseline.Get(a.Module)
+	if !ok {
+		return fmt.Errorf("未知基线模块: %s", a.Module)
+	}
+	params := renderMap(a.Params, func(s string) string {
+		out, _ := r.render(s)
+		return out
+	})
+	bc := &baseline.Context{
+		Exec: r.env.Exec,
+		Log:  func(level, format string, args ...any) { r.log(level, fmt.Sprintf(format, args...)) },
+	}
+	res, err := module.Apply(ctx, bc, params)
+	if err != nil {
+		return fmt.Errorf("基线模块 %s 执行失败: %w", a.Module, err)
+	}
+	for _, msg := range res.Messages {
+		r.log("info", fmt.Sprintf("[baseline:%s] %s", a.Module, msg))
+	}
+	if res.Changed {
+		r.log("info", fmt.Sprintf("[baseline:%s] 已生效变更", a.Module))
+	} else {
+		r.log("info", fmt.Sprintf("[baseline:%s] 无需变更", a.Module))
+	}
+	if res.RebootRequired {
+		r.log("warn", fmt.Sprintf("[baseline:%s] 需要重启目标机后完全生效", a.Module))
+	}
+	return nil
+}
+
+func (r *ActionRunner) readSource(src string) ([]byte, error) {
+	if r.env.IsFake {
+		return []byte("fake-artifact"), nil
+	}
+	if strings.HasPrefix(src, "artifacts://") {
+		rest := strings.TrimPrefix(src, "artifacts://")
+		parts := strings.Split(rest, "/")
+		name := ""
+		if len(parts) > 0 {
+			name = parts[0]
+		}
+		fileName := parts[len(parts)-1]
+		candidates := []string{
+			filepath.Join(r.env.Root, "files", fileName),
+			filepath.Join(r.env.Root, "..", "..", "artifacts", name, fileName),
+		}
+		for _, c := range candidates {
+			if data, err := os.ReadFile(c); err == nil {
+				return data, nil
+			}
+		}
+		return nil, fmt.Errorf("安装包 %s 未缓存：请将文件放入插件 files/ 目录，或配置平台 artifacts 缓存", src)
+	}
+	rel, err := r.render(src)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(r.env.Root, filepath.FromSlash(rel)))
+	if err != nil {
+		return nil, fmt.Errorf("读取文件 %s 失败: %w", rel, err)
+	}
+	return data, nil
+}
+
+func (r *ActionRunner) render(s string) (string, error) {
+	if s == "" {
+		return "", nil
+	}
+	return r.tpl.Render(s, r.env.Vars)
+}
+
+func (r *ActionRunner) log(level, line string) {
+	if r.env.Logger != nil {
+		r.env.Logger(level, line)
+	}
+}
+
+func (r *ActionRunner) logResult(res executor.Result) {
+	for _, line := range outputLines(res.Stdout) {
+		r.log("info", line)
+	}
+	for _, line := range outputLines(res.Stderr) {
+		r.log("warn", line)
+	}
+}
+
+func outputLines(s string) []string {
+	s = strings.TrimRight(s, "\n")
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	lines := strings.Split(s, "\n")
+	if len(lines) > 200 {
+		lines = append(lines[:200], fmt.Sprintf("...（其余 %d 行已省略）", len(lines)-200))
+	}
+	return lines
+}
+
+func stdoutHints(exp *plugin.Expect) []string {
+	if exp == nil {
+		return nil
+	}
+	var out []string
+	if exp.StdoutContains != "" {
+		out = append(out, exp.StdoutContains)
+	}
+	return out
+}
+
+func stderrHints(exp *plugin.Expect) []string {
+	if exp == nil {
+		return nil
+	}
+	var out []string
+	if exp.StderrContains != "" {
+		out = append(out, exp.StderrContains)
+	}
+	return out
+}
+
+func renderMap(in map[string]any, render func(string) string) map[string]any {
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		out[k] = renderAny(v, render)
+	}
+	return out
+}
+
+func renderAny(v any, render func(string) string) any {
+	switch val := v.(type) {
+	case string:
+		return render(val)
+	case []any:
+		list := make([]any, len(val))
+		for i, item := range val {
+			list[i] = renderAny(item, render)
+		}
+		return list
+	case []string:
+		list := make([]any, len(val))
+		for i, item := range val {
+			list[i] = render(item)
+		}
+		return list
+	case map[string]any:
+		return renderMap(val, render)
+	case map[string]string:
+		out := map[string]any{}
+		for k, item := range val {
+			out[k] = render(item)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+func parseDuration(s string, def time.Duration) time.Duration {
+	if strings.TrimSpace(s) == "" {
+		return def
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil || d <= 0 {
+		return def
+	}
+	return d
+}
+
+func truncate(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "..."
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}

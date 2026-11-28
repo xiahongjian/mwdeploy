@@ -105,10 +105,11 @@ func (f *FakeExecutor) Run(ctx context.Context, cmd Command) (Result, error) {
 		}, nil
 	}
 
-	stdout := f.synthesize(cmd)
+	stdout, stderr := f.synthesize(cmd)
 	return Result{
 		ExitCode: 0,
 		Stdout:   stdout,
+		Stderr:   stderr,
 		Duration: time.Since(start),
 	}, nil
 }
@@ -162,49 +163,53 @@ func (f *FakeExecutor) sleep(ctx context.Context) {
 	}
 }
 
-// synthesize 根据命令内容与期望提示合成 stdout。
-func (f *FakeExecutor) synthesize(cmd Command) string {
+// synthesize 根据命令内容与期望提示合成 stdout/stderr。
+func (f *FakeExecutor) synthesize(cmd Command) (string, string) {
+	stderr := ""
+	if len(cmd.StderrHints) > 0 {
+		stderr = strings.Join(cmd.StderrHints, "\n")
+	}
 	if len(cmd.ExpectHints) > 0 {
-		return strings.Join(cmd.ExpectHints, "\n")
+		return strings.Join(cmd.ExpectHints, "\n"), stderr
 	}
 	c := cmd.Cmd
 	role := f.target.Role
 	switch {
 	case strings.Contains(c, "id -u"):
-		return "0"
+		return "0", stderr
 	case strings.Contains(c, "hostname"):
-		return hostnameOf(f.target)
+		return hostnameOf(f.target), stderr
 	case strings.Contains(c, "INFO replication") && strings.Contains(c, "role"):
 		if role == "master" || role == "server" || role == "" {
-			return "master"
+			return "master", stderr
 		}
-		return "slave"
+		return "slave", stderr
 	case strings.Contains(c, "master_link_status"):
-		return "master_link_status:up"
+		return "master_link_status:up", stderr
 	case strings.Contains(c, "INFO server") && strings.Contains(c, "redis_version"):
-		return metaOr(f.target, "software.version", "7.2.5")
+		return metaOr(f.target, "software.version", "7.2.5"), stderr
 	case strings.Contains(c, "mysql") && strings.Contains(c, "@@server_id"):
-		return metaOr(f.target, "server.id", "101")
+		return metaOr(f.target, "server.id", "101"), stderr
 	case strings.Contains(c, "@@global.gtid_mode"):
-		return "ON"
+		return "ON", stderr
 	case strings.Contains(c, "MEMBER_STATE"):
-		return "ONLINE"
+		return "ONLINE", stderr
 	case strings.Contains(c, "_cluster/health"):
-		return `{"status":"green","number_of_nodes":` + metaOr(f.target, "cluster.nodeCount", "3") + `,"unassigned_primary_shards":0}`
+		return `{"status":"green","number_of_nodes":` + metaOr(f.target, "cluster.nodeCount", "3") + `,"unassigned_primary_shards":0}`, stderr
 	case strings.Contains(c, "number_of_nodes"):
-		return metaOr(f.target, "cluster.nodeCount", "3")
+		return metaOr(f.target, "cluster.nodeCount", "3"), stderr
 	case strings.Contains(c, "SENTINEL get-master-addr-by-name"):
-		return metaOr(f.target, "cluster.primaryIp", f.target.Address)
+		return metaOr(f.target, "cluster.primaryIp", f.target.Address), stderr
 	case strings.Contains(c, "ss -lntp") || strings.Contains(c, "ss -lntu"):
-		return ""
+		return "", stderr
 	case strings.Contains(c, "command -v"):
-		return ""
+		return "", stderr
 	case strings.Contains(c, "getenforce"):
-		return "Permissive"
+		return "Permissive", stderr
 	case strings.Contains(c, "http_code") || strings.Contains(c, "curl"):
-		return "200"
+		return "200", stderr
 	}
-	return ""
+	return "", stderr
 }
 
 func hostnameOf(t Target) string {

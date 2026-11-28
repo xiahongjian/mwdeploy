@@ -1,31 +1,31 @@
 # managed-by: mwdeploy
-# cluster: {{ cluster.name }} (#{{ cluster.id }}) topology={{ cluster.topology }}
-# node: {{ node.hostname }} / {{ node.ip }} / role={{ node.role }}
+# cluster: {{ .cluster.name }} (#{{ .cluster.id }}) topology={{ .cluster.topology }}
+# node: {{ .node.hostname }} / {{ .node.ip }} / role={{ .node.role }}
 
 [mysqld]
 user=mysql
-basedir={{ params.installDir }}
-datadir={{ params.dataDir }}
-port={{ cluster.ports.mysql }}
-mysqlx_port={{ cluster.ports.mysqlx }}
+basedir={{ .params.installDir }}
+datadir={{ .params.dataDir }}
+port={{ .cluster.ports.mysql }}
+mysqlx_port={{ .cluster.ports.mysqlx }}
 socket=/var/run/mysqld/mysqld.sock
 pid-file=/var/run/mysqld/mysqld.pid
 log-error=/var/log/mysql/error.log
 skip_name_resolve=ON
 
-server_id={{ add params.serverIdBase node.index }}
-report_host={{ node.hostname }}
-report_port={{ cluster.ports.mysql }}
+server_id={{ add .params.serverIdBase .node.index }}
+report_host={{ .node.hostname }}
+report_port={{ .cluster.ports.mysql }}
 
 character-set-server=utf8mb4
 collation-server=utf8mb4_0900_ai_ci
 default_authentication_plugin=caching_sha2_password
-max_connections={{ params.maxConnections }}
+max_connections={{ .params.maxConnections }}
 max_connect_errors=10000
 wait_timeout=28800
 interactive_timeout=28800
 
-innodb_buffer_pool_size={{ params.bufferPoolSize }}
+innodb_buffer_pool_size={{ .params.bufferPoolSize }}
 innodb_buffer_pool_instances=8
 innodb_file_per_table=ON
 innodb_flush_log_at_trx_commit=1
@@ -40,14 +40,14 @@ binlog_expire_logs_seconds=604800
 max_binlog_size=512M
 sync_binlog=1
 
-{{- if eq cluster.topology "innodbcluster" }}
+{{- if eq .cluster.topology "innodbcluster" }}
 gtid_mode=ON
 enforce_gtid_consistency=ON
 log_replica_updates=ON
 
 plugin-load-add=group_replication.so
-group_replication_local_address={{ node.ip }}:{{ cluster.ports.grLocal }}
-group_replication_group_seeds={{ range $i, $n := nodes }}{{ $n.ip }}:{{ cluster.ports.grLocal }}{{ if ne (add $i 1) (len nodes) }},{{ end }}{{ end }}
+group_replication_local_address={{ .node.ip }}:{{ .cluster.ports.grLocal }}
+group_replication_group_seeds={{ range $i, $n := .nodes }}{{ $n.ip }}:{{ .cluster.ports.grLocal }}{{ if ne (add $i 1) (len .nodes) }},{{ end }}{{ end }}
 group_replication_start_on_boot=OFF
 group_replication_bootstrap_group=OFF
 group_replication_autorejoin_tries=3
@@ -58,6 +58,6 @@ enforce_gtid_consistency=OFF
 {{- end }}
 
 [client]
-port={{ cluster.ports.mysql }}
+port={{ .cluster.ports.mysql }}
 socket=/var/run/mysqld/mysqld.sock
 default-character-set=utf8mb4

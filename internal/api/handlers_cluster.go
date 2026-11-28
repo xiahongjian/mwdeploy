@@ -1,0 +1,164 @@
+package api
+
+import (
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/mwdeploy/mwdeploy/internal/engine"
+	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
+	"github.com/mwdeploy/mwdeploy/internal/service"
+	"github.com/mwdeploy/mwdeploy/internal/store"
+)
+
+// ClusterHandler 实例接口。
+type ClusterHandler struct {
+	clusters *service.ClusterService
+	tasks    *service.TaskService
+}
+
+// List GET /clusters
+func (h *ClusterHandler) List(c *gin.Context) {
+	var q pageQuery
+	_ = c.ShouldBindQuery(&q)
+	q.normalize()
+	items, total, err := h.clusters.List(c.Request.Context(), store.ClusterQuery{
+		Keyword:    c.Query("keyword"),
+		Status:     c.Query("status"),
+		PluginName: c.Query("pluginName"),
+		Page:       q.Page,
+		PageSize:   q.PageSize,
+	})
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(200, page[store.Cluster]{Items: items, Total: total, Page: q.Page, PageSize: q.PageSize})
+}
+
+// Create POST /clusters
+func (h *ClusterHandler) Create(c *gin.Context) {
+	var in service.CreateClusterInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, errs.BadRequest("请求参数不合法").WithDetail("body", err.Error()))
+		return
+	}
+	dryRun := in.DryRun || c.Query("dryRun") == "true"
+	in.DryRun = dryRun
+
+	plan, issues, view, err := h.clusters.Create(c.Request.Context(), currentUserID(c), in)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if engine.HasErrors(issues) {
+		app := errs.PlanInvalid("部署计划校验未通过")
+		for _, i := range issues {
+			app.WithDetail(i.Path, i.Message)
+		}
+		fail(c, app)
+		return
+	}
+	if dryRun || view == nil {
+		ok(c, gin.H{"valid": true, "issues": issues, "plan": summarizePlan(plan)})
+		return
+	}
+	created(c, gin.H{"cluster": view, "issues": issues})
+}
+
+// Get GET /clusters/:id
+func (h *ClusterHandler) Get(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	view, verr := h.clusters.Get(c.Request.Context(), id)
+	if verr != nil {
+		fail(c, verr)
+		return
+	}
+	tasks, _, _ := h.tasks.List(c.Request.Context(), store.TaskQuery{ClusterID: id, Page: 1, PageSize: 5})
+	var last *store.Task
+	if len(tasks) > 0 {
+		last = &tasks[0]
+	}
+	ok(c, service.ClusterDetail{ClusterView: *view, LastTask: last})
+}
+
+// Delete DELETE /clusters/:id
+func (h *ClusterHandler) Delete(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if err := h.clusters.Delete(c.Request.Context(), id); err != nil {
+		fail(c, err)
+		return
+	}
+	ok(c, gin.H{"message": "已删除"})
+}
+
+// Plan GET /clusters/:id/plan
+func (h *ClusterHandler) Plan(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	plan, issues, perr := h.tasks.PreviewPlan(c.Request.Context(), id)
+	if perr != nil {
+		fail(c, perr)
+		return
+	}
+	ok(c, gin.H{"plan": summarizePlan(plan), "issues": issues})
+}
+
+func summarizePlan(plan *engine.Plan) gin.H {
+	if plan == nil {
+		return gin.H{}
+	}
+	phases := make([]gin.H, 0, len(plan.Phases))
+	for _, p := range plan.Phases {
+		steps := make([]gin.H, 0, len(p.Steps))
+		for _, s := range p.Steps {
+			steps = append(steps, gin.H{
+				"stepId":  s.StepID,
+				"name":    s.Name,
+				"targets": len(s.Targets),
+				"order":   s.Order,
+			})
+		}
+		phases = append(phases, gin.H{"name": p.Name, "steps": steps})
+	}
+	nodes := make([]gin.H, 0, len(plan.Nodes))
+	for _, n := range plan.Nodes {
+		nodes = append(nodes, gin.H{
+			"index": n.Index, "hostId": n.HostID, "name": n.Name,
+			"ip": n.IP, "role": n.Role, "roles": n.Roles,
+		})
+	}
+	return gin.H{
+		"clusterId":   plan.ClusterID,
+		"clusterName": plan.ClusterName,
+		"topology":    plan.Topology,
+		"software":    plan.Software,
+		"nodes":       nodes,
+		"phases":      phases,
+		"ports":       plan.PortDefs,
+	}
+}
+
+// parseQueryInt 读取整型查询参数。
+func parseQueryInt(c *gin.Context, key string, def int64) int64 {
+	v := c.Query(key)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return def
+	}
+	return n
+}

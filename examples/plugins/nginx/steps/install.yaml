@@ -20,7 +20,7 @@ steps:
           shell: /sbin/nologin
           home: /var/lib/nginx
           dirs:
-            - {path: "{{ params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
             - {path: "/var/log/nginx", owner: "nginx:nginx", mode: "0755"}
             - {path: "/var/cache/nginx", owner: "nginx:nginx", mode: "0750"}
 
@@ -29,13 +29,13 @@ steps:
     timeout: 600s
     check:
       type: command
-      run: "test -f /tmp/mwdeploy/nginx-{{ software.version }}.tar.gz"
+      run: "test -f /tmp/mwdeploy/nginx-{{ .software.version }}.tar.gz"
     actions:
       - type: upload
-        src: "artifacts://nginx/{{ software.version }}/nginx-{{ software.version }}.tar.gz"
-        dst: "/tmp/mwdeploy/nginx-{{ software.version }}.tar.gz"
+        src: "artifacts://nginx/{{ .software.version }}/nginx-{{ .software.version }}.tar.gz"
+        dst: "/tmp/mwdeploy/nginx-{{ .software.version }}.tar.gz"
         mode: "0644"
-        checksum: "sha256:{{ software.sha256 }}"
+        checksum: "sha256:{{ .software.sha256 }}"
 
   - id: compile-install
     name: 编译并安装 Nginx
@@ -43,7 +43,7 @@ steps:
     retry: {times: 0}
     check:
       type: command
-      run: "test -x {{ params.installDir }}/sbin/nginx && {{ params.installDir }}/sbin/nginx -v 2>&1 | grep -q 'nginx/{{ software.version }}'"
+      run: "test -x {{ .params.installDir }}/sbin/nginx && {{ .params.installDir }}/sbin/nginx -v 2>&1 | grep -q 'nginx/{{ .software.version }}'"
     actions:
       - type: script
         src: scripts/install-nginx.sh
@@ -51,13 +51,13 @@ steps:
         sudo: true
         timeout: 1800s
         args:
-          - "{{ params.installDir }}"
-          - "/tmp/mwdeploy/nginx-{{ software.version }}.tar.gz"
+          - "{{ .params.installDir }}"
+          - "/tmp/mwdeploy/nginx-{{ .software.version }}.tar.gz"
     verify:
       - type: command
         name: 校验版本
-        run: "{{ params.installDir }}/sbin/nginx -v"
-        expect: {stdoutContains: "{{ software.version }}"}
+        run: "{{ .params.installDir }}/sbin/nginx -v"
+        expect: {stdoutContains: "{{ .software.version }}"}
 
   - id: install-keepalived
     name: 安装 Keepalived

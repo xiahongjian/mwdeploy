@@ -15,6 +15,7 @@ import (
 	"github.com/mwdeploy/mwdeploy/internal/service"
 	"github.com/mwdeploy/mwdeploy/internal/store"
 	"github.com/mwdeploy/mwdeploy/internal/webfs"
+	"github.com/mwdeploy/mwdeploy/internal/ws"
 )
 
 // Deps 是路由依赖集合。
@@ -25,6 +26,9 @@ type Deps struct {
 	Hosts       *service.HostService
 	Credentials *service.CredentialService
 	Plugins     *service.PluginService
+	Clusters    *service.ClusterService
+	Tasks       *service.TaskService
+	Hub         *ws.Hub
 	Metrics     *metrics.Registry
 	WebFS       fs.FS
 	Version     string
@@ -102,6 +106,28 @@ func NewRouter(d Deps) *gin.Engine {
 	authed.GET("/plugins/:name/:version", pluginH.Get)
 	authed.GET("/plugins/:name/:version/params-schema", pluginH.Schema)
 	authed.GET("/plugins/:name/:version/topologies", pluginH.Topologies)
+
+	clusterH := &ClusterHandler{clusters: d.Clusters, tasks: d.Tasks}
+	taskH := &TaskHandler{tasks: d.Tasks, hub: d.Hub}
+
+	authed.GET("/clusters", clusterH.List)
+	authed.GET("/clusters/:id", clusterH.Get)
+	authed.GET("/clusters/:id/plan", clusterH.Plan)
+	authed.GET("/tasks", taskH.List)
+	authed.GET("/tasks/:id", taskH.Get)
+	authed.GET("/tasks/:id/steps", taskH.Steps)
+	authed.GET("/tasks/:id/logs", taskH.Logs)
+	authed.GET("/tasks/:id/plan", taskH.Plan)
+	authed.GET("/tasks/:id/diagnostics", taskH.Diagnostics)
+	authed.GET("/tasks/:id/stream", taskH.Stream)
+
+	writeGroup := authed.Group("", RequireRole(store.RoleAdmin, store.RoleOperator))
+	writeGroup.POST("/clusters", clusterH.Create)
+	writeGroup.DELETE("/clusters/:id", clusterH.Delete)
+	writeGroup.POST("/clusters/:id/tasks", taskH.CreateForCluster)
+	writeGroup.POST("/tasks/:id/cancel", taskH.Cancel)
+	writeGroup.POST("/tasks/:id/retry", taskH.Retry)
+
 	authed.POST("/plugins/reload", RequireRole(store.RoleAdmin), pluginH.Reload)
 
 	authed.GET("/system/info", func(c *gin.Context) {

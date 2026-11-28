@@ -1,0 +1,157 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// TaskRepo 任务与步骤执行仓储。
+type TaskRepo struct{ db *gorm.DB }
+
+// TaskQuery 是任务列表查询条件。
+type TaskQuery struct {
+	ClusterID uint64
+	Status    string
+	Type      string
+	Page      int
+	PageSize  int
+}
+
+func (r *TaskRepo) Create(ctx context.Context, t *Task) error {
+	return r.db.WithContext(ctx).Create(t).Error
+}
+
+func (r *TaskRepo) Update(ctx context.Context, t *Task) error {
+	return r.db.WithContext(ctx).Save(t).Error
+}
+
+func (r *TaskRepo) Get(ctx context.Context, id uint64) (*Task, error) {
+	var t Task
+	if err := r.db.WithContext(ctx).First(&t, id).Error; err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (r *TaskRepo) List(ctx context.Context, q TaskQuery) ([]Task, int64, error) {
+	tx := r.db.WithContext(ctx).Model(&Task{})
+	if q.ClusterID > 0 {
+		tx = tx.Where("cluster_id = ?", q.ClusterID)
+	}
+	if q.Status != "" {
+		tx = tx.Where("status = ?", q.Status)
+	}
+	if q.Type != "" {
+		tx = tx.Where("type = ?", q.Type)
+	}
+	var total int64
+	if err := tx.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	if q.PageSize <= 0 || q.PageSize > 200 {
+		q.PageSize = 20
+	}
+	var items []Task
+	err := tx.Order("id desc").Offset((q.Page - 1) * q.PageSize).Limit(q.PageSize).Find(&items).Error
+	return items, total, err
+}
+
+// RunningByCluster 返回该集群正在执行的任务。
+func (r *TaskRepo) RunningByCluster(ctx context.Context, clusterID uint64) (*Task, error) {
+	var t Task
+	err := r.db.WithContext(ctx).
+		Where("cluster_id = ? AND status IN ?", clusterID, []string{TaskStatusPending, TaskStatusRunning, TaskStatusCanceling}).
+		Order("id desc").First(&t).Error
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+// MarkInterrupted 把进程重启后残留的运行中任务标记为失败。
+func (r *TaskRepo) MarkInterrupted(ctx context.Context) (int64, error) {
+	now := time.Now().UTC()
+	res := r.db.WithContext(ctx).Model(&Task{}).
+		Where("status IN ?", []string{TaskStatusRunning, TaskStatusCanceling}).
+		Updates(map[string]any{
+			"status":        TaskStatusFailed,
+			"error_code":    "interrupted",
+			"error_message": "平台进程重启，任务被中断",
+			"finished_at":   now,
+		})
+	return res.RowsAffected, res.Error
+}
+
+func (r *TaskRepo) CountByStatus(ctx context.Context, statuses ...string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&Task{}).Where("status IN ?", statuses).Count(&n).Error
+	return n, err
+}
+
+func (r *TaskRepo) CountFailedSince(ctx context.Context, since time.Time) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&Task{}).
+		Where("status = ? AND created_at >= ?", TaskStatusFailed, since).Count(&n).Error
+	return n, err
+}
+
+// ---- 步骤执行 ----
+
+func (r *TaskRepo) CreateSteps(ctx context.Context, steps []StepExecution) error {
+	if len(steps) == 0 {
+		return nil
+	}
+	return r.db.WithContext(ctx).CreateInBatches(&steps, 100).Error
+}
+
+func (r *TaskRepo) UpdateStep(ctx context.Context, s *StepExecution) error {
+	return r.db.WithContext(ctx).Save(s).Error
+}
+
+func (r *TaskRepo) ListSteps(ctx context.Context, taskID uint64) ([]StepExecution, error) {
+	var items []StepExecution
+	err := r.db.WithContext(ctx).Where("task_id = ?", taskID).
+		Order("id asc").Find(&items).Error
+	return items, err
+}
+
+// ---- 日志 ----
+
+func (r *TaskRepo) AppendLogs(ctx context.Context, logs []TaskLog) error {
+	if len(logs) == 0 {
+		return nil
+	}
+	return r.db.WithContext(ctx).CreateInBatches(&logs, 200).Error
+}
+
+// ListLogs 按 seq 升序返回日志。
+func (r *TaskRepo) ListLogs(ctx context.Context, taskID uint64, afterSeq int64, limit int) ([]TaskLog, error) {
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	var items []TaskLog
+	err := r.db.WithContext(ctx).
+		Where("task_id = ? AND seq > ?", taskID, afterSeq).
+		Order("seq asc").Limit(limit).Find(&items).Error
+	return items, err
+}
+
+// MaxSeq 返回任务当前最大日志序号。
+func (r *TaskRepo) MaxSeq(ctx context.Context, taskID uint64) (int64, error) {
+	var seq int64
+	err := r.db.WithContext(ctx).Model(&TaskLog{}).
+		Where("task_id = ?", taskID).
+		Select("COALESCE(MAX(seq), 0)").Scan(&seq).Error
+	return seq, err
+}
+
+// PurgeLogsBefore 清理过期日志。
+func (r *TaskRepo) PurgeLogsBefore(ctx context.Context, before time.Time) (int64, error) {
+	res := r.db.WithContext(ctx).Where("ts < ?", before).Delete(&TaskLog{})
+	return res.RowsAffected, res.Error
+}

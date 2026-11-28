@@ -11,7 +11,7 @@ steps:
     actions:
       - type: command
         name: 健康状态
-        run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health' | grep -o '\"status\":\"[a-z]*\"'"
+        run: "curl -fsS 'http://127.0.0.1:{{ .cluster.ports.http }}/_cluster/health' | grep -o '\"status\":\"[a-z]*\"'"
         expect: {stdoutMatches: "\"(green|yellow)\""}
 
   - id: verify-node
@@ -20,8 +20,8 @@ steps:
     actions:
       - type: command
         name: 查询节点列表
-        run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cat/nodes?h=name,ip,node.role&format=json'"
-        expect: {stdoutContains: "{{ node.hostname }}"}
+        run: "curl -fsS 'http://127.0.0.1:{{ .cluster.ports.http }}/_cat/nodes?h=name,ip,node.role&format=json'"
+        expect: {stdoutContains: "{{ .node.hostname }}"}
 
   - id: verify-cluster-size
     name: 校验节点数
@@ -30,10 +30,10 @@ steps:
     actions:
       - type: command
         name: 读取节点数
-        run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health' | grep -o '\"number_of_nodes\":[0-9]*' | cut -d: -f2"
+        run: "curl -fsS 'http://127.0.0.1:{{ .cluster.ports.http }}/_cluster/health' | grep -o '\"number_of_nodes\":[0-9]*' | cut -d: -f2"
       - type: assert
         expr: "int(result.stdout) == cluster.nodeCount"
-        message: "集群节点数为 {{ result.stdout }}，期望 {{ cluster.nodeCount }}"
+        message: "集群节点数为 {{ .result.stdout }}，期望 {{ .cluster.nodeCount }}"
 
   - id: verify-version
     name: 校验版本
@@ -41,8 +41,8 @@ steps:
     actions:
       - type: command
         name: 读取版本
-        run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}' | grep -o '\"number\":\"[0-9.]*\"' | head -1"
-        expect: {stdoutContains: "{{ software.version }}"}
+        run: "curl -fsS 'http://127.0.0.1:{{ .cluster.ports.http }}' | grep -o '\"number\":\"[0-9.]*\"' | head -1"
+        expect: {stdoutContains: "{{ .software.version }}"}
 
   - id: verify-disk-watermark
     name: 校验磁盘水位
@@ -50,7 +50,7 @@ steps:
     actions:
       - type: command
         name: 读取磁盘使用率
-        run: "df -P {{ params.dataDir | quote }} | awk 'NR==2{gsub(/%/,\"\",$5); print $5}'"
+        run: "df -P {{ .params.dataDir | quote }} | awk 'NR==2{gsub(/%/,\"\",$5); print $5}'"
       - type: assert
         expr: "int(result.stdout) < 85"
-        message: "数据盘使用率 {{ result.stdout }}%，超过 85% 将触发 ES 只读保护"
+        message: "数据盘使用率 {{ .result.stdout }}%，超过 85% 将触发 ES 只读保护"

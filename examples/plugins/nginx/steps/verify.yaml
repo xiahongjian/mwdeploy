@@ -11,7 +11,7 @@ steps:
     actions:
       - type: command
         name: nginx -t
-        run: "{{ params.installDir }}/sbin/nginx -t -c {{ params.installDir }}/conf/nginx.conf"
+        run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.installDir }}/conf/nginx.conf"
         expect: {stderrContains: "syntax is ok"}
 
   - id: verify-http
@@ -20,7 +20,7 @@ steps:
     actions:
       - type: command
         name: 请求 healthz
-        run: "curl -fsS -w '|%{http_code}' http://127.0.0.1:{{ cluster.ports.http }}/healthz"
+        run: "curl -fsS -w '|%{http_code}' http://127.0.0.1:{{ .cluster.ports.http }}/healthz"
         expect: {stdoutContains: "200"}
 
   - id: verify-process
@@ -48,5 +48,5 @@ steps:
       - type: command
         name: 通过 VIP 访问（仅主节点执行）
         when: "node.role == 'active'"
-        run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ params.vip }}:{{ cluster.ports.http }}/healthz"
+        run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ .params.vip }}:{{ .cluster.ports.http }}/healthz"
         expect: {stdoutContains: "200"}

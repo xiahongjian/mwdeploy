@@ -41,7 +41,7 @@ software:
       stripComponents: 1
       build:
         enabled: true
-        command: "make -j{{ cluster.cpuCores }}"
+        command: "make -j{{ .cluster.cpuCores }}"
         timeout: 1800s
 
 topologies:
@@ -116,7 +116,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ cluster.ports.http }}/healthz"
+      run: "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.http }}/healthz"
       expect: {stdoutContains: "200"}
 
   - id: vip-reachable
@@ -127,7 +127,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ params.vip }}:{{ cluster.ports.http }}/healthz"
+      run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ .params.vip }}:{{ .cluster.ports.http }}/healthz"
       expect: {stdoutContains: "200"}
 
 reserved: {}

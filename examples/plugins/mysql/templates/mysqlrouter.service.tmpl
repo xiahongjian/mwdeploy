@@ -1,6 +1,6 @@
 # managed-by: mwdeploy
 [Unit]
-Description=MySQL Router ({{ cluster.name }})
+Description=MySQL Router ({{ .cluster.name }})
 After=network-online.target mysqld-mwdeploy.service
 Wants=network-online.target
 

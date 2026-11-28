@@ -1,6 +1,6 @@
 # managed-by: mwdeploy
 [Unit]
-Description=MySQL Server ({{ cluster.name }})
+Description=MySQL Server ({{ .cluster.name }})
 After=network-online.target
 Wants=network-online.target
 
@@ -10,7 +10,7 @@ User=mysql
 Group=mysql
 RuntimeDirectory=mysqld
 RuntimeDirectoryMode=0750
-ExecStart={{ params.installDir }}/bin/mysqld --defaults-file=/etc/mysql-mwdeploy.cnf
+ExecStart={{ .params.installDir }}/bin/mysqld --defaults-file=/etc/mysql-mwdeploy.cnf
 ExecStop=/bin/kill -TERM $MAINPID
 Restart=on-failure
 RestartSec=5

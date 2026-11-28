@@ -44,6 +44,8 @@ type Command struct {
 	IsCheck bool
 	// ExpectHints 是插件 expect 断言期望出现的输出片段，假执行器用它合成 stdout。
 	ExpectHints []string
+	// StderrHints 是期望出现在 stderr 的片段，假执行器用它合成 stderr。
+	StderrHints []string
 }
 
 // Result 是命令执行结果。

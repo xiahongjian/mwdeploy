@@ -35,7 +35,7 @@ steps:
     description: 集群内所有节点必须完全一致，否则无法建立分布式会话
     check:
       type: command
-      run: "test -f /var/lib/rabbitmq/.erlang.cookie && test \"$(cat /var/lib/rabbitmq/.erlang.cookie)\" = {{ params.erlangCookie | quote }}"
+      run: "test -f /var/lib/rabbitmq/.erlang.cookie && test \"$(cat /var/lib/rabbitmq/.erlang.cookie)\" = {{ .params.erlangCookie | quote }}"
     actions:
       - type: template
         src: templates/erlang.cookie.tmpl

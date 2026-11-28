@@ -1,14 +1,14 @@
 # managed-by: mwdeploy
 [Unit]
-Description=Nginx ({{ cluster.name }})
+Description=Nginx ({{ .cluster.name }})
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=forking
 PIDFile=/run/nginx.pid
-ExecStartPre={{ params.installDir }}/sbin/nginx -t -c {{ params.installDir }}/conf/nginx.conf
-ExecStart={{ params.installDir }}/sbin/nginx -c {{ params.installDir }}/conf/nginx.conf
+ExecStartPre={{ .params.installDir }}/sbin/nginx -t -c {{ .params.installDir }}/conf/nginx.conf
+ExecStart={{ .params.installDir }}/sbin/nginx -c {{ .params.installDir }}/conf/nginx.conf
 ExecReload=/bin/kill -HUP $MAINPID
 ExecStop=/bin/kill -QUIT $MAINPID
 Restart=on-failure

@@ -1,6 +1,6 @@
 # managed-by: mwdeploy
 [Unit]
-Description=RabbitMQ Broker ({{ cluster.name }})
+Description=RabbitMQ Broker ({{ .cluster.name }})
 After=network-online.target
 Wants=network-online.target
 
@@ -9,11 +9,11 @@ Type=notify
 User=rabbitmq
 Group=rabbitmq
 Environment=HOME=/var/lib/rabbitmq
-Environment=RABBITMQ_MNESIA_BASE={{ params.dataDir }}/mnesia
+Environment=RABBITMQ_MNESIA_BASE={{ .params.dataDir }}/mnesia
 Environment=RABBITMQ_LOG_BASE=/var/log/rabbitmq
 Environment=RABBITMQ_CONFIG_FILE=/etc/rabbitmq/rabbitmq
 Environment=RABBITMQ_ENABLED_PLUGINS_FILE=/etc/rabbitmq/enabled_plugins
-ExecStart={{ params.installDir }}/sbin/rabbitmq-server
+ExecStart={{ .params.installDir }}/sbin/rabbitmq-server
 ExecStop=/usr/local/bin/rabbitmqctl-mw stop
 TimeoutStartSec=300
 TimeoutStopSec=120

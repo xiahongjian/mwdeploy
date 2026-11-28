@@ -124,6 +124,21 @@ func parseProperty(name string, raw map[string]any) (*Property, error) {
 	return p, nil
 }
 
+// SecretFields 返回声明为敏感的字段名。
+func (s *ParamSchema) SecretFields() []string {
+	var out []string
+	for name, p := range s.Properties {
+		if p.UI == nil {
+			continue
+		}
+		if v, ok := p.UI["secret"].(bool); ok && v {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Apply 填充默认值并校验参数，返回清洗后的参数与问题列表。
 func (s *ParamSchema) Apply(input map[string]any) (map[string]any, []Issue) {
 	out := make(map[string]any, len(input))

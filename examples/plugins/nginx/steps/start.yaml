@@ -19,7 +19,7 @@ steps:
       - type: wait
         name: 等待 HTTP 端口
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.http }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.http }}"}
         interval: 2s
         timeout: 60s
     verify:

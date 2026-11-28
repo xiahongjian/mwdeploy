@@ -11,12 +11,12 @@ steps:
     actions:
       - type: command
         name: 查询版本与只读状态
-        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
-        run: "{{ params.installDir }}/bin/mysql -h {{ node.ip }} -P {{ cluster.ports.mysql }} -uroot -N -e \"SELECT CONCAT(VERSION(), '|', @@server_id, '|', @@read_only)\""
-        expect: {stdoutContains: "{{ software.version }}"}
+        env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
+        run: "{{ .params.installDir }}/bin/mysql -h {{ .node.ip }} -P {{ .cluster.ports.mysql }} -uroot -N -e \"SELECT CONCAT(VERSION(), '|', @@server_id, '|', @@read_only)\""
+        expect: {stdoutContains: "{{ .software.version }}"}
       - type: assert
         expr: "result.stdout != ''"
-        message: "无法连接 MySQL（主机 {{ node.ip }}）"
+        message: "无法连接 MySQL（主机 {{ .node.ip }}）"
 
   - id: verify-gtid
     name: 校验 GTID 与复制配置
@@ -25,11 +25,11 @@ steps:
     actions:
       - type: command
         name: 读取 gtid_mode
-        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
-        run: "{{ params.installDir }}/bin/mysql -h {{ node.ip }} -P {{ cluster.ports.mysql }} -uroot -N -e 'SELECT @@global.gtid_mode'"
+        env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
+        run: "{{ .params.installDir }}/bin/mysql -h {{ .node.ip }} -P {{ .cluster.ports.mysql }} -uroot -N -e 'SELECT @@global.gtid_mode'"
       - type: assert
         expr: "result.stdout == 'ON'"
-        message: "gtid_mode 未开启（{{ result.stdout }}）"
+        message: "gtid_mode 未开启（{{ .result.stdout }}）"
 
   - id: verify-group-replication
     name: 校验集群成员状态
@@ -39,11 +39,11 @@ steps:
     actions:
       - type: command
         name: 查询成员视图
-        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
-        run: "{{ params.installDir }}/bin/mysql -h 127.0.0.1 -P {{ cluster.ports.mysql }} -uroot -N -e \"SELECT MEMBER_STATE FROM performance_schema.replication_group_members WHERE MEMBER_ID = @@server_uuid\""
+        env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
+        run: "{{ .params.installDir }}/bin/mysql -h 127.0.0.1 -P {{ .cluster.ports.mysql }} -uroot -N -e \"SELECT MEMBER_STATE FROM performance_schema.replication_group_members WHERE MEMBER_ID = @@server_uuid\""
       - type: assert
         expr: "result.stdout == 'ONLINE'"
-        message: "节点 {{ node.ip }} 的 Group Replication 状态为 {{ result.stdout }}"
+        message: "节点 {{ .node.ip }} 的 Group Replication 状态为 {{ .result.stdout }}"
 
   - id: verify-router
     name: 校验 Router 读写端口
@@ -55,11 +55,11 @@ steps:
       - type: wait
         name: 等待 Router 端口
         until: port
-        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.routerRw }}"}
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.routerRw }}"}
         interval: 3s
         timeout: 90s
       - type: command
         name: 通过 Router 执行查询
-        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
-        run: "{{ params.installDir }}/bin/mysql -h {{ node.ip }} -P {{ cluster.ports.routerRw }} -uroot -N -e 'SELECT @@port'"
+        env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
+        run: "{{ .params.installDir }}/bin/mysql -h {{ .node.ip }} -P {{ .cluster.ports.routerRw }} -uroot -N -e 'SELECT @@port'"
         expect: {exitCode: 0}

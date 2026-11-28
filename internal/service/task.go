@@ -1,0 +1,305 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/mwdeploy/mwdeploy/internal/engine"
+	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
+	"github.com/mwdeploy/mwdeploy/internal/store"
+	"github.com/mwdeploy/mwdeploy/internal/ws"
+)
+
+// TaskService 管理部署任务。
+type TaskService struct {
+	store    *store.Store
+	clusters *ClusterService
+	runner   *engine.Runner
+	bus      *ws.Bus
+}
+
+// NewTaskService 创建任务服务。
+func NewTaskService(st *store.Store, clusters *ClusterService, runner *engine.Runner, bus *ws.Bus) *TaskService {
+	return &TaskService{store: st, clusters: clusters, runner: runner, bus: bus}
+}
+
+// CreateTaskInput 是创建任务的入参。
+type CreateTaskInput struct {
+	Type             string `json:"type"`
+	ConfirmDangerous bool   `json:"confirmDangerous"`
+	OperatorNote     string `json:"operatorNote"`
+}
+
+// RetryInput 是续跑参数。
+type RetryInput struct {
+	Phase           string `json:"phase"`
+	Step            string `json:"step"`
+	OnlyFailedNodes bool   `json:"onlyFailedNodes"`
+}
+
+// Create 创建并启动任务。
+func (s *TaskService) Create(ctx context.Context, clusterID, operatorID uint64, in CreateTaskInput) (*store.Task, error) {
+	cluster, err := s.store.Clusters.Get(ctx, clusterID)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return nil, errs.NotFound("实例不存在")
+		}
+		return nil, errs.Internal("查询实例失败").Wrap(err)
+	}
+	if running, rerr := s.store.Tasks.RunningByCluster(ctx, clusterID); rerr == nil && running != nil {
+		return nil, errs.Conflict("该实例存在运行中的任务")
+	}
+
+	taskType := in.Type
+	if taskType == "" {
+		taskType = store.TaskTypeDeploy
+	}
+	switch taskType {
+	case store.TaskTypeDeploy, store.TaskTypeVerify:
+	default:
+		return nil, errs.BadRequest("任务类型仅支持 deploy 或 verify")
+	}
+
+	plan, issues, perr := s.clusters.BuildPlan(ctx, cluster)
+	if perr != nil {
+		return nil, perr
+	}
+	if engine.HasErrors(issues) {
+		app := errs.PlanInvalid("部署计划校验未通过")
+		for _, i := range issues {
+			if i.Severity == "error" {
+				app.WithDetail(i.Path, i.Message)
+			}
+		}
+		return nil, app
+	}
+
+	if taskType == store.TaskTypeVerify {
+		plan = verifyOnly(plan)
+	}
+
+	// 计划中的参数已由 Schema 填充默认值，执行时使用完整参数；
+	// 快照中把敏感字段脱敏，避免明文入库。
+	params := plan.Params
+	snapshot, merr := sanitizePlan(plan, s.secretFields(plan)).Marshal()
+	if merr != nil {
+		return nil, errs.Internal("生成计划快照失败").Wrap(merr)
+	}
+
+	task := &store.Task{
+		ClusterID:    cluster.ID,
+		Type:         taskType,
+		Status:       store.TaskStatusPending,
+		PlanSnapshot: snapshot,
+		OperatorID:   operatorID,
+	}
+	if err := s.store.Tasks.Create(ctx, task); err != nil {
+		return nil, errs.Internal("创建任务失败").Wrap(err)
+	}
+	_ = s.store.Clusters.SetLastTask(ctx, cluster.ID, task.ID, store.ClusterStatusDeploying)
+
+	maxSeq, _ := s.store.Tasks.MaxSeq(ctx, task.ID)
+	s.bus.InitSeq(task.ID, maxSeq)
+
+	s.runner.Start(context.Background(), task, plan, params)
+	return task, nil
+}
+
+// Retry 基于历史任务创建续跑任务。
+func (s *TaskService) Retry(ctx context.Context, parentID, operatorID uint64, in RetryInput) (*store.Task, error) {
+	parent, err := s.store.Tasks.Get(ctx, parentID)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return nil, errs.NotFound("任务不存在")
+		}
+		return nil, errs.Internal("查询任务失败").Wrap(err)
+	}
+	if running, rerr := s.store.Tasks.RunningByCluster(ctx, parent.ClusterID); rerr == nil && running != nil {
+		return nil, errs.Conflict("该实例存在运行中的任务")
+	}
+	plan, uerr := engine.UnmarshalPlan(parent.PlanSnapshot)
+	if uerr != nil {
+		return nil, errs.Internal("计划快照损坏").Wrap(uerr)
+	}
+	cluster, cerr := s.store.Clusters.Get(ctx, parent.ClusterID)
+	if cerr != nil {
+		return nil, errs.Internal("查询实例失败").Wrap(cerr)
+	}
+	// 快照中的参数已脱敏，需要用实例存储的敏感参数覆盖回来
+	secrets, perr := s.clusters.Params(ctx, cluster)
+	if perr != nil {
+		return nil, perr
+	}
+	params := make(map[string]any, len(plan.Params))
+	for k, v := range plan.Params {
+		params[k] = v
+	}
+	for k, v := range secrets {
+		params[k] = v
+	}
+
+	resumeJSON, _ := json.Marshal(map[string]any{
+		"phase":           in.Phase,
+		"step":            in.Step,
+		"onlyFailedNodes": in.OnlyFailedNodes,
+	})
+
+	task := &store.Task{
+		ClusterID:      parent.ClusterID,
+		Type:           store.TaskTypeRetry,
+		Status:         store.TaskStatusPending,
+		PlanSnapshot:   parent.PlanSnapshot,
+		ParentTaskID:   parent.ID,
+		ResumeFromJSON: string(resumeJSON),
+		OperatorID:     operatorID,
+	}
+	if err := s.store.Tasks.Create(ctx, task); err != nil {
+		return nil, errs.Internal("创建续跑任务失败").Wrap(err)
+	}
+	_ = s.store.Clusters.SetLastTask(ctx, cluster.ID, task.ID, store.ClusterStatusDeploying)
+	s.bus.InitSeq(task.ID, 0)
+	s.runner.Start(context.Background(), task, plan, params)
+	return task, nil
+}
+
+// Cancel 取消任务。
+func (s *TaskService) Cancel(ctx context.Context, id uint64) error {
+	task, err := s.store.Tasks.Get(ctx, id)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return errs.NotFound("任务不存在")
+		}
+		return errs.Internal("查询任务失败").Wrap(err)
+	}
+	if task.Status != store.TaskStatusRunning && task.Status != store.TaskStatusPending {
+		return errs.Conflict("任务已结束，无法取消")
+	}
+	if !s.runner.Cancel(id) {
+		// 任务可能处于 pending 尚未注册到 Runner
+		task.Status = store.TaskStatusCanceled
+		return s.store.Tasks.Update(ctx, task)
+	}
+	task.Status = store.TaskStatusCanceling
+	return s.store.Tasks.Update(ctx, task)
+}
+
+// Get 查询任务详情。
+func (s *TaskService) Get(ctx context.Context, id uint64) (*store.Task, error) {
+	task, err := s.store.Tasks.Get(ctx, id)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return nil, errs.NotFound("任务不存在")
+		}
+		return nil, errs.Internal("查询任务失败").Wrap(err)
+	}
+	return task, nil
+}
+
+// List 查询任务列表。
+func (s *TaskService) List(ctx context.Context, q store.TaskQuery) ([]store.Task, int64, error) {
+	return s.store.Tasks.List(ctx, q)
+}
+
+// Steps 查询任务步骤执行明细。
+func (s *TaskService) Steps(ctx context.Context, taskID uint64) ([]store.StepExecution, error) {
+	if _, err := s.Get(ctx, taskID); err != nil {
+		return nil, err
+	}
+	return s.store.Tasks.ListSteps(ctx, taskID)
+}
+
+// Logs 按 seq 增量查询日志。
+func (s *TaskService) Logs(ctx context.Context, taskID uint64, afterSeq int64, limit int) ([]store.TaskLog, error) {
+	if _, err := s.Get(ctx, taskID); err != nil {
+		return nil, err
+	}
+	return s.store.Tasks.ListLogs(ctx, taskID, afterSeq, limit)
+}
+
+// Diagnostics 导出诊断信息。
+func (s *TaskService) Diagnostics(ctx context.Context, taskID uint64) (map[string]any, error) {
+	task, err := s.Get(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	steps, _ := s.store.Tasks.ListSteps(ctx, taskID)
+	logs, _ := s.store.Tasks.ListLogs(ctx, taskID, 0, 200)
+	var plan *engine.Plan
+	if p, perr := engine.UnmarshalPlan(task.PlanSnapshot); perr == nil {
+		plan = p
+	}
+	return map[string]any{
+		"task":  task,
+		"plan":  plan,
+		"steps": steps,
+		"logs":  logs,
+	}, nil
+}
+
+// Plan 返回任务对应的计划快照。
+func (s *TaskService) Plan(ctx context.Context, taskID uint64) (*engine.Plan, error) {
+	task, err := s.Get(ctx, taskID)
+	if err != nil {
+		return nil, err
+	}
+	return engine.UnmarshalPlan(task.PlanSnapshot)
+}
+
+// PreviewPlan 为实例生成计划预览。
+func (s *TaskService) PreviewPlan(ctx context.Context, clusterID uint64) (*engine.Plan, []map[string]string, error) {
+	cluster, err := s.store.Clusters.Get(ctx, clusterID)
+	if err != nil {
+		return nil, nil, errs.Internal("查询实例失败").Wrap(err)
+	}
+	plan, issues, err := s.clusters.BuildPlan(ctx, cluster)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]map[string]string, 0, len(issues))
+	for _, i := range issues {
+		out = append(out, map[string]string{"path": i.Path, "message": i.Message, "severity": i.Severity})
+	}
+	return plan, out, nil
+}
+
+// Runner 暴露执行器（用于取消等）。
+func (s *TaskService) Runner() *engine.Runner { return s.runner }
+
+func (s *TaskService) secretFields(plan *engine.Plan) []string {
+	p, ok := s.clusters.plugins.Registry().Get(plan.PluginName, plan.PluginVersion)
+	if !ok || p.Schema == nil {
+		return nil
+	}
+	return p.Schema.SecretFields()
+}
+
+// sanitizePlan 返回脱敏后的计划副本（不修改原计划）。
+func sanitizePlan(plan *engine.Plan, fields []string) *engine.Plan {
+	out := *plan
+	if len(fields) == 0 || plan.Params == nil {
+		return &out
+	}
+	params := make(map[string]any, len(plan.Params))
+	for k, v := range plan.Params {
+		params[k] = v
+	}
+	for _, f := range fields {
+		if _, ok := params[f]; ok {
+			params[f] = "******"
+		}
+	}
+	out.Params = params
+	return &out
+}
+
+func verifyOnly(plan *engine.Plan) *engine.Plan {
+	filtered := make([]engine.PhasePlan, 0, 1)
+	for _, p := range plan.Phases {
+		if p.Name == "verify" {
+			filtered = append(filtered, p)
+		}
+	}
+	out := *plan
+	out.Phases = filtered
+	return &out
+}
