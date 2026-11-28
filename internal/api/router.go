@@ -41,10 +41,18 @@ func NewRouter(d Deps) *gin.Engine {
 	r := gin.New()
 	r.Use(RequestID(), Recovery(), AccessLog(), CORS(d.Config.Server.CorsOrigins))
 
+	pluginCount := func() int {
+		if d.Plugins == nil {
+			return 0
+		}
+		return len(d.Plugins.List())
+	}
+
 	r.GET("/healthz", func(c *gin.Context) {
 		ok(c, healthResponse{
 			Status:  "ok",
 			Version: d.Version,
+			Plugins: pluginCount(),
 			Uptime:  time.Since(d.StartedAt).Truncate(time.Second).String(),
 		})
 	})
@@ -64,6 +72,7 @@ func NewRouter(d Deps) *gin.Engine {
 			Status:   "ready",
 			Version:  d.Version,
 			Database: d.Config.Database.Driver,
+			Plugins:  pluginCount(),
 			Uptime:   time.Since(d.StartedAt).Truncate(time.Second).String(),
 		})
 	})
