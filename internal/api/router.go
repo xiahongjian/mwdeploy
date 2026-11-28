@@ -1,0 +1,101 @@
+package api
+
+import (
+	"context"
+	"io/fs"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/mwdeploy/mwdeploy/internal/config"
+	"github.com/mwdeploy/mwdeploy/internal/metrics"
+	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
+	"github.com/mwdeploy/mwdeploy/internal/service"
+	"github.com/mwdeploy/mwdeploy/internal/store"
+	"github.com/mwdeploy/mwdeploy/internal/webfs"
+)
+
+// Deps 是路由依赖集合。
+type Deps struct {
+	Config    *config.Config
+	Store     *store.Store
+	Auth      *service.AuthService
+	Metrics   *metrics.Registry
+	WebFS     fs.FS
+	Version   string
+	StartedAt time.Time
+}
+
+// NewRouter 构建 HTTP 路由。
+func NewRouter(d Deps) *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.New()
+	r.Use(RequestID(), Recovery(), AccessLog(), CORS(d.Config.Server.CorsOrigins))
+
+	r.GET("/healthz", func(c *gin.Context) {
+		ok(c, healthResponse{
+			Status:  "ok",
+			Version: d.Version,
+			Uptime:  time.Since(d.StartedAt).Truncate(time.Second).String(),
+		})
+	})
+	r.GET("/readyz", func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		sqlDB, err := d.Store.DB.DB()
+		if err != nil {
+			fail(c, errs.Internal("数据库不可用").Wrap(err))
+			return
+		}
+		if err := sqlDB.PingContext(ctx); err != nil {
+			fail(c, errs.Internal("数据库连接失败").Wrap(err))
+			return
+		}
+		ok(c, healthResponse{
+			Status:   "ready",
+			Version:  d.Version,
+			Database: d.Config.Database.Driver,
+			Uptime:   time.Since(d.StartedAt).Truncate(time.Second).String(),
+		})
+	})
+	r.GET("/metrics", gin.WrapH(d.Metrics.Handler()))
+
+	v1 := r.Group("/api/v1")
+	authH := &AuthHandler{auth: d.Auth}
+	v1.POST("/auth/login", authH.Login)
+
+	authed := v1.Group("", AuthRequired(d.Auth))
+	authed.GET("/auth/me", authH.Me)
+	authed.POST("/auth/logout", authH.Logout)
+	authed.POST("/auth/password", authH.ChangePassword)
+	authed.GET("/users", RequireRole(store.RoleAdmin), authH.ListUsers)
+	authed.POST("/users", RequireRole(store.RoleAdmin), authH.CreateUser)
+
+	authed.GET("/system/info", func(c *gin.Context) {
+		ok(c, gin.H{
+			"version":   d.Version,
+			"database":  d.Config.Database.Driver,
+			"executor":  d.Config.Executor.Mode,
+			"pluginsDir": d.Config.Plugins.Dir,
+			"startedAt": d.StartedAt,
+			"uptime":    time.Since(d.StartedAt).Truncate(time.Second).String(),
+		})
+	})
+
+	spa := webfs.SPAHandler(d.WebFS)
+	r.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+			fail(c, errs.NotFound("接口不存在"))
+			return
+		}
+		if c.Request.Method != http.MethodGet {
+			fail(c, errs.NotFound("资源不存在"))
+			return
+		}
+		spa.ServeHTTP(c.Writer, c.Request)
+	})
+
+	return r
+}
