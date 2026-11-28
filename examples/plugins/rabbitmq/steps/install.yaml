@@ -1,0 +1,78 @@
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 900s
+
+steps:
+  - id: ensure-user-dirs
+    name: 创建 rabbitmq 用户与目录
+    timeout: 60s
+    check:
+      type: command
+      run: "id -u rabbitmq >/dev/null 2>&1"
+    actions:
+      - type: baseline
+        name: 创建 rabbitmq 用户
+        module: users
+        params:
+          user: rabbitmq
+          shell: /sbin/nologin
+          home: /var/lib/rabbitmq
+          dirs:
+            - {path: "{{ params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ params.dataDir }}", owner: "rabbitmq:rabbitmq", mode: "0750"}
+            - {path: "{{ params.dataDir }}/mnesia", owner: "rabbitmq:rabbitmq", mode: "0750"}
+            - {path: "/var/lib/rabbitmq", owner: "rabbitmq:rabbitmq", mode: "0750"}
+            - {path: "/var/log/rabbitmq", owner: "rabbitmq:rabbitmq", mode: "0755"}
+            - {path: "/etc/rabbitmq", owner: "rabbitmq:rabbitmq", mode: "0750"}
+
+  - id: install-erlang
+    name: 安装 Erlang 运行时
+    timeout: 900s
+    check:
+      type: command
+      run: "command -v erl >/dev/null 2>&1 && erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().' | awk '{exit ($1 < 26)}'"
+    actions:
+      - type: command
+        name: 通过包管理器安装 Erlang
+        sudo: true
+        timeout: 840s
+        run: "if command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get update -qq && apt-get install -y erlang-nox; else (dnf install -y erlang || (dnf install -y epel-release && dnf install -y erlang)); fi"
+    verify:
+      - type: command
+        name: 校验 OTP 版本
+        run: "erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().'"
+      - type: assert
+        expr: "int(result.stdout) >= 26"
+        message: "RabbitMQ 3.13 需要 Erlang/OTP 26+，当前 {{ result.stdout }}"
+
+  - id: upload-artifact
+    name: 分发 RabbitMQ 安装包
+    timeout: 600s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz"
+    actions:
+      - type: upload
+        src: "artifacts://rabbitmq/{{ software.version }}/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz"
+        dst: "/tmp/mwdeploy/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz"
+        mode: "0644"
+        checksum: "sha256:{{ software.sha256 }}"
+
+  - id: extract-rabbitmq
+    name: 解压 RabbitMQ
+    timeout: 300s
+    check:
+      type: command
+      run: "test -x {{ params.installDir }}/sbin/rabbitmq-server"
+    actions:
+      - type: command
+        name: 解压到安装目录
+        sudo: true
+        run: "tar -xJf /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ software.version }}.tar.xz -C {{ params.installDir }} --strip-components=1 && ln -sf {{ params.installDir }}/sbin/rabbitmqctl /usr/local/bin/rabbitmqctl && ln -sf {{ params.installDir }}/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server"
+    verify:
+      - type: command
+        name: 校验版本
+        run: "{{ params.installDir }}/sbin/rabbitmqctl version"
+        expect: {stdoutContains: "{{ software.version }}"}

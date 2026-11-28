@@ -1,0 +1,121 @@
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: rabbitmq
+  version: 1.0.0
+  displayName: RabbitMQ
+  category: message
+  description: AMQP 消息队列，支持单机与多节点集群（quorum queue 推荐）
+  vendor: Broadcom
+  homepage: https://www.rabbitmq.com
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [message, amqp, mq]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04"]
+      idLike: [ubuntu]
+  arch: [amd64, arm64]
+  minMemoryMB: 2048
+  minDiskGB: 20
+  requiresPackages: [tar, xz]
+
+software:
+  - version: "3.13.3"
+    default: true
+    source:
+      type: url
+      url: "https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.13.3/rabbitmq-server-generic-unix-3.13.3.tar.xz"
+      # 示例占位符：发布前替换为官方 SHA256
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    install:
+      type: tarball
+      stripComponents: 0
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单节点 RabbitMQ，含管理插件
+    nodeRange: {min: 1, max: 1}
+    roles:
+      broker:
+        displayName: Broker
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: amqp, port: 5672, protocol: tcp, scope: perNode}
+      - {name: management, port: 15672, protocol: tcp, scope: perNode}
+      - {name: prometheus, port: 15692, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+  - name: cluster
+    displayName: 集群
+    description: 3 节点起，Erlang 分布式集群，元数据与队列可在节点间复制
+    nodeRange: {min: 3, max: 5}
+    roles:
+      broker:
+        displayName: Broker
+        min: 3
+        max: 5
+        primary: true
+    ports:
+      - {name: amqp, port: 5672, protocol: tcp, scope: perNode}
+      - {name: management, port: 15672, protocol: tcp, scope: perNode}
+      - {name: prometheus, port: 15692, protocol: tcp, scope: perNode}
+      - {name: epmd, port: 4369, protocol: tcp, scope: perNode}
+      - {name: distribution, port: 25672, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: runtime, title: 运行参数}
+    - {key: access, title: 访问控制}
+
+health:
+  - id: rabbitmq-alive
+    name: 节点存活
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "/usr/local/bin/rabbitmqctl-mw -q node_health_check"
+      expect: {stdoutContains: "Health check passed"}
+
+  - id: rabbitmq-cluster
+    name: 集群节点数正确
+    when: "cluster.topology == 'cluster'"
+    scope: {targets: all}
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:all_running()).' 2>/dev/null | tr -d '\\r'"
+      expect: {stdoutMatches: "^{{ cluster.nodeCount }}$"}
+
+reserved: {}

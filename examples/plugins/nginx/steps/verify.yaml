@@ -1,0 +1,52 @@
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 60s
+
+steps:
+  - id: verify-config
+    name: 校验配置语法
+    alwaysRun: true
+    actions:
+      - type: command
+        name: nginx -t
+        run: "{{ params.installDir }}/sbin/nginx -t -c {{ params.installDir }}/conf/nginx.conf"
+        expect: {stderrContains: "syntax is ok"}
+
+  - id: verify-http
+    name: 校验 HTTP 服务
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 请求 healthz
+        run: "curl -fsS -w '|%{http_code}' http://127.0.0.1:{{ cluster.ports.http }}/healthz"
+        expect: {stdoutContains: "200"}
+
+  - id: verify-process
+    name: 校验进程与自启
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 systemd 状态
+        run: "systemctl is-enabled nginx-mwdeploy && systemctl is-active nginx-mwdeploy"
+        expect: {stdoutContains: active}
+
+  - id: verify-vip
+    name: 校验 VIP 与故障切换能力
+    when: "cluster.topology == 'ha'"
+    alwaysRun: true
+    timeout: 120s
+    actions:
+      - type: command
+        name: 检查 keepalived 状态
+        run: "systemctl is-active keepalived"
+        expect: {stdoutContains: active}
+      - type: assert
+        expr: "node.role != 'active' || params.vip != null"
+        message: "高可用拓扑缺少 VIP 参数"
+      - type: command
+        name: 通过 VIP 访问（仅主节点执行）
+        when: "node.role == 'active'"
+        run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ params.vip }}:{{ cluster.ports.http }}/healthz"
+        expect: {stdoutContains: "200"}

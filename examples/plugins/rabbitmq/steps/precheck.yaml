@@ -1,0 +1,59 @@
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 120s
+
+steps:
+  - id: check-os
+    name: 校验操作系统
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ facts.os.family }}（主机 {{ node.ip }}）"
+
+  - id: check-resources
+    name: 校验资源
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.memTotalMB >= 2048"
+        message: "内存不足 2048MB（当前 {{ facts.memTotalMB }}MB）"
+      - type: assert
+        expr: "facts.diskAvailGB['/'] >= 20"
+        message: "根分区可用空间不足 20GB"
+
+  - id: check-ports
+    name: 校验端口
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测 RabbitMQ 端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ cluster.ports.amqp }}|{{ cluster.ports.management }}|{{ cluster.ports.prometheus }})\\b' | grep -viE 'beam|rabbitmq' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "端口已被占用：{{ result.stdout }}（主机 {{ node.ip }}）"
+
+  - id: check-hostname
+    name: 校验主机名可解析
+    description: Erlang 分布式依赖主机名一致解析，hosts 未就绪时会话建立失败
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 解析本机主机名
+        run: "getent hosts $(hostname -s) | head -1"
+        expect: {exitCode: 0}
+      - type: assert
+        expr: "result.stdout != ''"
+        message: "主机名 {{ node.hostname }} 无法解析，请检查 /etc/hosts"
+
+  - id: check-sudo
+    name: 校验 sudo
+    alwaysRun: true
+    actions:
+      - type: command
+        sudo: true
+        run: "id -u"
+        expect: {stdoutContains: "0"}

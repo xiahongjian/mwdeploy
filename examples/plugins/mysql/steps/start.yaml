@@ -1,0 +1,62 @@
+phase: start
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 180s
+
+steps:
+  - id: reload-systemd
+    name: 重载 systemd 单元
+    check:
+      type: command
+      run: "systemctl is-enabled mysqld-mwdeploy >/dev/null 2>&1"
+    actions:
+      - type: command
+        sudo: true
+        run: "systemctl daemon-reload"
+
+  - id: start-mysqld
+    name: 启动 MySQL
+    timeout: 300s
+    retry: {times: 2, interval: 5s}
+    check:
+      type: command
+      run: "systemctl is-active --quiet mysqld-mwdeploy"
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl enable --now mysqld-mwdeploy"
+      - type: wait
+        name: 等待 3306 监听
+        until: port
+        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.mysql }}"}
+        interval: 2s
+        timeout: 180s
+    verify:
+      - type: command
+        run: "systemctl is-active mysqld-mwdeploy"
+        expect: {stdoutContains: active}
+
+  - id: init-root-password
+    name: 初始化 root 密码与远程访问
+    timeout: 60s
+    check:
+      type: command
+      run: "MYSQL_PWD={{ params.rootPassword | quote }} {{ params.installDir }}/bin/mysql -uroot -N -e 'SELECT 1' >/dev/null 2>&1"
+    actions:
+      - type: command
+        name: 设置密码并创建远程管理账号
+        stdin: |
+          ALTER USER 'root'@'localhost' IDENTIFIED BY '{{ params.rootPassword }}';
+          CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '{{ params.rootPassword }}';
+          GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
+          FLUSH PRIVILEGES;
+        run: "{{ params.installDir }}/bin/mysql --protocol=socket -uroot --skip-password"
+        redactStdin: true
+        expect: {exitCode: 0}
+    verify:
+      - type: command
+        name: 校验远程账号可用
+        run: "MYSQL_PWD={{ params.rootPassword | quote }} {{ params.installDir }}/bin/mysql -h {{ node.ip }} -P {{ cluster.ports.mysql }} -uroot -N -e 'SELECT @@server_id'"
+        expect: {exitCode: 0}

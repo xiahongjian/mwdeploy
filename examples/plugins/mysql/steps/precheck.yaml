@@ -1,0 +1,77 @@
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 120s
+
+steps:
+  - id: check-os
+    name: 校验操作系统
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ facts.os.family }}（主机 {{ node.ip }}）"
+      - type: assert
+        expr: "facts.arch == 'amd64'"
+        message: "当前示例仅提供 x86_64 安装包，实际架构 {{ facts.arch }}"
+
+  - id: check-resources
+    name: 校验内存与磁盘
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.memTotalMB >= 4096"
+        message: "MySQL 要求内存不少于 4096MB，当前 {{ facts.memTotalMB }}MB"
+      - type: assert
+        expr: "facts.diskAvailGB['/'] >= 50"
+        message: "根分区可用空间不足 50GB"
+      - type: assert
+        expr: "facts.ulimits.nofile >= 1024"
+        message: "nofile 过低（{{ facts.ulimits.nofile }}），baseline 阶段将调整"
+
+  - id: check-ports
+    name: 校验端口未被占用
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测 MySQL 相关端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ cluster.ports.mysql }}|{{ cluster.ports.mysqlx }})\\b' | grep -viE 'mysqld|mysqlrouter' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "端口已被占用：{{ result.stdout }}（主机 {{ node.ip }}）"
+
+  - id: check-ports-ha
+    name: 校验集群端口未被占用
+    when: "cluster.topology == 'innodbcluster'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测 Group Replication 与 Router 端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ cluster.ports.grLocal }}|{{ cluster.ports.routerRw }}|{{ cluster.ports.routerRo }})\\b' | grep -viE 'mysqld|mysqlrouter' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "集群端口已被占用：{{ result.stdout }}（主机 {{ node.ip }}）"
+
+  - id: check-deps
+    name: 校验系统依赖
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 libaio 与解包工具
+        run: "ldconfig -p 2>/dev/null | grep -q 'libaio.so' || echo 'missing:libaio'; command -v xz >/dev/null || echo 'missing:xz'; command -v tar >/dev/null || echo 'missing:tar'"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "缺少系统依赖：{{ result.stdout }}，请先安装（RHEL: dnf install libaio numactl xz；Ubuntu: apt install libaio1 numactl xz-utils）"
+
+  - id: check-sudo
+    name: 校验 sudo 权限
+    alwaysRun: true
+    actions:
+      - type: command
+        name: sudo 探测
+        sudo: true
+        run: "id -u"
+        expect: {stdoutContains: "0"}

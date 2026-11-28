@@ -1,0 +1,56 @@
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 90s
+
+steps:
+  - id: check-os
+    name: 校验操作系统
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ facts.os.family }}（主机 {{ node.ip }}）"
+      - type: assert
+        expr: "facts.memTotalMB >= 1024"
+        message: "内存不足 1024MB（当前 {{ facts.memTotalMB }}MB）"
+
+  - id: check-ports
+    name: 校验端口未被占用
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测 80/443
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ cluster.ports.http }}|{{ cluster.ports.https }})\\b' | grep -viE 'nginx' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "端口已被占用：{{ result.stdout }}（主机 {{ node.ip }}）"
+
+  - id: check-build-deps
+    name: 校验编译依赖
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 gcc/make/pcre2
+        run: "for p in gcc make; do command -v $p >/dev/null 2>&1 || echo \"missing:$p\"; done; pcre2-config --version >/dev/null 2>&1 || echo 'missing:pcre2-devel'"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "缺少编译依赖：{{ result.stdout }}（RHEL: dnf install gcc make pcre2-devel zlib-devel openssl-devel；Ubuntu: apt install build-essential libpcre2-dev zlib1g-dev libssl-dev）"
+
+  - id: check-vip
+    name: 校验 VIP 配置
+    when: "cluster.topology == 'ha'"
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "params.vip != null && params.vip != ''"
+        message: "双机高可用拓扑必须填写 VIP"
+      - type: command
+        name: 检查 VIP 是否已被占用
+        sudo: true
+        run: "ping -c 1 -W 1 {{ params.vip | quote }} >/dev/null 2>&1 && echo 'vip-in-use' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "VIP {{ params.vip }} 已被占用，请更换"

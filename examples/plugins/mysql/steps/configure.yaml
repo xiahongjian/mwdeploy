@@ -1,0 +1,50 @@
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: render-mycnf
+    name: 渲染 my.cnf
+    check:
+      type: command
+      run: "grep -q '^# managed-by: mwdeploy' /etc/mysql-mwdeploy.cnf 2>/dev/null"
+    actions:
+      - type: template
+        name: 生成 my.cnf
+        src: templates/my.cnf.tmpl
+        dst: "/etc/mysql-mwdeploy.cnf"
+        mode: "0640"
+        owner: "root:mysql"
+        backup: true
+    verify:
+      - type: command
+        name: 校验关键项
+        run: "grep -cE '^(datadir|server-id|gtid_mode|innodb_buffer_pool_size)' /etc/mysql-mwdeploy.cnf"
+        expect: {stdoutMatches: "^4$"}
+
+  - id: render-service
+    name: 生成 mysqld systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/mysqld-mwdeploy.service"
+    actions:
+      - type: template
+        src: templates/mysqld.service.tmpl
+        dst: "/etc/systemd/system/mysqld-mwdeploy.service"
+        mode: "0644"
+        owner: "root:root"
+
+  - id: render-router-service
+    name: 生成 MySQL Router systemd 单元
+    when: "cluster.topology == 'innodbcluster'"
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/mysqlrouter-mwdeploy.service"
+    actions:
+      - type: template
+        src: templates/mysqlrouter.service.tmpl
+        dst: "/etc/systemd/system/mysqlrouter-mwdeploy.service"
+        mode: "0644"
+        owner: "root:root"

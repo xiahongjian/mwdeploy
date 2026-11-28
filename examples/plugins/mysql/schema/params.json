@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "dataDir", "rootPassword"],
+  "properties": {
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/mysql",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 10, "widget": "path"}
+    },
+    "dataDir": {
+      "type": "string", "title": "数据目录", "default": "/data/mysql",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path", "help": "建议独立数据盘，XFS + noatime"}
+    },
+    "rootPassword": {
+      "type": "string", "title": "root 密码", "minLength": 12, "maxLength": 64,
+      "x-ui": {"group": "basic", "order": 30, "widget": "password", "secret": true,
+               "help": "要求 12 位以上，含大小写与特殊字符"}
+    },
+    "bufferPoolSize": {
+      "type": "string", "title": "InnoDB Buffer Pool", "default": "1G",
+      "pattern": "^[0-9]+[kmg]$",
+      "x-ui": {"group": "performance", "order": 10, "help": "建议为物理内存的 50%~70%"}
+    },
+    "maxConnections": {
+      "type": "integer", "title": "最大连接数", "default": 1000,
+      "minimum": 100, "maximum": 20000,
+      "x-ui": {"group": "performance", "order": 20}
+    },
+    "serverIdBase": {
+      "type": "integer", "title": "server-id 基数", "default": 100,
+      "minimum": 1, "maximum": 1000000,
+      "x-ui": {"group": "performance", "order": 30, "advanced": true,
+               "help": "实际 server-id = 基数 + 节点序号"}
+    },
+    "innodbClusterName": {
+      "type": "string", "title": "InnoDB Cluster 名称", "default": "mwCluster",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{2,31}$",
+      "x-ui": {"group": "cluster", "order": 10, "visibleWhen": "cluster.topology == 'innodbcluster'"}
+    },
+    "mysqlShellVersion": {
+      "type": "string", "title": "MySQL Shell 版本", "default": "8.0.36",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "x-ui": {"group": "tools", "order": 10, "advanced": true,
+               "help": "用于组建 InnoDB Cluster，需提前放入 artifacts 缓存"}
+    }
+  }
+}

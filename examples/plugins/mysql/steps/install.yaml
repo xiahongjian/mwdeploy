@@ -1,0 +1,115 @@
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 900s
+
+steps:
+  - id: ensure-user-dirs
+    name: 创建 mysql 用户与目录
+    timeout: 60s
+    check:
+      type: command
+      run: "id -u mysql >/dev/null 2>&1 && test -d {{ params.dataDir | quote }}"
+    actions:
+      - type: baseline
+        name: 创建 mysql 用户
+        module: users
+        params:
+          user: mysql
+          shell: /bin/bash
+          home: /var/lib/mysql
+          dirs:
+            - {path: "{{ params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ params.dataDir }}", owner: "mysql:mysql", mode: "0750"}
+            - {path: "/var/log/mysql", owner: "mysql:mysql", mode: "0750"}
+            - {path: "/var/run/mysqld", owner: "mysql:mysql", mode: "0750"}
+
+  - id: upload-server
+    name: 分发 MySQL 安装包
+    timeout: 900s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/mysql-{{ software.version }}-linux-glibc2.28-x86_64.tar.xz"
+    actions:
+      - type: upload
+        src: "artifacts://mysql/{{ software.version }}/mysql-{{ software.version }}-linux-glibc2.28-x86_64.tar.xz"
+        dst: "/tmp/mwdeploy/mysql-{{ software.version }}-linux-glibc2.28-x86_64.tar.xz"
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:{{ software.sha256 }}"
+
+  - id: extract-server
+    name: 解压 MySQL
+    timeout: 300s
+    check:
+      type: command
+      run: "test -x {{ params.installDir }}/bin/mysqld && {{ params.installDir }}/bin/mysqld --version | grep -q '{{ software.version }}'"
+    actions:
+      - type: command
+        name: 解压到安装目录
+        sudo: true
+        run: "tar -xJf /tmp/mwdeploy/mysql-{{ software.version }}-linux-glibc2.28-x86_64.tar.xz -C {{ params.installDir }} --strip-components=1"
+    verify:
+      - type: command
+        name: 校验版本
+        run: "{{ params.installDir }}/bin/mysqld --version"
+        expect: {stdoutContains: "{{ software.version }}"}
+
+  - id: init-datadir
+    name: 初始化数据目录
+    timeout: 300s
+    check:
+      type: command
+      run: "test -d {{ params.dataDir }}/mysql && test -f {{ params.dataDir }}/ibdata1"
+    actions:
+      - type: command
+        name: mysqld --initialize-insecure
+        sudo: true
+        run: "{{ params.installDir }}/bin/mysqld --initialize-insecure --user=mysql --basedir={{ params.installDir }} --datadir={{ params.dataDir }}"
+
+  - id: install-shell
+    name: 安装 MySQL Shell
+    when: "cluster.topology == 'innodbcluster'"
+    timeout: 600s
+    check:
+      type: command
+      run: "test -x /opt/mysql-shell/bin/mysqlsh"
+    actions:
+      - type: upload
+        name: 分发 mysql-shell
+        src: "artifacts://mysql-shell/{{ params.mysqlShellVersion }}/mysql-shell-{{ params.mysqlShellVersion }}-linux-glibc2.28-x86_64.tar.gz"
+        dst: "/tmp/mwdeploy/mysql-shell-{{ params.mysqlShellVersion }}.tar.gz"
+        mode: "0644"
+      - type: command
+        name: 解压并建立软链
+        sudo: true
+        run: "mkdir -p /opt/mysql-shell && tar -xzf /tmp/mwdeploy/mysql-shell-{{ params.mysqlShellVersion }}.tar.gz -C /opt/mysql-shell --strip-components=1 && ln -sf /opt/mysql-shell/bin/mysqlsh /usr/local/bin/mysqlsh"
+    verify:
+      - type: command
+        name: 校验 mysqlsh
+        run: "mysqlsh --version"
+        expect: {stdoutContains: "{{ params.mysqlShellVersion }}"}
+
+  - id: install-router
+    name: 安装 MySQL Router
+    when: "cluster.topology == 'innodbcluster'"
+    timeout: 600s
+    check:
+      type: command
+      run: "test -x /opt/mysql-router/bin/mysqlrouter"
+    actions:
+      - type: upload
+        name: 分发 mysql-router
+        src: "artifacts://mysql-router/{{ software.version }}/mysql-router-{{ software.version }}-linux-glibc2.28-x86_64.tar.xz"
+        dst: "/tmp/mwdeploy/mysql-router-{{ software.version }}.tar.xz"
+        mode: "0644"
+      - type: command
+        name: 解压并建立软链
+        sudo: true
+        run: "mkdir -p /opt/mysql-router && tar -xJf /tmp/mwdeploy/mysql-router-{{ software.version }}.tar.xz -C /opt/mysql-router --strip-components=1 && ln -sf /opt/mysql-router/bin/mysqlrouter /usr/local/bin/mysqlrouter"
+    verify:
+      - type: command
+        name: 校验 mysqlrouter
+        run: "mysqlrouter --version"
+        expect: {stdoutContains: "{{ software.version }}"}

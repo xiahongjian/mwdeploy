@@ -1,0 +1,79 @@
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 900s
+
+steps:
+  - id: ensure-user-dirs
+    name: 创建 nginx 用户与目录
+    timeout: 60s
+    check:
+      type: command
+      run: "id -u nginx >/dev/null 2>&1"
+    actions:
+      - type: baseline
+        name: 创建 nginx 用户
+        module: users
+        params:
+          user: nginx
+          shell: /sbin/nologin
+          home: /var/lib/nginx
+          dirs:
+            - {path: "{{ params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "/var/log/nginx", owner: "nginx:nginx", mode: "0755"}
+            - {path: "/var/cache/nginx", owner: "nginx:nginx", mode: "0750"}
+
+  - id: upload-artifact
+    name: 分发 Nginx 源码包
+    timeout: 600s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/nginx-{{ software.version }}.tar.gz"
+    actions:
+      - type: upload
+        src: "artifacts://nginx/{{ software.version }}/nginx-{{ software.version }}.tar.gz"
+        dst: "/tmp/mwdeploy/nginx-{{ software.version }}.tar.gz"
+        mode: "0644"
+        checksum: "sha256:{{ software.sha256 }}"
+
+  - id: compile-install
+    name: 编译并安装 Nginx
+    timeout: 1800s
+    retry: {times: 0}
+    check:
+      type: command
+      run: "test -x {{ params.installDir }}/sbin/nginx && {{ params.installDir }}/sbin/nginx -v 2>&1 | grep -q 'nginx/{{ software.version }}'"
+    actions:
+      - type: script
+        src: scripts/install-nginx.sh
+        interpreter: /bin/bash
+        sudo: true
+        timeout: 1800s
+        args:
+          - "{{ params.installDir }}"
+          - "/tmp/mwdeploy/nginx-{{ software.version }}.tar.gz"
+    verify:
+      - type: command
+        name: 校验版本
+        run: "{{ params.installDir }}/sbin/nginx -v"
+        expect: {stdoutContains: "{{ software.version }}"}
+
+  - id: install-keepalived
+    name: 安装 Keepalived
+    when: "cluster.topology == 'ha'"
+    timeout: 600s
+    check:
+      type: command
+      run: "command -v keepalived >/dev/null 2>&1"
+    actions:
+      - type: command
+        name: 通过系统包管理器安装
+        sudo: true
+        timeout: 540s
+        run: "if command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get update -qq && apt-get install -y keepalived; else (dnf install -y keepalived || yum install -y keepalived); fi"
+    verify:
+      - type: command
+        name: 校验 keepalived
+        run: "keepalived --version 2>&1 | head -1"
+        expect: {exitCode: 0}

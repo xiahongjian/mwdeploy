@@ -1,0 +1,44 @@
+phase: cluster
+
+defaults:
+  timeout: 600s
+  retry: {times: 3, interval: 10s, maxInterval: 60s}
+
+steps:
+  - id: wait-cluster-formed
+    name: 等待集群选主完成
+    description: 全部节点启动后由 initial_master_nodes 完成首次选主
+    scope: {targets: primary}
+    alwaysRun: true
+    timeout: 900s
+    actions:
+      - type: wait
+        name: 等待节点数达标
+        until: command
+        params:
+          run: "test $(curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health' | grep -o '\"number_of_nodes\":[0-9]*' | cut -d: -f2) -eq {{ cluster.nodeCount }}"
+          expect: {exitCode: 0}
+        interval: 5s
+        timeout: 840s
+
+  - id: wait-yellow
+    name: 等待集群脱离 red
+    scope: {targets: primary}
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 等待 yellow 及以上
+        run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health?wait_for_status=yellow&timeout=120s' | grep -o '\"status\":\"[a-z]*\"'"
+        expect: {stdoutMatches: "\"(green|yellow)\""}
+
+  - id: assert-no-unassigned-primary
+    name: 校验无未分配主分片
+    scope: {targets: primary}
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取未分配主分片数
+        run: "curl -fsS 'http://127.0.0.1:{{ cluster.ports.http }}/_cluster/health' | grep -o '\"unassigned_primary_shards\":[0-9]*' | cut -d: -f2"
+      - type: assert
+        expr: "int(result.stdout) == 0"
+        message: "存在 {{ result.stdout }} 个未分配主分片，请检查磁盘水位与节点角色"

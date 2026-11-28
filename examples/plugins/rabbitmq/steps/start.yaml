@@ -1,0 +1,47 @@
+phase: start
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 300s
+
+steps:
+  - id: start-rabbitmq
+    name: 启动 RabbitMQ
+    timeout: 300s
+    retry: {times: 2, interval: 5s}
+    check:
+      type: command
+      run: "systemctl is-active --quiet rabbitmq-mwdeploy"
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl daemon-reload && systemctl enable --now rabbitmq-mwdeploy"
+      - type: wait
+        name: 等待 AMQP 端口
+        until: port
+        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.amqp }}"}
+        interval: 3s
+        timeout: 240s
+    verify:
+      - type: command
+        name: 节点健康检查
+        run: "/usr/local/bin/rabbitmqctl-mw -q node_health_check"
+        expect: {stdoutContains: "Health check passed"}
+
+  - id: enable-management
+    name: 确认管理插件已启用
+    check:
+      type: command
+      run: "runuser -u rabbitmq -- env HOME=/var/lib/rabbitmq {{ params.installDir }}/sbin/rabbitmq-plugins list -e 2>/dev/null | grep -q rabbitmq_management"
+    actions:
+      - type: command
+        name: 启用 management 与 prometheus
+        sudo: true
+        run: "runuser -u rabbitmq -- env HOME=/var/lib/rabbitmq {{ params.installDir }}/sbin/rabbitmq-plugins enable rabbitmq_management rabbitmq_prometheus"
+      - type: wait
+        name: 等待管理端口
+        until: port
+        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.management }}"}
+        interval: 3s
+        timeout: 120s

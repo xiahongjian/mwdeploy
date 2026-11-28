@@ -1,0 +1,59 @@
+phase: cluster
+
+defaults:
+  timeout: 600s
+  retry: {times: 3, interval: 10s, maxInterval: 60s}
+
+steps:
+  - id: join-cluster
+    name: 节点加入集群
+    description: 从节点依次 reset 后 join 主节点；reset 会清除本地元数据，由 check 保证仅在未入群时执行
+    scope: {targets: all-except-primary, order: serial}
+    timeout: 900s
+    check:
+      type: command
+      run: "test \"$(/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:all_running()).' 2>/dev/null | tr -d '\\r')\" -ge {{ cluster.nodeCount }}"
+    actions:
+      - type: command
+        name: 停止应用
+        run: "/usr/local/bin/rabbitmqctl-mw stop_app"
+      - type: command
+        name: 清理本地元数据
+        run: "/usr/local/bin/rabbitmqctl-mw reset"
+      - type: command
+        name: 加入集群
+        timeout: 300s
+        run: "/usr/local/bin/rabbitmqctl-mw join_cluster rabbit@{{ nodes[0].hostname }}"
+      - type: command
+        name: 启动应用
+        timeout: 300s
+        run: "/usr/local/bin/rabbitmqctl-mw start_app"
+    verify:
+      - type: command
+        name: 校验集群状态
+        run: "/usr/local/bin/rabbitmqctl-mw -q cluster_status"
+        expect: {stdoutContains: "rabbit@{{ nodes[0].hostname }}"}
+
+  - id: wait-cluster-size
+    name: 等待集群节点数达标
+    scope: {targets: primary}
+    alwaysRun: true
+    actions:
+      - type: wait
+        name: 等待全部节点 Running
+        until: command
+        params:
+          run: "test \"$(/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:all_running()).' 2>/dev/null | tr -d '\\r')\" -ge {{ cluster.nodeCount }}"
+          expect: {exitCode: 0}
+        interval: 5s
+        timeout: 300s
+
+  - id: verify-partitions
+    name: 校验无网络分区
+    scope: {targets: all, order: parallel}
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查分区
+        run: "/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:list_partitions()).' 2>/dev/null | tr -d '\\r'"
+        expect: {stdoutMatches: "^0$"}

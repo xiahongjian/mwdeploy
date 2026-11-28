@@ -1,0 +1,133 @@
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: nginx
+  version: 1.0.0
+  displayName: Nginx
+  category: web
+  description: 高性能 HTTP 与反向代理服务器，支持单机与 Keepalived VIP 双机高可用
+  vendor: F5
+  homepage: https://nginx.org
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [web, proxy, lb]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04"]
+      idLike: [ubuntu]
+  arch: [amd64, arm64]
+  minMemoryMB: 1024
+  minDiskGB: 10
+  requiresPackages: [gcc, make]
+
+software:
+  - version: "1.24.0"
+    default: true
+    source:
+      type: url
+      url: "https://nginx.org/download/nginx-1.24.0.tar.gz"
+      # 示例占位符：发布前替换为官方 SHA256
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    install:
+      type: tarball
+      stripComponents: 1
+      build:
+        enabled: true
+        command: "make -j{{ cluster.cpuCores }}"
+        timeout: 1800s
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单个 Nginx 实例，提供静态站点与反向代理
+    nodeRange: {min: 1, max: 1}
+    roles:
+      server:
+        displayName: 服务节点
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: http, port: 80, protocol: tcp, scope: perNode}
+      - {name: https, port: 443, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+  - name: ha
+    displayName: 双机 + Keepalived VIP
+    description: 主备两台 Nginx，通过 VRRP 漂移 VIP，健康检查失败自动切换
+    nodeRange: {min: 2, max: 2}
+    roles:
+      active:
+        displayName: 主节点
+        min: 1
+        max: 1
+        primary: true
+        alsoRuns: [keepalived]
+      standby:
+        displayName: 备节点
+        min: 1
+        max: 1
+        alsoRuns: [keepalived]
+      keepalived:
+        displayName: Keepalived
+        assign: colocated
+        min: 2
+        max: 2
+    ports:
+      - {name: http, port: 80, protocol: tcp, scope: perNode}
+      - {name: https, port: 443, protocol: tcp, scope: perNode}
+      - {name: vrrp, port: 112, protocol: udp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster-ha.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: proxy, title: 反向代理}
+    - {key: ha, title: 高可用配置}
+
+health:
+  - id: nginx-health
+    name: 本地健康检查
+    scope: {targets: all}
+    rolling: true
+    timeout: 10s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ cluster.ports.http }}/healthz"
+      expect: {stdoutContains: "200"}
+
+  - id: vip-reachable
+    name: VIP 可访问
+    when: "cluster.topology == 'ha'"
+    scope: {targets: role:active}
+    timeout: 15s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ params.vip }}:{{ cluster.ports.http }}/healthz"
+      expect: {stdoutContains: "200"}
+
+reserved: {}

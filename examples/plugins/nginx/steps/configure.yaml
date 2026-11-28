@@ -1,0 +1,53 @@
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: render-nginx-conf
+    name: 渲染 nginx.conf
+    check:
+      type: command
+      run: "grep -q '^# managed-by: mwdeploy' {{ params.installDir }}/conf/nginx.conf 2>/dev/null"
+    actions:
+      - type: template
+        src: templates/nginx.conf.tmpl
+        dst: "{{ params.installDir }}/conf/nginx.conf"
+        mode: "0644"
+        owner: "root:root"
+        backup: true
+    verify:
+      - type: command
+        name: 语法校验
+        run: "{{ params.installDir }}/sbin/nginx -t -c {{ params.installDir }}/conf/nginx.conf"
+        expect: {stdoutContains: "syntax is ok"}
+
+  - id: render-nginx-service
+    name: 生成 nginx systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/nginx-mwdeploy.service"
+    actions:
+      - type: template
+        src: templates/nginx.service.tmpl
+        dst: "/etc/systemd/system/nginx-mwdeploy.service"
+        mode: "0644"
+
+  - id: render-keepalived-conf
+    name: 渲染 keepalived.conf
+    when: "cluster.topology == 'ha'"
+    check:
+      type: command
+      run: "grep -q '^# managed-by: mwdeploy' /etc/keepalived/keepalived.conf 2>/dev/null"
+    actions:
+      - type: command
+        name: 确保配置目录存在
+        sudo: true
+        run: "mkdir -p /etc/keepalived"
+      - type: template
+        src: templates/keepalived.conf.tmpl
+        dst: "/etc/keepalived/keepalived.conf"
+        mode: "0644"
+        owner: "root:root"
+        backup: true

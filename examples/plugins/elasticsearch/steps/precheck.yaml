@@ -1,0 +1,64 @@
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 120s
+
+steps:
+  - id: check-os
+    name: 校验操作系统
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ facts.os.family }}（主机 {{ node.ip }}）"
+      - type: assert
+        expr: "facts.arch in ['amd64', 'arm64']"
+        message: "不支持的架构 {{ facts.arch }}"
+
+  - id: check-resources
+    name: 校验资源
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.memTotalMB >= 4096"
+        message: "内存不足 4096MB（当前 {{ facts.memTotalMB }}MB）"
+      - type: assert
+        expr: "facts.diskAvailGB['/'] >= 50"
+        message: "根分区可用空间不足 50GB"
+
+  - id: check-ports
+    name: 校验端口
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测 9200/9300
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ cluster.ports.http }}|{{ cluster.ports.transport }})\\b' | grep -viE 'java' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "端口已被占用：{{ result.stdout }}（主机 {{ node.ip }}）"
+
+  - id: check-kernel
+    name: 校验内核版本
+    description: Elasticsearch 8.x 需要内核 4.x 以上，且 vm.max_map_count >= 262144
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取内核主版本
+        run: "uname -r | cut -d. -f1"
+      - type: assert
+        expr: "int(result.stdout) >= 4"
+        message: "内核版本过低（{{ result.stdout }}.x）"
+      - type: command
+        name: 读取 vm.max_map_count（baseline 阶段会调整到 262144）
+        run: "sysctl -n vm.max_map_count"
+
+  - id: check-sudo
+    name: 校验 sudo
+    alwaysRun: true
+    actions:
+      - type: command
+        sudo: true
+        run: "id -u"
+        expect: {stdoutContains: "0"}

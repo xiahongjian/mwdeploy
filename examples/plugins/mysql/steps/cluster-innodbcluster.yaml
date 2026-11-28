@@ -1,0 +1,110 @@
+phase: cluster
+
+defaults:
+  timeout: 600s
+  retry: {times: 2, interval: 10s, maxInterval: 60s}
+
+steps:
+  - id: create-cluster
+    name: 创建 InnoDB Cluster
+    description: 在主节点执行 dba.createCluster，开启 GTID 与单主模式
+    scope: {targets: primary}
+    alwaysRun: false
+    timeout: 900s
+    check:
+      type: command
+      run: "MYSQL_PWD={{ params.rootPassword | quote }} mysqlsh --uri root@{{ node.ip }}:{{ cluster.ports.mysql }} --js -- cluster status 2>/dev/null | grep -q '{{ params.innodbClusterName }}'"
+    actions:
+      - type: command
+        name: dba.createCluster
+        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
+        run: "mysqlsh --uri root@{{ node.ip }}:{{ cluster.ports.mysql }} --js -- dba.createCluster('{{ params.innodbClusterName }}', {gtidSetIsComplete: true, multiPrimary: false})"
+        timeout: 900s
+    verify:
+      - type: command
+        name: 校验集群状态
+        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
+        run: "mysqlsh --uri root@{{ node.ip }}:{{ cluster.ports.mysql }} --js -- cluster status --output-format=json"
+        expect: {stdoutContains: "ONLINE"}
+
+  - id: add-instances
+    name: 从节点加入集群
+    description: 逐个加入，clone 恢复方式，节点越多耗时越长
+    scope: {targets: role:secondary, order: serial}
+    timeout: 1800s
+    retry: {times: 1, interval: 30s}
+    check:
+      type: command
+      run: "MYSQL_PWD={{ params.rootPassword | quote }} mysqlsh --uri root@{{ cluster.primaryIp }}:{{ cluster.ports.mysql }} --js -- cluster status --output-format=json 2>/dev/null | grep -c '\"{{ node.ip }}:{{ cluster.ports.mysql }}\"'"
+      expect: {stdoutMatches: "^[1-9][0-9]*$"}
+    actions:
+      - type: command
+        name: cluster.addInstance
+        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
+        run: "mysqlsh --uri root@{{ cluster.primaryIp }}:{{ cluster.ports.mysql }} --js -- cluster.addInstance('root@{{ node.ip }}:{{ cluster.ports.mysql }}', {recoveryMethod: 'clone', waitRecovery: 3})"
+        timeout: 1800s
+    verify:
+      - type: command
+        name: 校验成员状态
+        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
+        run: "mysqlsh --uri root@{{ cluster.primaryIp }}:{{ cluster.ports.mysql }} --js -- cluster status --output-format=json"
+        expect: {stdoutContains: "ONLINE"}
+
+  - id: prepare-router-user
+    name: 创建 Router 运行用户
+    scope: {targets: primary}
+    timeout: 60s
+    check:
+      type: command
+      run: "id -u mysqlrouter >/dev/null 2>&1"
+    actions:
+      - type: baseline
+        name: 创建 mysqlrouter 用户与目录
+        module: users
+        params:
+          user: mysqlrouter
+          shell: /sbin/nologin
+          home: /var/lib/mysqlrouter
+          dirs:
+            - {path: "/opt/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
+            - {path: "/var/log/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
+
+  - id: bootstrap-router
+    name: 引导 MySQL Router
+    description: 从集群读取元数据生成 router 配置，并注册到 systemd
+    scope: {targets: all, order: parallel, concurrency: 5}
+    timeout: 300s
+    check:
+      type: command
+      run: "test -f /opt/mysqlrouter/mysqlrouter.conf"
+    actions:
+      - type: command
+        name: mysqlrouter --bootstrap
+        sudo: true
+        env: {MYSQL_PWD: "{{ params.rootPassword }}"}
+        run: "rm -rf /opt/mysqlrouter/* && mysqlrouter --bootstrap root@{{ cluster.primaryIp }}:{{ cluster.ports.mysql }} --user=mysqlrouter --directory=/opt/mysqlrouter --force"
+        timeout: 300s
+    verify:
+      - type: command
+        name: 校验生成的配置
+        run: "grep -c 'routing_strategy' /opt/mysqlrouter/mysqlrouter.conf"
+        expect: {stdoutMatches: "^[2-9]$"}
+
+  - id: start-router
+    name: 启动 MySQL Router
+    scope: {targets: all, order: rolling}
+    timeout: 180s
+    retry: {times: 2, interval: 5s}
+    check:
+      type: command
+      run: "systemctl is-active --quiet mysqlrouter-mwdeploy"
+    actions:
+      - type: command
+        sudo: true
+        run: "systemctl daemon-reload && systemctl enable --now mysqlrouter-mwdeploy"
+      - type: wait
+        name: 等待读写端口
+        until: port
+        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.routerRw }}"}
+        interval: 2s
+        timeout: 120s

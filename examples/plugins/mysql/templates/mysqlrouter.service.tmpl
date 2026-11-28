@@ -1,0 +1,19 @@
+# managed-by: mwdeploy
+[Unit]
+Description=MySQL Router ({{ cluster.name }})
+After=network-online.target mysqld-mwdeploy.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mysqlrouter
+Group=mysqlrouter
+RuntimeDirectory=mysqlrouter
+RuntimeDirectoryMode=0750
+ExecStart=/opt/mysql-router/bin/mysqlrouter --config /opt/mysqlrouter/mysqlrouter.conf
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,66 @@
+phase: start
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: reload-systemd
+    name: 重载 systemd 单元
+    check:
+      type: command
+      run: "systemctl is-enabled redis >/dev/null 2>&1"
+    actions:
+      - type: command
+        name: daemon-reload
+        sudo: true
+        run: "systemctl daemon-reload"
+
+  - id: start-redis
+    name: 启动 Redis
+    timeout: 120s
+    retry: {times: 2, interval: 3s}
+    check:
+      type: command
+      run: "systemctl is-active --quiet redis"
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl enable --now redis"
+      - type: wait
+        name: 等待端口监听
+        until: port
+        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.client }}"}
+        interval: 2s
+        timeout: 60s
+    verify:
+      - type: command
+        name: 校验进程状态
+        run: "systemctl is-active redis"
+        expect: {stdoutContains: active}
+
+  - id: start-sentinel
+    name: 启动 Sentinel
+    when: "cluster.topology == 'sentinel'"
+    timeout: 120s
+    retry: {times: 2, interval: 3s}
+    check:
+      type: command
+      run: "systemctl is-active --quiet redis-sentinel"
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl enable --now redis-sentinel"
+      - type: wait
+        name: 等待哨兵端口
+        until: port
+        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.sentinel }}"}
+        interval: 2s
+        timeout: 60s
+    verify:
+      - type: command
+        name: 校验哨兵进程
+        run: "systemctl is-active redis-sentinel"
+        expect: {stdoutContains: active}

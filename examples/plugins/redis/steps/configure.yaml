@@ -1,0 +1,72 @@
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: render-redis-conf
+    name: 渲染 redis.conf
+    check:
+      type: command
+      run: "grep -q '^# managed-by: mwdeploy' /etc/redis/redis.conf 2>/dev/null && grep -q '^port {{ cluster.ports.client }}$' /etc/redis/redis.conf"
+    actions:
+      - type: template
+        name: 生成 redis.conf
+        src: templates/redis.conf.tmpl
+        dst: "/etc/redis/redis.conf"
+        mode: "0640"
+        owner: "redis:redis"
+        backup: true
+        keepBackups: 5
+        skipIfUnchanged: true
+    verify:
+      - type: command
+        name: 校验关键配置
+        run: "grep -E '^(port|dir|requirepass|appendonly|maxmemory-policy) ' /etc/redis/redis.conf | wc -l"
+        expect: {stdoutMatches: "^5$"}
+
+  - id: render-redis-service
+    name: 生成 redis systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/redis.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/redis.service"
+    actions:
+      - type: template
+        src: templates/redis.service.tmpl
+        dst: "/etc/systemd/system/redis.service"
+        mode: "0644"
+        owner: "root:root"
+
+  - id: render-sentinel-conf
+    name: 渲染 sentinel.conf
+    when: "cluster.topology == 'sentinel'"
+    check:
+      type: command
+      run: "grep -q 'sentinel monitor {{ cluster.name }}' {{ params.dataDir }}/sentinel/sentinel.conf 2>/dev/null"
+    actions:
+      - type: template
+        name: 生成 sentinel.conf
+        src: templates/sentinel.conf.tmpl
+        dst: "{{ params.dataDir }}/sentinel/sentinel.conf"
+        mode: "0640"
+        owner: "redis:redis"
+        backup: true
+    verify:
+      - type: command
+        name: 校验哨兵配置
+        run: "grep -c '^sentinel ' {{ params.dataDir }}/sentinel/sentinel.conf"
+        expect: {stdoutMatches: "^[4-9]$"}
+
+  - id: render-sentinel-service
+    name: 生成 sentinel systemd 单元
+    when: "cluster.topology == 'sentinel'"
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/redis-sentinel.service"
+    actions:
+      - type: template
+        src: templates/redis-sentinel.service.tmpl
+        dst: "/etc/systemd/system/redis-sentinel.service"
+        mode: "0644"
+        owner: "root:root"

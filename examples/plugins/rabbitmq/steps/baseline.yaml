@@ -1,0 +1,38 @@
+phase: baseline
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 300s
+
+steps:
+  - id: baseline-os
+    name: 系统基线初始化
+    actions:
+      - type: baseline
+        name: 配置 hosts
+        module: hosts
+        params: {entries: "{{ cluster.hostsEntries }}"}
+      - type: baseline
+        name: 关闭 SELinux
+        module: selinux
+        params: {state: permissive}
+      - type: baseline
+        name: 关闭 swap
+        module: swap
+        params: {enabled: false}
+      - type: baseline
+        name: 文件句柄
+        module: ulimit
+        params: {nofile: 65535, nproc: 65535, applyToSystemd: true}
+      - type: baseline
+        name: 内核参数（rabbitmq profile）
+        module: sysctl
+        params: {profile: rabbitmq}
+      - type: baseline
+        name: 时间同步
+        module: chrony
+        params: {ensureSynced: true, maxOffsetMs: 500}
+      - type: baseline
+        name: 放行端口
+        module: firewalld
+        params: {state: open-ports, ports: "{{ cluster.openPorts }}"}

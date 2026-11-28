@@ -1,0 +1,44 @@
+phase: cluster
+
+defaults:
+  timeout: 180s
+  retry: {times: 3, interval: 5s, maxInterval: 30s}
+
+steps:
+  - id: wait-vip
+    name: 等待主节点持有 VIP
+    scope: {targets: role:active}
+    alwaysRun: true
+    actions:
+      - type: wait
+        name: 检查 VIP 是否落在本机
+        until: command
+        params:
+          run: "ip -o addr show | grep -q 'inet {{ params.vip }}/'"
+          expect: {exitCode: 0}
+        interval: 3s
+        timeout: 120s
+
+  - id: verify-backup-ready
+    name: 校验备节点服务就绪
+    scope: {targets: role:standby}
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 本机健康检查
+        run: "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ cluster.ports.http }}/healthz"
+        expect: {stdoutContains: "200"}
+      - type: command
+        name: 确认备节点未持有 VIP
+        run: "ip -o addr show | grep -c 'inet {{ params.vip }}/' || true"
+        expect: {stdoutMatches: "^0$"}
+
+  - id: verify-vip-traffic
+    name: 通过 VIP 访问
+    scope: {targets: role:active}
+    alwaysRun: true
+    actions:
+      - type: command
+        name: curl VIP
+        run: "curl -fsS -o /dev/null -w '%{http_code}' http://{{ params.vip }}:{{ cluster.ports.http }}/healthz"
+        expect: {stdoutContains: "200"}

@@ -1,0 +1,148 @@
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: redis
+  version: 1.0.0
+  displayName: Redis
+  category: cache
+  description: 内存键值数据库，支持单机与主从哨兵高可用
+  vendor: Redis Ltd.
+  homepage: https://redis.io
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [cache, kv, nosql]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64, arm64]
+  minMemoryMB: 2048
+  minDiskGB: 20
+  requiresPackages: [gcc, make, tar]
+
+software:
+  - version: "7.2.5"
+    default: true
+    source:
+      type: url
+      url: "https://download.redis.io/releases/redis-7.2.5.tar.gz"
+      # 示例占位符：发布前必须替换为官方 SHA256，否则校验失败
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      proxies:
+        - "https://mirrors.example.com/redis/redis-7.2.5.tar.gz"
+    install:
+      type: tarball
+      stripComponents: 1
+      build:
+        enabled: true
+        command: "make -j{{ cluster.cpuCores }} MALLOC=libc"
+        timeout: 1800s
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单个 Redis 实例，适合开发与低负载场景
+    nodeRange: {min: 1, max: 1}
+    roles:
+      server:
+        displayName: 服务节点
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: client, port: 6379, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+  - name: sentinel
+    displayName: 主从 + 哨兵
+    description: 1 主 N 从，所有节点共置哨兵进程，由哨兵完成故障转移
+    nodeRange: {min: 3, max: 9}
+    roles:
+      master:
+        displayName: 主节点
+        min: 1
+        max: 1
+        primary: true
+        alsoRuns: [sentinel]
+      replica:
+        displayName: 从节点
+        min: 2
+        max: 8
+        alsoRuns: [sentinel]
+      sentinel:
+        displayName: 哨兵
+        assign: colocated
+        min: 3
+        max: 9
+        requireOdd: true
+    ports:
+      - {name: client, port: 6379, protocol: tcp, scope: perNode}
+      - {name: sentinel, port: 26379, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster-sentinel.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: runtime, title: 运行参数}
+    - {key: ha, title: 高可用参数}
+  presets:
+    - name: 缓存场景推荐
+      values: {maxmemoryPolicy: allkeys-lru, appendonly: false}
+    - name: 持久化场景推荐
+      values: {maxmemoryPolicy: noeviction, appendonly: true}
+
+health:
+  - id: redis-ping
+    name: PING 探活
+    scope: {targets: all}
+    rolling: true
+    timeout: 10s
+    severity: critical
+    check:
+      type: command
+      run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} PING"
+      expect: {stdoutContains: PONG}
+
+  - id: redis-replication
+    name: 复制链路正常
+    scope: {targets: role:replica}
+    timeout: 15s
+    severity: critical
+    check:
+      type: command
+      run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} INFO replication | grep -E 'master_link_status:up|master_sync_in_progress:0'"
+      expect: {stdoutContains: "master_link_status:up"}
+
+  - id: sentinel-see-master
+    name: 哨兵识别到主节点
+    scope: {targets: role:sentinel}
+    timeout: 15s
+    severity: critical
+    check:
+      type: command
+      run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.sentinel }} --no-auth-warning -a {{ params.password | quote }} SENTINEL get-master-addr-by-name {{ cluster.name }}"
+      expect: {stdoutContains: "{{ cluster.primaryIp }}"}
+
+reserved: {}

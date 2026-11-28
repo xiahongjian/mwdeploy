@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir"],
+  "properties": {
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/nginx",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 10, "widget": "path"}
+    },
+    "workerProcesses": {
+      "type": "string", "title": "worker 进程数", "default": "auto",
+      "pattern": "^(auto|[0-9]+)$",
+      "x-ui": {"group": "basic", "order": 20, "help": "auto 表示与 CPU 核数一致"}
+    },
+    "workerConnections": {
+      "type": "integer", "title": "单 worker 最大连接数", "default": 10240,
+      "minimum": 1024, "maximum": 102400,
+      "x-ui": {"group": "basic", "order": 30}
+    },
+    "serverName": {
+      "type": "string", "title": "server_name", "default": "_",
+      "x-ui": {"group": "basic", "order": 40}
+    },
+    "upstreamServers": {
+      "type": "array",
+      "title": "后端服务器",
+      "description": "格式 ip:port，留空则仅提供静态站点与健康检查",
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9.-]+:[0-9]{1,5}$"},
+      "maxItems": 32,
+      "x-ui": {"group": "proxy", "order": 10, "widget": "textarea",
+               "help": "每行一个，如 10.0.0.21:8080"}
+    },
+    "proxyTimeout": {
+      "type": "integer", "title": "代理超时(秒)", "default": 60,
+      "minimum": 5, "maximum": 600,
+      "x-ui": {"group": "proxy", "order": 20, "unit": "s", "visibleWhen": "params.upstreamServers != null"}
+    },
+    "vip": {
+      "type": "string", "title": "虚拟 IP (VIP)", "format": "ipv4",
+      "x-ui": {"group": "ha", "order": 10, "widget": "ip",
+               "visibleWhen": "cluster.topology == 'ha'", "help": "需与节点同网段且未被占用"}
+    },
+    "vipInterface": {
+      "type": "string", "title": "VIP 绑定网卡", "default": "eth0",
+      "x-ui": {"group": "ha", "order": 20, "visibleWhen": "cluster.topology == 'ha'"}
+    },
+    "virtualRouterId": {
+      "type": "integer", "title": "VRRP Router ID", "default": 51,
+      "minimum": 1, "maximum": 255,
+      "x-ui": {"group": "ha", "order": 30, "visibleWhen": "cluster.topology == 'ha'",
+               "help": "同网段内不同集群必须不同"}
+    },
+    "vrrpPassword": {
+      "type": "string", "title": "VRRP 认证密码", "minLength": 6, "maxLength": 8,
+      "x-ui": {"group": "ha", "order": 40, "widget": "password", "secret": true,
+               "visibleWhen": "cluster.topology == 'ha'", "help": "Keepalived PASS 认证仅取前 8 位"}
+    }
+  }
+}

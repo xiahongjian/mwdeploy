@@ -1,0 +1,31 @@
+# managed-by: mwdeploy
+# cluster: {{ cluster.name }} (#{{ cluster.id }}) topology={{ cluster.topology }}
+# node: {{ node.hostname }} / {{ node.ip }}
+
+cluster.name: {{ params.esClusterName }}
+node.name: {{ node.hostname }}
+
+path.data: {{ params.dataDir }}
+path.logs: /var/log/elasticsearch
+
+network.host: 0.0.0.0
+http.port: {{ cluster.ports.http }}
+transport.port: {{ cluster.ports.transport }}
+
+discovery.seed_hosts:
+{{- range nodes }}
+  - "{{ .ip }}:{{ cluster.ports.transport }}"
+{{- end }}
+
+cluster.initial_master_nodes:
+{{- range nodes }}
+  - "{{ .hostname }}"
+{{- end }}
+
+node.roles: [{{ params.nodeRoles }}]
+
+bootstrap.memory_lock: {{ params.bootstrapMemoryLock }}
+action.destructive_requires_name: true
+
+xpack.security.enabled: {{ params.xpackSecurity }}
+xpack.security.enrollment.enabled: false

@@ -1,0 +1,132 @@
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: mysql
+  version: 1.0.0
+  displayName: MySQL
+  category: database
+  description: MySQL 8.0，支持单机与 InnoDB Cluster 高可用（MySQL Shell + Router）
+  vendor: Oracle
+  homepage: https://www.mysql.com
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [database, rdbms, ha]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04"]
+      idLike: [ubuntu]
+  arch: [amd64]
+  minMemoryMB: 4096
+  minDiskGB: 50
+  requiresPackages: [libaio, numactl, tar]
+
+software:
+  - version: "8.0.36"
+    default: true
+    source:
+      type: url
+      url: "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz"
+      # 示例占位符：发布前替换为官方 SHA256
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+    install:
+      type: tarball
+      stripComponents: 1
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单个 MySQL 实例
+    nodeRange: {min: 1, max: 1}
+    roles:
+      server:
+        displayName: 服务节点
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: mysql, port: 3306, protocol: tcp, scope: perNode}
+      - {name: mysqlx, port: 33060, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+  - name: innodbcluster
+    displayName: InnoDB Cluster
+    description: 3 节点起，Group Replication + MySQL Router，组内自动选主
+    nodeRange: {min: 3, max: 9}
+    roles:
+      primary:
+        displayName: 主节点(引导)
+        min: 1
+        max: 1
+        primary: true
+        alsoRuns: [router]
+      secondary:
+        displayName: 从节点
+        min: 2
+        max: 8
+        alsoRuns: [router]
+      router:
+        displayName: MySQL Router
+        assign: colocated
+        min: 3
+        max: 9
+    ports:
+      - {name: mysql, port: 3306, protocol: tcp, scope: perNode}
+      - {name: mysqlx, port: 33060, protocol: tcp, scope: perNode}
+      - {name: grLocal, port: 33061, protocol: tcp, scope: perNode}
+      - {name: routerRw, port: 6446, protocol: tcp, scope: perNode}
+      - {name: routerRo, port: 6447, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster-innodbcluster.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: performance, title: 性能参数}
+    - {key: cluster, title: 集群参数}
+    - {key: tools, title: 客户端工具}
+
+health:
+  - id: mysql-alive
+    name: 实例可连接
+    scope: {targets: all}
+    rolling: true
+    timeout: 15s
+    severity: critical
+    check:
+      type: command
+      run: "mysqladmin -h 127.0.0.1 -P {{ cluster.ports.mysql }} -uroot -p{{ params.rootPassword | quote }} ping"
+      expect: {stdoutContains: alive}
+
+  - id: mysql-gr-member
+    name: Group Replication 成员在线
+    when: "cluster.topology == 'innodbcluster'"
+    scope: {targets: all}
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "mysql -h 127.0.0.1 -P {{ cluster.ports.mysql }} -uroot -p{{ params.rootPassword | quote }} -N -e \"SELECT MEMBER_STATE FROM performance_schema.replication_group_members WHERE MEMBER_HOST = '{{ node.hostname }}'\""
+      expect: {stdoutContains: ONLINE}
+
+reserved: {}

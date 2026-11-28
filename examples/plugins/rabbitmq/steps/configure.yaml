@@ -1,0 +1,69 @@
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: render-rabbitmq-conf
+    name: 渲染 rabbitmq.conf
+    check:
+      type: command
+      run: "grep -q '^# managed-by: mwdeploy' /etc/rabbitmq/rabbitmq.conf 2>/dev/null"
+    actions:
+      - type: template
+        src: templates/rabbitmq.conf.tmpl
+        dst: "/etc/rabbitmq/rabbitmq.conf"
+        mode: "0640"
+        owner: "rabbitmq:rabbitmq"
+        backup: true
+
+  - id: render-enabled-plugins
+    name: 启用管理插件
+    check:
+      type: command
+      run: "grep -q 'rabbitmq_management' /etc/rabbitmq/enabled_plugins 2>/dev/null"
+    actions:
+      - type: template
+        src: templates/enabled_plugins.tmpl
+        dst: "/etc/rabbitmq/enabled_plugins"
+        mode: "0640"
+        owner: "rabbitmq:rabbitmq"
+
+  - id: write-erlang-cookie
+    name: 写入 Erlang Cookie
+    description: 集群内所有节点必须完全一致，否则无法建立分布式会话
+    check:
+      type: command
+      run: "test -f /var/lib/rabbitmq/.erlang.cookie && test \"$(cat /var/lib/rabbitmq/.erlang.cookie)\" = {{ params.erlangCookie | quote }}"
+    actions:
+      - type: template
+        src: templates/erlang.cookie.tmpl
+        dst: "/var/lib/rabbitmq/.erlang.cookie"
+        mode: "0400"
+        owner: "rabbitmq:rabbitmq"
+        backup: false
+
+  - id: render-ctl-wrapper
+    name: 生成 rabbitmqctl 包装脚本
+    description: 统一以 rabbitmq 用户与正确 HOME 执行，避免 Cookie 读取失败
+    check:
+      type: command
+      run: "test -x /usr/local/bin/rabbitmqctl-mw"
+    actions:
+      - type: template
+        src: templates/rabbitmqctl-wrapper.tmpl
+        dst: "/usr/local/bin/rabbitmqctl-mw"
+        mode: "0755"
+        owner: "root:root"
+
+  - id: render-service
+    name: 生成 systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/rabbitmq-mwdeploy.service"
+    actions:
+      - type: template
+        src: templates/rabbitmq.service.tmpl
+        dst: "/etc/systemd/system/rabbitmq-mwdeploy.service"
+        mode: "0644"

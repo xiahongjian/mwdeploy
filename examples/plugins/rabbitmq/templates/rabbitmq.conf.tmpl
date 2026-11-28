@@ -1,0 +1,23 @@
+# managed-by: mwdeploy
+# cluster: {{ cluster.name }} (#{{ cluster.id }}) topology={{ cluster.topology }}
+# node: {{ node.hostname }} / role={{ node.role }}
+
+listeners.tcp.default = 0.0.0.0:{{ cluster.ports.amqp }}
+management.tcp.port = {{ cluster.ports.management }}
+management.tcp.ip = 0.0.0.0
+prometheus.tcp.port = {{ cluster.ports.prometheus }}
+
+loopback_users.guest = false
+default_user = {{ params.adminUser }}
+default_pass = {{ params.adminPassword }}
+
+vm_memory_high_watermark.relative = {{ params.vmMemoryHighWatermark }}
+disk_free_limit.absolute = {{ params.diskFreeLimit }}
+heartbeat = {{ params.heartbeat }}
+
+log.file.level = info
+log.console = false
+log.file = /var/log/rabbitmq/rabbitmq.log
+
+cluster_partition_handling = pause_minority
+queue_master_locator = min-masters

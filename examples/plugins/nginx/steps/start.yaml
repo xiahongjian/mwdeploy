@@ -1,0 +1,45 @@
+phase: start
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: start-nginx
+    name: 启动 Nginx
+    retry: {times: 2, interval: 3s}
+    check:
+      type: command
+      run: "systemctl is-active --quiet nginx-mwdeploy"
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl daemon-reload && systemctl enable --now nginx-mwdeploy"
+      - type: wait
+        name: 等待 HTTP 端口
+        until: port
+        params: {host: "{{ node.ip }}", port: "{{ cluster.ports.http }}"}
+        interval: 2s
+        timeout: 60s
+    verify:
+      - type: command
+        run: "systemctl is-active nginx-mwdeploy"
+        expect: {stdoutContains: active}
+
+  - id: start-keepalived
+    name: 启动 Keepalived
+    when: "cluster.topology == 'ha'"
+    retry: {times: 2, interval: 3s}
+    check:
+      type: command
+      run: "systemctl is-active --quiet keepalived"
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl enable --now keepalived"
+    verify:
+      - type: command
+        run: "systemctl is-active keepalived"
+        expect: {stdoutContains: active}

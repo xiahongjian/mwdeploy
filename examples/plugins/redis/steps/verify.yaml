@@ -1,0 +1,56 @@
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 60s
+
+steps:
+  - id: verify-ping
+    name: PING 探活
+    alwaysRun: true
+    actions:
+      - type: command
+        name: PING
+        run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} PING"
+        expect: {stdoutContains: PONG}
+
+  - id: verify-role
+    name: 校验节点角色
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取 role
+        run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} INFO replication | awk -F: '/^role:/{print $2}' | tr -d '\\r'"
+      - type: assert
+        expr: "(node.role in ['master', 'server'] && result.stdout == 'master') || (node.role == 'replica' && result.stdout == 'slave')"
+        message: "节点 {{ node.ip }} 角色为 {{ result.stdout }}，与声明的 {{ node.role }} 不符"
+
+  - id: verify-persistence
+    name: 校验持久化目录可写
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 RDB 文件与目录
+        run: "test -w {{ params.dataDir }} && ls -ld {{ params.dataDir }}"
+        expect: {exitCode: 0}
+
+  - id: verify-version
+    name: 校验运行版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取 server 版本
+        run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.client }} --no-auth-warning -a {{ params.password | quote }} INFO server | awk -F: '/^redis_version:/{print $2}' | tr -d '\\r'"
+      - type: assert
+        expr: "result.stdout == software.version"
+        message: "运行版本 {{ result.stdout }} 与期望 {{ software.version }} 不符"
+
+  - id: verify-sentinel
+    name: 校验哨兵状态
+    when: "cluster.topology == 'sentinel'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查哨兵是否已开始监控
+        run: "redis-cli -h {{ node.ip }} -p {{ cluster.ports.sentinel }} --no-auth-warning -a {{ params.password | quote }} SENTINEL master {{ cluster.name }} | head -2 | tr '\\n' ' '"
+        expect: {stdoutContains: "{{ cluster.name }}"}

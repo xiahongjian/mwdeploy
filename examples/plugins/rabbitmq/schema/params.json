@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "dataDir", "erlangCookie", "adminPassword"],
+  "properties": {
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/rabbitmq",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 10, "widget": "path"}
+    },
+    "dataDir": {
+      "type": "string", "title": "数据目录", "default": "/data/rabbitmq",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "erlangCookie": {
+      "type": "string", "title": "Erlang Cookie", "minLength": 16, "maxLength": 255,
+      "x-ui": {"group": "basic", "order": 30, "widget": "password", "secret": true,
+               "help": "同一集群所有节点必须完全一致；建议 32 位随机字符串，部署后不可随意变更"}
+    },
+    "adminUser": {
+      "type": "string", "title": "管理员用户名", "default": "admin",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{2,31}$",
+      "x-ui": {"group": "access", "order": 10}
+    },
+    "adminPassword": {
+      "type": "string", "title": "管理员密码", "minLength": 12, "maxLength": 128,
+      "x-ui": {"group": "access", "order": 20, "widget": "password", "secret": true}
+    },
+    "vmMemoryHighWatermark": {
+      "type": "number", "title": "内存高水位", "default": 0.6,
+      "minimum": 0.1, "maximum": 0.9,
+      "x-ui": {"group": "runtime", "order": 10, "help": "达到该比例后阻塞生产者，0.6 表示 60%"}
+    },
+    "diskFreeLimit": {
+      "type": "string", "title": "磁盘低水位", "default": "5GB",
+      "pattern": "^[0-9]+(MB|GB)$",
+      "x-ui": {"group": "runtime", "order": 20}
+    },
+    "heartbeat": {
+      "type": "integer", "title": "心跳(秒)", "default": 60,
+      "minimum": 10, "maximum": 300,
+      "x-ui": {"group": "runtime", "order": 30, "unit": "s", "advanced": true}
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "dataDir", "password"],
+  "properties": {
+    "installDir": {
+      "type": "string",
+      "title": "安装目录",
+      "description": "Redis 二进制安装路径，建议使用独立数据盘之外的系统盘",
+      "default": "/opt/redis",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 10, "widget": "path", "placeholder": "/opt/redis"}
+    },
+    "dataDir": {
+      "type": "string",
+      "title": "数据目录",
+      "description": "RDB/AOF 落盘目录，建议独立数据盘",
+      "default": "/data/redis",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "password": {
+      "type": "string",
+      "title": "访问密码",
+      "description": "requirepass 与 masterauth 共用；哨兵使用同一密码",
+      "minLength": 8,
+      "maxLength": 128,
+      "x-ui": {"group": "basic", "order": 30, "widget": "password", "secret": true}
+    },
+    "maxmemory": {
+      "type": "string",
+      "title": "maxmemory",
+      "description": "最大内存，0 表示不限制；支持 1gb / 512mb 写法",
+      "default": "0",
+      "pattern": "^[0-9]+([kmg]b)?$",
+      "x-ui": {"group": "runtime", "order": 10, "help": "生产建议设置为物理内存的 60%~75%"}
+    },
+    "maxmemoryPolicy": {
+      "type": "string",
+      "title": "内存淘汰策略",
+      "default": "noeviction",
+      "enum": ["noeviction", "allkeys-lru", "volatile-lru", "allkeys-random", "volatile-ttl"],
+      "x-ui": {"group": "runtime", "order": 20, "widget": "select"}
+    },
+    "appendonly": {
+      "type": "boolean",
+      "title": "启用 AOF",
+      "description": "开启后重启不丢数据，但写放大更明显",
+      "default": true,
+      "x-ui": {"group": "runtime", "order": 30}
+    },
+    "appendfsync": {
+      "type": "string",
+      "title": "AOF 刷盘策略",
+      "default": "everysec",
+      "enum": ["always", "everysec", "no"],
+      "x-ui": {"group": "runtime", "order": 40, "widget": "select", "visibleWhen": "params.appendonly == true"}
+    },
+    "tcpBacklog": {
+      "type": "integer",
+      "title": "TCP backlog",
+      "default": 511,
+      "minimum": 128,
+      "maximum": 65535,
+      "x-ui": {"group": "runtime", "order": 50, "advanced": true}
+    },
+    "sentinelQuorum": {
+      "type": "integer",
+      "title": "哨兵法定票数",
+      "description": "判定主节点下线所需的最少哨兵数，通常为哨兵总数的一半加一",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 5,
+      "x-ui": {"group": "ha", "order": 10, "visibleWhen": "cluster.topology == 'sentinel'"}
+    },
+    "sentinelDownAfterMs": {
+      "type": "integer",
+      "title": "主观下线判定时间(ms)",
+      "default": 10000,
+      "minimum": 3000,
+      "maximum": 60000,
+      "x-ui": {"group": "ha", "order": 20, "visibleWhen": "cluster.topology == 'sentinel'", "unit": "ms"}
+    }
+  }
+}

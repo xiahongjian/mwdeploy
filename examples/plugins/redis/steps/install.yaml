@@ -1,0 +1,69 @@
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+
+steps:
+  - id: ensure-user-dirs
+    name: 创建服务用户与目录
+    timeout: 60s
+    check:
+      type: command
+      run: "id -u redis >/dev/null 2>&1 && test -d {{ params.dataDir | quote }}"
+    actions:
+      - type: baseline
+        name: 创建 redis 用户
+        module: users
+        params:
+          user: redis
+          shell: /sbin/nologin
+          home: /var/lib/redis
+          dirs:
+            - {path: "{{ params.dataDir }}", owner: "redis:redis", mode: "0750"}
+            - {path: "{{ params.dataDir }}/sentinel", owner: "redis:redis", mode: "0750"}
+            - {path: "{{ params.dataDir }}/dump", owner: "redis:redis", mode: "0750"}
+            - {path: "{{ params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "/var/log/redis", owner: "redis:redis", mode: "0755"}
+            - {path: "/etc/redis", owner: "redis:redis", mode: "0750"}
+
+  - id: upload-artifact
+    name: 分发安装包
+    timeout: 900s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/redis-{{ software.version }}.tar.gz"
+    actions:
+      - type: upload
+        name: 上传 redis 源码包
+        src: "artifacts://redis/{{ software.version }}/redis-{{ software.version }}.tar.gz"
+        dst: "/tmp/mwdeploy/redis-{{ software.version }}.tar.gz"
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:{{ software.sha256 }}"
+        createDirs: true
+
+  - id: compile-install
+    name: 编译并安装 Redis
+    description: 源码编译通常需要 3-10 分钟，超时设置为 30 分钟
+    timeout: 1800s
+    retry: {times: 0}
+    check:
+      type: command
+      run: "test -x {{ params.installDir }}/bin/redis-server && {{ params.installDir }}/bin/redis-server --version | grep -q 'v={{ software.version }}'"
+    actions:
+      - type: script
+        name: 执行安装脚本
+        src: scripts/install-redis.sh
+        interpreter: /bin/bash
+        sudo: true
+        timeout: 1800s
+        cleanup: true
+        args:
+          - "{{ software.version }}"
+          - "{{ params.installDir }}"
+          - "/tmp/mwdeploy/redis-{{ software.version }}.tar.gz"
+    verify:
+      - type: command
+        name: 校验版本
+        run: "{{ params.installDir }}/bin/redis-server --version"
+        expect: {stdoutContains: "v={{ software.version }}"}

@@ -1,0 +1,84 @@
+# 示例插件包
+
+本目录提供 5 个中间件的部署包示例，均遵循 `mwdeploy.io/v1alpha1` 规范（见 `docs/02-plugin-spec.md`）。
+
+| 插件 | 单机 | 高可用 | 完整度 | 参考价值 |
+| --- | --- | --- | --- | --- |
+| `redis` | ✅ | 主从 + 哨兵（3–9 节点，哨兵共置） | ★★★★★ | **首选参考**：覆盖全部 7 个阶段、共置角色、模板、脚本、健康检查 |
+| `mysql` | ✅ | InnoDB Cluster（3–9 节点 + Router 共置） | ★★★★☆ | Group Replication、mysqlsh 编排、密码安全传递 |
+| `nginx` | ✅ | Keepalived VIP 双机 | ★★★★☆ | VIP 校验、`order: rolling`、系统包安装分支 |
+| `rabbitmq` | ✅ | 集群（3–5 节点） | ★★★★☆ | Erlang Cookie 分发、集群加入幂等、包装脚本 |
+| `elasticsearch` | ✅ | 集群（3–9 节点） | ★★★★☆ | 内核参数强依赖、bootstrap checks、堆配置 |
+
+> 所有示例中的 `software[].source.sha256` 均为占位符（`0000...`），复制使用前必须替换为官方摘要，否则 `upload` 阶段校验失败。
+
+## 目录约定
+
+```
+<plugin-name>/
+├── manifest.yaml        # 唯一入口
+├── schema/params.json   # 参数 Schema（含 x-ui 渲染提示）
+├── steps/*.yaml         # 按阶段拆分的步骤
+├── templates/*.tmpl     # 配置模板（text/template + sprig）
+├── scripts/*.sh         # 需要下发的脚本
+├── icons/               # 图标（可选）
+├── checksums.txt        # 全部文件摘要
+└── README.md
+```
+
+## 新增一个中间件插件的步骤
+
+1. **复制最接近的示例**（推荐 `redis`）：
+
+   ```bash
+   cp -r examples/plugins/redis examples/plugins/kafka
+   ```
+
+2. **改元信息**：`metadata.name`、`version`、`displayName`、`category`；`software` 换成目标版本与官方 URL/SHA256。
+
+3. **定义拓扑**：明确节点数范围、角色（`dedicated` 与 `colocated`）、端口。高可用拓扑通常需要 `alsoRuns` 绑定共置角色（哨兵、Router、Keepalived）。
+
+4. **补充参数**：`schema/params.json` 中每个字段必须有 `title`；密码类标 `x-ui.secret: true`；拓扑相关字段用 `x-ui.visibleWhen` 控制显隐。
+
+5. **编写 7 个阶段**：
+   - `precheck`：OS/架构/资源/端口/依赖/sudo，全部 `alwaysRun: true`
+   - `baseline`：复用内置模块（hosts/selinux/swap/ulimit/sysctl/firewalld/chrony/thp/users）
+   - `install`：分发 + 解包 + 用户目录
+   - `configure`：模板渲染，**模板首行写 `# managed-by: mwdeploy`** 作为幂等标记
+   - `start`：systemd 启动 + 端口等待
+   - `cluster`：集群组建（仅多节点拓扑）
+   - `verify`：端口/进程/命令/一致性校验
+
+6. **写健康检查**：至少包含进程存活与业务级探活；集群拓扑补充成员数校验。
+
+7. **本地校验并生成摘要**：
+
+   ```bash
+   mwdeploy plugin validate ./examples/plugins/kafka
+
+   # 在插件根目录生成摘要
+   cd examples/plugins/kafka
+   find . -type f ! -name 'checksums.txt' ! -name 'checksums.txt.sig' -print0 \
+     | sort -z | xargs -0 sha256sum > checksums.txt
+   ```
+
+8. **在干净主机验证**：首次部署成功 → 重复部署全部 `already_done` → 中断后续跑成功。
+
+## 关于 checksums.txt
+
+本目录下各插件的 `checksums.txt` 由仓库脚本生成，用于校验插件包完整性：
+
+```bash
+# 在插件根目录执行
+find . -type f ! -name 'checksums.txt' ! -name 'checksums.txt.sig' -print0 \
+  | sort -z | xargs -0 sha256sum > checksums.txt
+```
+
+修改任何插件文件后必须重新生成，否则平台在 `trust.enabled=true` 时会拒绝加载（开发模式可通过 `plugins.trust.enabled=false` 放宽）。
+
+## 调试建议
+
+- **不要直接在生产主机上首次试跑**：先用 1 台可重装的测试机跑 `standalone`，确认 `precheck` 与 `baseline` 无副作用。
+- **观察 `check` 是否生效**：第二次部署时应大量出现 `skipped(already_done)`，若全部重新执行说明 `check` 写得不对。
+- **模板先本地渲染**：`mwdeploy plugin render ./kafka --topology cluster --params params.yaml` 可离线预览产物，避免反复 SSH。
+- **保留 `fail2ban` 类日志**：插件里所有 `command` 都会进审计，便于复盘"到底执行了什么"。

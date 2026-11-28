@@ -1,0 +1,59 @@
+phase: baseline
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 300s
+
+steps:
+  - id: baseline-os
+    name: 系统基线初始化
+    description: 写入 hosts、关闭 SELinux/swap、调整 ulimit 与内核参数、关闭 THP、放行端口、校验时间同步
+    actions:
+      - type: baseline
+        name: 配置 hosts
+        module: hosts
+        params:
+          entries: "{{ cluster.hostsEntries }}"
+      - type: baseline
+        name: 关闭 SELinux
+        module: selinux
+        params:
+          state: permissive
+      - type: baseline
+        name: 关闭 swap
+        module: swap
+        params:
+          enabled: false
+      - type: baseline
+        name: 调整文件句柄与进程数
+        module: ulimit
+        params:
+          nofile: 65535
+          nproc: 65535
+          applyToSystemd: true
+      - type: baseline
+        name: 内核参数（redis profile）
+        module: sysctl
+        params:
+          profile: redis
+      - type: baseline
+        name: 关闭透明大页
+        module: thp
+        params:
+          state: never
+      - type: baseline
+        name: 时间同步
+        module: chrony
+        params:
+          ensureSynced: true
+          maxOffsetMs: 1000
+      - type: baseline
+        name: 放行端口
+        module: firewalld
+        params:
+          state: open-ports
+          ports: "{{ cluster.openPorts }}"
+    verify:
+      - type: assert
+        expr: "facts.swapEnabled == true || facts.swapEnabled == false"
+        message: "基线执行后无法确认 swap 状态"

@@ -1,0 +1,45 @@
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 90s
+
+steps:
+  - id: verify-health
+    name: 节点健康检查
+    alwaysRun: true
+    actions:
+      - type: command
+        name: node_health_check
+        run: "/usr/local/bin/rabbitmqctl-mw -q node_health_check"
+        expect: {stdoutContains: "Health check passed"}
+
+  - id: verify-management
+    name: 校验管理插件
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 访问管理 API
+        run: "curl -fsS -u {{ params.adminUser }}:{{ params.adminPassword | quote }} -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ cluster.ports.management }}/api/overview"
+        expect: {stdoutContains: "200"}
+
+  - id: verify-cluster-size
+    name: 校验集群规模
+    when: "cluster.topology == 'cluster'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取运行节点数
+        run: "/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:all_running()).' 2>/dev/null | tr -d '\\r'"
+      - type: assert
+        expr: "int(result.stdout) == cluster.nodeCount"
+        message: "集群运行节点数为 {{ result.stdout }}，期望 {{ cluster.nodeCount }}"
+
+  - id: verify-version
+    name: 校验版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取版本
+        run: "/usr/local/bin/rabbitmqctl-mw version"
+        expect: {stdoutContains: "{{ software.version }}"}
