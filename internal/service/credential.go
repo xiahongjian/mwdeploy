@@ -36,11 +36,11 @@ type CredentialInput struct {
 
 // SecretBundle 是解密后的凭据集合，只在内存中短暂存在。
 type SecretBundle struct {
-	Type       string
-	Username   string
-	Password   string
-	PrivateKey []byte
-	Passphrase string
+	Type         string
+	Username     string
+	Password     string
+	PrivateKey   []byte
+	Passphrase   string
 	SudoPassword string
 }
 

@@ -12,8 +12,8 @@ import (
 
 	"github.com/mwdeploy/mwdeploy/internal/config"
 	"github.com/mwdeploy/mwdeploy/internal/pkg/cryptoutil"
-	"github.com/mwdeploy/mwdeploy/internal/pkg/idgen"
 	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
+	"github.com/mwdeploy/mwdeploy/internal/pkg/idgen"
 	"github.com/mwdeploy/mwdeploy/internal/store"
 )
 

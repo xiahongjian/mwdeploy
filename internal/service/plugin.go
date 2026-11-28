@@ -55,14 +55,14 @@ type TopologyVO struct {
 
 // PluginVersionVO 是插件版本视图。
 type PluginVersionVO struct {
-	Version          string             `json:"version"`
-	Status           string             `json:"status"`
-	APIVersion       string             `json:"apiVersion"`
-	SoftwareVersions []string           `json:"softwareVersions"`
-	DefaultSoftware  string             `json:"defaultSoftware"`
-	Topologies       []TopologyVO       `json:"topologies"`
-	Issues           []plugin.Issue     `json:"issues"`
-	LoadedAt         time.Time          `json:"loadedAt"`
+	Version          string         `json:"version"`
+	Status           string         `json:"status"`
+	APIVersion       string         `json:"apiVersion"`
+	SoftwareVersions []string       `json:"softwareVersions"`
+	DefaultSoftware  string         `json:"defaultSoftware"`
+	Topologies       []TopologyVO   `json:"topologies"`
+	Issues           []plugin.Issue `json:"issues"`
+	LoadedAt         time.Time      `json:"loadedAt"`
 }
 
 // PluginGroupVO 是同名插件的版本集合。
@@ -163,13 +163,13 @@ func (s *PluginService) List() []PluginGroupVO {
 func toVersionVO(p *plugin.Plugin) PluginVersionVO {
 	m := p.Manifest
 	vo := PluginVersionVO{
-		Version:         p.Version(),
-		Status:          p.Status,
-		APIVersion:      m.APIVersion,
-		Issues:          p.Issues,
-		LoadedAt:        p.LoadedAt,
+		Version:          p.Version(),
+		Status:           p.Status,
+		APIVersion:       m.APIVersion,
+		Issues:           p.Issues,
+		LoadedAt:         p.LoadedAt,
 		SoftwareVersions: []string{},
-		Topologies:      []TopologyVO{},
+		Topologies:       []TopologyVO{},
 	}
 	for _, s := range m.Software {
 		vo.SoftwareVersions = append(vo.SoftwareVersions, s.Version)

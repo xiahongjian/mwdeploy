@@ -9,9 +9,9 @@ import (
 const mask = "******"
 
 var (
-	kvPattern = regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|auth_pass|requirepass|masterauth|default_pass|vrrp_password)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)`)
-	urlPattern = regexp.MustCompile(`(://[^:/\s]+:)([^@\s]+)(@)`)
-	keyPattern = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
+	kvPattern   = regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|auth_pass|requirepass|masterauth|default_pass|vrrp_password)\b(\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;]+)`)
+	urlPattern  = regexp.MustCompile(`(://[^:/\s]+:)([^@\s]+)(@)`)
+	keyPattern  = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`)
 	flagPattern = regexp.MustCompile(`(--password|--passwd|-p)\s+(\S+)`)
 )
 

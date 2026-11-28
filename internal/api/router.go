@@ -106,12 +106,12 @@ func NewRouter(d Deps) *gin.Engine {
 
 	authed.GET("/system/info", func(c *gin.Context) {
 		ok(c, gin.H{
-			"version":   d.Version,
-			"database":  d.Config.Database.Driver,
-			"executor":  d.Config.Executor.Mode,
+			"version":    d.Version,
+			"database":   d.Config.Database.Driver,
+			"executor":   d.Config.Executor.Mode,
 			"pluginsDir": d.Config.Plugins.Dir,
-			"startedAt": d.StartedAt,
-			"uptime":    time.Since(d.StartedAt).Truncate(time.Second).String(),
+			"startedAt":  d.StartedAt,
+			"uptime":     time.Since(d.StartedAt).Truncate(time.Second).String(),
 		})
 	})
 

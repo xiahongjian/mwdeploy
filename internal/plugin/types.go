@@ -18,15 +18,15 @@ var Phases = []string{"precheck", "baseline", "install", "configure", "start", "
 
 // Manifest 是 manifest.yaml 的完整结构。
 type Manifest struct {
-	APIVersion string             `yaml:"apiVersion" json:"apiVersion"`
-	Kind       string             `yaml:"kind" json:"kind"`
-	Metadata   Metadata           `yaml:"metadata" json:"metadata"`
-	Platform   Platform           `yaml:"platform" json:"platform"`
-	Software   []Software         `yaml:"software" json:"software"`
-	Topologies []Topology         `yaml:"topologies" json:"topologies"`
-	Params     ParamsRef          `yaml:"params" json:"params"`
-	Health     []Check            `yaml:"health" json:"health"`
-	Reserved   map[string]any     `yaml:"reserved" json:"reserved,omitempty"`
+	APIVersion string         `yaml:"apiVersion" json:"apiVersion"`
+	Kind       string         `yaml:"kind" json:"kind"`
+	Metadata   Metadata       `yaml:"metadata" json:"metadata"`
+	Platform   Platform       `yaml:"platform" json:"platform"`
+	Software   []Software     `yaml:"software" json:"software"`
+	Topologies []Topology     `yaml:"topologies" json:"topologies"`
+	Params     ParamsRef      `yaml:"params" json:"params"`
+	Health     []Check        `yaml:"health" json:"health"`
+	Reserved   map[string]any `yaml:"reserved" json:"reserved,omitempty"`
 
 	// Root 是插件包在磁盘上的根目录。
 	Root string `yaml:"-" json:"-"`
@@ -104,13 +104,13 @@ type BuildSpec struct {
 
 // Topology 描述一种部署形态。
 type Topology struct {
-	Name        string          `yaml:"name" json:"name"`
-	DisplayName string          `yaml:"displayName" json:"displayName"`
-	Description string          `yaml:"description" json:"description"`
-	NodeRange   NodeRange       `yaml:"nodeRange" json:"nodeRange"`
-	Inherit     string          `yaml:"inherit" json:"inherit"`
-	Roles       map[string]Role `yaml:"roles" json:"roles"`
-	Ports       []PortClaim     `yaml:"ports" json:"ports"`
+	Name        string            `yaml:"name" json:"name"`
+	DisplayName string            `yaml:"displayName" json:"displayName"`
+	Description string            `yaml:"description" json:"description"`
+	NodeRange   NodeRange         `yaml:"nodeRange" json:"nodeRange"`
+	Inherit     string            `yaml:"inherit" json:"inherit"`
+	Roles       map[string]Role   `yaml:"roles" json:"roles"`
+	Ports       []PortClaim       `yaml:"ports" json:"ports"`
 	Steps       map[string]string `yaml:"steps" json:"steps"`
 
 	// RoleOrder 保持 manifest 中 roles 的声明顺序。
@@ -271,7 +271,7 @@ type Action struct {
 	Duration string `yaml:"duration" json:"duration"`
 
 	// baseline
-	Module string         `yaml:"module" json:"module"`
+	Module string `yaml:"module" json:"module"`
 
 	// When 是动作级条件，为 false 时跳过该动作。
 	When string `yaml:"when" json:"when"`

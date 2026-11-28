@@ -69,20 +69,20 @@ type UploadRequest struct {
 
 // Target 是连接目标主机所需的全部信息。
 type Target struct {
-	HostID         uint64
-	Name           string
-	Address        string
-	Port           int
-	User           string
-	Password       string
-	PrivateKey     []byte
-	Passphrase     string
-	SudoMode       string
-	SudoPassword   string
+	HostID          uint64
+	Name            string
+	Address         string
+	Port            int
+	User            string
+	Password        string
+	PrivateKey      []byte
+	Passphrase      string
+	SudoMode        string
+	SudoPassword    string
 	HostKeyCallback ssh.HostKeyCallback
-	ConnectTimeout time.Duration
-	Keepalive      time.Duration
-	MaxOutputBytes int64
+	ConnectTimeout  time.Duration
+	Keepalive       time.Duration
+	MaxOutputBytes  int64
 	// Role 是节点在该集群中的角色，假执行器据此合成命令输出。
 	Role string
 	// Meta 承载执行器无关的上下文提示（如软件版本），仅假执行器使用。

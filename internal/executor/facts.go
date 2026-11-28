@@ -31,24 +31,24 @@ type UsedPort struct {
 
 // Facts 是目标主机的体检结果。
 type Facts struct {
-	OS           OSInfo         `json:"os"`
-	Kernel       string         `json:"kernel"`
-	Arch         string         `json:"arch"`
-	Hostname     string         `json:"hostname"`
-	CPUCores     int            `json:"cpuCores"`
-	MemTotalMB   int            `json:"memTotalMB"`
-	DiskAvailGB  map[string]int `json:"diskAvailGB"`
-	SELinux      string         `json:"selinux"`
-	SwapEnabled  bool           `json:"swapEnabled"`
-	ULimits      ULimits        `json:"ulimits"`
-	Timezone     string         `json:"timezone"`
-	TimeSynced   bool           `json:"timeSynced"`
-	InitSystem   string         `json:"initSystem"`
-	PkgManager   string         `json:"pkgManager"`
-	UsedPorts    []UsedPort     `json:"usedPorts"`
-	Partial      bool           `json:"partial"`
-	Errors       []string       `json:"errors,omitempty"`
-	CollectedAt  time.Time      `json:"collectedAt"`
+	OS          OSInfo         `json:"os"`
+	Kernel      string         `json:"kernel"`
+	Arch        string         `json:"arch"`
+	Hostname    string         `json:"hostname"`
+	CPUCores    int            `json:"cpuCores"`
+	MemTotalMB  int            `json:"memTotalMB"`
+	DiskAvailGB map[string]int `json:"diskAvailGB"`
+	SELinux     string         `json:"selinux"`
+	SwapEnabled bool           `json:"swapEnabled"`
+	ULimits     ULimits        `json:"ulimits"`
+	Timezone    string         `json:"timezone"`
+	TimeSynced  bool           `json:"timeSynced"`
+	InitSystem  string         `json:"initSystem"`
+	PkgManager  string         `json:"pkgManager"`
+	UsedPorts   []UsedPort     `json:"usedPorts"`
+	Partial     bool           `json:"partial"`
+	Errors      []string       `json:"errors,omitempty"`
+	CollectedAt time.Time      `json:"collectedAt"`
 }
 
 // factsScript 一次往返采集全部信息，用 ###section 分隔。

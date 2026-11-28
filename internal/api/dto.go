@@ -34,11 +34,11 @@ type meResponse struct {
 
 // healthResponse 健康检查响应。
 type healthResponse struct {
-	Status    string `json:"status"`
-	Version   string `json:"version"`
-	Database  string `json:"database,omitempty"`
-	Plugins   int    `json:"plugins"`
-	Uptime    string `json:"uptime"`
+	Status   string `json:"status"`
+	Version  string `json:"version"`
+	Database string `json:"database,omitempty"`
+	Plugins  int    `json:"plugins"`
+	Uptime   string `json:"uptime"`
 }
 
 // 分页查询参数。

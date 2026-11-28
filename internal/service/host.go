@@ -257,15 +257,15 @@ func (s *HostService) TestConnection(ctx context.Context, in HostInput) (*ProbeR
 		user = sec.Username
 	}
 	target := executor.Target{
-		Name:           in.Name,
-		Address:        strings.TrimSpace(in.IP),
-		Port:           in.SSHPort,
-		User:           user,
-		Password:       sec.Password,
-		PrivateKey:     sec.PrivateKey,
-		Passphrase:     sec.Passphrase,
-		SudoMode:       in.SudoMode,
-		SudoPassword:   sec.SudoPassword,
+		Name:            in.Name,
+		Address:         strings.TrimSpace(in.IP),
+		Port:            in.SSHPort,
+		User:            user,
+		Password:        sec.Password,
+		PrivateKey:      sec.PrivateKey,
+		Passphrase:      sec.Passphrase,
+		SudoMode:        in.SudoMode,
+		SudoPassword:    sec.SudoPassword,
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 	}
 	ex, err := s.factory.New(target)

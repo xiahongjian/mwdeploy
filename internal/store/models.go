@@ -95,34 +95,34 @@ func (Plugin) TableName() string { return "plugins" }
 
 // Cluster 部署实例。
 type Cluster struct {
-	ID               uint64    `gorm:"primaryKey" json:"id"`
-	Name             string    `gorm:"size:64;uniqueIndex:uk_clusters_name" json:"name"`
-	PluginName       string    `gorm:"size:64;index:idx_clusters_plugin" json:"pluginName"`
-	PluginVersion    string    `gorm:"size:32" json:"pluginVersion"`
-	Topology         string    `gorm:"size:32" json:"topology"`
-	SoftwareVersion  string    `gorm:"size:32" json:"softwareVersion"`
-	ParamsJSON       string    `gorm:"type:text" json:"-"`
-	SecretParamsEnc  []byte    `gorm:"type:blob" json:"-"`
-	NodeCount        int       `json:"nodeCount"`
-	Status           string    `gorm:"size:16;index:idx_clusters_status" json:"status"`
-	LastTaskID       uint64    `json:"lastTaskId"`
-	CreatedBy        uint64    `json:"createdBy"`
-	CreatedAt        time.Time `json:"createdAt"`
-	UpdatedAt        time.Time `json:"updatedAt"`
+	ID              uint64    `gorm:"primaryKey" json:"id"`
+	Name            string    `gorm:"size:64;uniqueIndex:uk_clusters_name" json:"name"`
+	PluginName      string    `gorm:"size:64;index:idx_clusters_plugin" json:"pluginName"`
+	PluginVersion   string    `gorm:"size:32" json:"pluginVersion"`
+	Topology        string    `gorm:"size:32" json:"topology"`
+	SoftwareVersion string    `gorm:"size:32" json:"softwareVersion"`
+	ParamsJSON      string    `gorm:"type:text" json:"-"`
+	SecretParamsEnc []byte    `gorm:"type:blob" json:"-"`
+	NodeCount       int       `json:"nodeCount"`
+	Status          string    `gorm:"size:16;index:idx_clusters_status" json:"status"`
+	LastTaskID      uint64    `json:"lastTaskId"`
+	CreatedBy       uint64    `json:"createdBy"`
+	CreatedAt       time.Time `json:"createdAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 func (Cluster) TableName() string { return "clusters" }
 
 // ClusterNode 实例与主机的绑定。
 type ClusterNode struct {
-	ID         uint64    `gorm:"primaryKey" json:"id"`
-	ClusterID  uint64    `gorm:"uniqueIndex:uk_cluster_nodes_index;uniqueIndex:uk_cluster_nodes_host" json:"clusterId"`
-	HostID     uint64    `gorm:"uniqueIndex:uk_cluster_nodes_host;index:idx_cluster_nodes_host" json:"hostId"`
-	NodeIndex  int       `gorm:"uniqueIndex:uk_cluster_nodes_index" json:"nodeIndex"`
-	Role       string    `gorm:"size:32" json:"role"`
-	RolesJSON  string    `gorm:"type:text" json:"-"`
-	Status     string    `gorm:"size:16;default:pending" json:"status"`
-	CreatedAt  time.Time `json:"createdAt"`
+	ID        uint64    `gorm:"primaryKey" json:"id"`
+	ClusterID uint64    `gorm:"uniqueIndex:uk_cluster_nodes_index;uniqueIndex:uk_cluster_nodes_host" json:"clusterId"`
+	HostID    uint64    `gorm:"uniqueIndex:uk_cluster_nodes_host;index:idx_cluster_nodes_host" json:"hostId"`
+	NodeIndex int       `gorm:"uniqueIndex:uk_cluster_nodes_index" json:"nodeIndex"`
+	Role      string    `gorm:"size:32" json:"role"`
+	RolesJSON string    `gorm:"type:text" json:"-"`
+	Status    string    `gorm:"size:16;default:pending" json:"status"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 func (ClusterNode) TableName() string { return "cluster_nodes" }

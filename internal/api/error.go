@@ -10,10 +10,10 @@ import (
 )
 
 type errorBody struct {
-	Code      string       `json:"code"`
-	Message   string       `json:"message"`
+	Code      string        `json:"code"`
+	Message   string        `json:"message"`
 	Details   []errs.Detail `json:"details,omitempty"`
-	RequestID string       `json:"requestId,omitempty"`
+	RequestID string        `json:"requestId,omitempty"`
 }
 
 type errorEnvelope struct {

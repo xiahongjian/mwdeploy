@@ -68,12 +68,12 @@ type ExecutorConfig struct {
 }
 
 type SSHConfig struct {
-	ConnectTimeout  time.Duration `mapstructure:"connectTimeout"`
-	Keepalive       time.Duration `mapstructure:"keepalive"`
-	MaxConnPerHost  int           `mapstructure:"maxConnPerHost"`
-	IdleTimeout     time.Duration `mapstructure:"idleTimeout"`
-	MaxOutputBytes  int64         `mapstructure:"maxOutputBytes"`
-	KnownHostsStrict bool         `mapstructure:"knownHostsStrict"`
+	ConnectTimeout   time.Duration `mapstructure:"connectTimeout"`
+	Keepalive        time.Duration `mapstructure:"keepalive"`
+	MaxConnPerHost   int           `mapstructure:"maxConnPerHost"`
+	IdleTimeout      time.Duration `mapstructure:"idleTimeout"`
+	MaxOutputBytes   int64         `mapstructure:"maxOutputBytes"`
+	KnownHostsStrict bool          `mapstructure:"knownHostsStrict"`
 }
 
 type FakeConfig struct {
@@ -84,10 +84,10 @@ type FakeConfig struct {
 }
 
 type LogConfig struct {
-	Level         string `mapstructure:"level"`
-	Format        string `mapstructure:"format"`
-	PersistDebug  bool   `mapstructure:"persistDebug"`
-	MaxTaskLogBytes int64 `mapstructure:"maxTaskLogBytes"`
+	Level           string `mapstructure:"level"`
+	Format          string `mapstructure:"format"`
+	PersistDebug    bool   `mapstructure:"persistDebug"`
+	MaxTaskLogBytes int64  `mapstructure:"maxTaskLogBytes"`
 }
 
 type SecurityConfig struct {

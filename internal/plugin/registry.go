@@ -88,12 +88,12 @@ type Options struct {
 
 // Registry 是插件注册表。
 type Registry struct {
-	mu      sync.RWMutex
-	opts    Options
-	log     *slog.Logger
-	plugins map[string]*Plugin
-	byName  map[string][]*Plugin
-	watcher *fsnotify.Watcher
+	mu       sync.RWMutex
+	opts     Options
+	log      *slog.Logger
+	plugins  map[string]*Plugin
+	byName   map[string][]*Plugin
+	watcher  *fsnotify.Watcher
 	onChange func([]*Plugin)
 }
 
