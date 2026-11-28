@@ -19,13 +19,15 @@ import (
 
 // Deps 是路由依赖集合。
 type Deps struct {
-	Config    *config.Config
-	Store     *store.Store
-	Auth      *service.AuthService
-	Metrics   *metrics.Registry
-	WebFS     fs.FS
-	Version   string
-	StartedAt time.Time
+	Config      *config.Config
+	Store       *store.Store
+	Auth        *service.AuthService
+	Hosts       *service.HostService
+	Credentials *service.CredentialService
+	Metrics     *metrics.Registry
+	WebFS       fs.FS
+	Version     string
+	StartedAt   time.Time
 }
 
 // NewRouter 构建 HTTP 路由。
@@ -72,6 +74,27 @@ func NewRouter(d Deps) *gin.Engine {
 	authed.POST("/auth/password", authH.ChangePassword)
 	authed.GET("/users", RequireRole(store.RoleAdmin), authH.ListUsers)
 	authed.POST("/users", RequireRole(store.RoleAdmin), authH.CreateUser)
+
+	hostH := &HostHandler{hosts: d.Hosts}
+	credH := &CredentialHandler{creds: d.Credentials}
+
+	authed.GET("/hosts", hostH.List)
+	authed.GET("/hosts/:id", hostH.Get)
+	authed.POST("/hosts/test", hostH.Test)
+
+	hostWrite := authed.Group("", RequireRole(store.RoleAdmin, store.RoleOperator))
+	hostWrite.POST("/hosts", hostH.Create)
+	hostWrite.PATCH("/hosts/:id", hostH.Update)
+	hostWrite.DELETE("/hosts/:id", hostH.Delete)
+	hostWrite.POST("/hosts/:id/probe", hostH.Probe)
+	hostWrite.POST("/hosts/:id/reset-fingerprint", hostH.ResetFingerprint)
+	hostWrite.POST("/hosts/batch-probe", hostH.BatchProbe)
+
+	authed.GET("/credentials", credH.List)
+	credWrite := authed.Group("", RequireRole(store.RoleAdmin))
+	credWrite.POST("/credentials", credH.Create)
+	credWrite.PATCH("/credentials/:id", credH.Update)
+	credWrite.DELETE("/credentials/:id", credH.Delete)
 
 	authed.GET("/system/info", func(c *gin.Context) {
 		ok(c, gin.H{

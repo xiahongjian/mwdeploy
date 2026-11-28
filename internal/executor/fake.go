@@ -1,0 +1,260 @@
+package executor
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+)
+
+// FakeRegistry 维护假执行器的虚拟主机状态。
+type FakeRegistry struct {
+	mu      sync.Mutex
+	seed    int64
+	latency time.Duration
+	states  map[uint64]*FakeState
+}
+
+// FakeState 是一台虚拟主机的状态。
+type FakeState struct {
+	mu        sync.Mutex
+	HostID    uint64
+	Facts     Facts
+	Satisfied map[string]bool
+	Files     map[string][]byte
+	Services  map[string]bool
+	Commands  []string
+}
+
+// NewFakeRegistry 创建假执行器状态表。
+func NewFakeRegistry(seed int64, latency time.Duration) *FakeRegistry {
+	return &FakeRegistry{seed: seed, latency: latency, states: map[uint64]*FakeState{}}
+}
+
+// State 返回指定主机的虚拟状态（不存在则创建）。
+func (r *FakeRegistry) State(hostID uint64) *FakeState {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if st, ok := r.states[hostID]; ok {
+		return st
+	}
+	st := &FakeState{
+		HostID:    hostID,
+		Facts:     defaultFakeFacts(),
+		Satisfied: map[string]bool{},
+		Files:     map[string][]byte{},
+		Services:  map[string]bool{},
+	}
+	r.states[hostID] = st
+	return st
+}
+
+// Reset 清空全部状态（测试用）。
+func (r *FakeRegistry) Reset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.states = map[uint64]*FakeState{}
+}
+
+// NewExecutor 为虚拟主机创建执行器。
+func (r *FakeRegistry) NewExecutor(t Target) *FakeExecutor {
+	return &FakeExecutor{target: t, state: r.State(t.HostID), latency: r.latency}
+}
+
+// FakeExecutor 模拟远端执行，不做任何真实 IO。
+type FakeExecutor struct {
+	target  Target
+	state   *FakeState
+	latency time.Duration
+	closed  bool
+}
+
+// Probe 返回虚拟 facts。
+func (f *FakeExecutor) Probe(ctx context.Context) (Facts, error) {
+	f.sleep(ctx)
+	f.state.mu.Lock()
+	defer f.state.mu.Unlock()
+	facts := f.state.Facts
+	facts.DiskAvailGB = copyIntMap(facts.DiskAvailGB)
+	if facts.Hostname == "" {
+		facts.Hostname = hostnameOf(f.target)
+	}
+	facts.CollectedAt = time.Now().UTC()
+	return facts, nil
+}
+
+// Run 模拟命令执行：check 命令依据幂等状态返回，其他命令返回成功。
+func (f *FakeExecutor) Run(ctx context.Context, cmd Command) (Result, error) {
+	start := time.Now()
+	f.sleep(ctx)
+
+	f.state.mu.Lock()
+	f.state.Commands = append(f.state.Commands, cmd.Cmd)
+	satisfied := f.state.Satisfied[cmd.Cmd]
+	f.state.mu.Unlock()
+
+	if cmd.IsCheck {
+		code := 1
+		if satisfied {
+			code = 0
+		}
+		return Result{
+			ExitCode: code,
+			Duration: time.Since(start),
+		}, nil
+	}
+
+	stdout := f.synthesize(cmd)
+	return Result{
+		ExitCode: 0,
+		Stdout:   stdout,
+		Duration: time.Since(start),
+	}, nil
+}
+
+// MarkSatisfied 记录某个 check 命令已满足。
+func (f *FakeExecutor) MarkSatisfied(ctx context.Context, checkCommand string) {
+	f.state.mu.Lock()
+	defer f.state.mu.Unlock()
+	f.state.Satisfied[checkCommand] = true
+}
+
+// Upload 记录虚拟文件。
+func (f *FakeExecutor) Upload(ctx context.Context, req UploadRequest) error {
+	f.sleep(ctx)
+	if req.Dst == "" {
+		return fmt.Errorf("目标路径为空")
+	}
+	f.state.mu.Lock()
+	defer f.state.mu.Unlock()
+	f.state.Files[req.Dst] = append([]byte(nil), req.Content...)
+	return nil
+}
+
+// Download 返回虚拟文件内容。
+func (f *FakeExecutor) Download(ctx context.Context, path string, maxBytes int64) ([]byte, error) {
+	f.state.mu.Lock()
+	defer f.state.mu.Unlock()
+	data, ok := f.state.Files[path]
+	if !ok {
+		return nil, fmt.Errorf("文件不存在: %s", path)
+	}
+	if maxBytes > 0 && int64(len(data)) > maxBytes {
+		return data[:maxBytes], nil
+	}
+	return append([]byte(nil), data...), nil
+}
+
+// Close 释放执行器。
+func (f *FakeExecutor) Close() error {
+	f.closed = true
+	return nil
+}
+
+func (f *FakeExecutor) sleep(ctx context.Context) {
+	if f.latency <= 0 {
+		return
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(f.latency):
+	}
+}
+
+// synthesize 根据命令内容与期望提示合成 stdout。
+func (f *FakeExecutor) synthesize(cmd Command) string {
+	if len(cmd.ExpectHints) > 0 {
+		return strings.Join(cmd.ExpectHints, "\n")
+	}
+	c := cmd.Cmd
+	role := f.target.Role
+	switch {
+	case strings.Contains(c, "id -u"):
+		return "0"
+	case strings.Contains(c, "hostname"):
+		return hostnameOf(f.target)
+	case strings.Contains(c, "INFO replication") && strings.Contains(c, "role"):
+		if role == "master" || role == "server" || role == "" {
+			return "master"
+		}
+		return "slave"
+	case strings.Contains(c, "master_link_status"):
+		return "master_link_status:up"
+	case strings.Contains(c, "INFO server") && strings.Contains(c, "redis_version"):
+		return metaOr(f.target, "software.version", "7.2.5")
+	case strings.Contains(c, "mysql") && strings.Contains(c, "@@server_id"):
+		return metaOr(f.target, "server.id", "101")
+	case strings.Contains(c, "@@global.gtid_mode"):
+		return "ON"
+	case strings.Contains(c, "MEMBER_STATE"):
+		return "ONLINE"
+	case strings.Contains(c, "_cluster/health"):
+		return `{"status":"green","number_of_nodes":` + metaOr(f.target, "cluster.nodeCount", "3") + `,"unassigned_primary_shards":0}`
+	case strings.Contains(c, "number_of_nodes"):
+		return metaOr(f.target, "cluster.nodeCount", "3")
+	case strings.Contains(c, "SENTINEL get-master-addr-by-name"):
+		return metaOr(f.target, "cluster.primaryIp", f.target.Address)
+	case strings.Contains(c, "ss -lntp") || strings.Contains(c, "ss -lntu"):
+		return ""
+	case strings.Contains(c, "command -v"):
+		return ""
+	case strings.Contains(c, "getenforce"):
+		return "Permissive"
+	case strings.Contains(c, "http_code") || strings.Contains(c, "curl"):
+		return "200"
+	}
+	return ""
+}
+
+func hostnameOf(t Target) string {
+	if t.Name != "" {
+		return t.Name
+	}
+	if t.Address != "" {
+		return strings.ReplaceAll(t.Address, ".", "-")
+	}
+	return "fake-host"
+}
+
+func metaOr(t Target, key, fallback string) string {
+	if t.Meta != nil {
+		if v, ok := t.Meta[key]; ok && v != "" {
+			return v
+		}
+	}
+	return fallback
+}
+
+func copyIntMap(in map[string]int) map[string]int {
+	out := make(map[string]int, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+func defaultFakeFacts() Facts {
+	return Facts{
+		OS: OSInfo{
+			Family:     "rhel",
+			ID:         "rocky",
+			VersionID:  "9.3",
+			PrettyName: "Rocky Linux 9.3 (Blue Onyx)",
+			IDLike:     []string{"rhel", "centos"},
+		},
+		Kernel:      "5.14.0-362.el9.x86_64",
+		Arch:        "amd64",
+		CPUCores:    8,
+		MemTotalMB:  16384,
+		DiskAvailGB: map[string]int{"/": 60, "/var": 45, "/data": 480},
+		SELinux:     "enforcing",
+		SwapEnabled: true,
+		ULimits:     ULimits{Nofile: 1024, Nproc: 63488},
+		Timezone:    "Asia/Shanghai",
+		TimeSynced:  true,
+		InitSystem:  "systemd",
+		PkgManager:  "dnf",
+		UsedPorts:   []UsedPort{{Proto: "tcp", Port: 22}},
+	}
+}

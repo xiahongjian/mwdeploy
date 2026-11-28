@@ -21,10 +21,13 @@ var ErrNotFound = gorm.ErrRecordNotFound
 
 // Store 聚合数据库连接与各领域仓储。
 type Store struct {
-	DB       *gorm.DB
-	Users    *UserRepo
-	Audits   *AuditRepo
-	Settings *SettingRepo
+	DB          *gorm.DB
+	Users       *UserRepo
+	Audits      *AuditRepo
+	Settings    *SettingRepo
+	Credentials *CredentialRepo
+	Hosts       *HostRepo
+	KnownHosts  *KnownHostRepo
 }
 
 // Open 建立数据库连接并完成迁移。
@@ -40,6 +43,9 @@ func Open(cfg *config.Config) (*Store, error) {
 	s.Users = &UserRepo{db: gdb}
 	s.Audits = &AuditRepo{db: gdb}
 	s.Settings = &SettingRepo{db: gdb}
+	s.Credentials = &CredentialRepo{db: gdb}
+	s.Hosts = &HostRepo{db: gdb}
+	s.KnownHosts = &KnownHostRepo{db: gdb}
 	return s, nil
 }
 
