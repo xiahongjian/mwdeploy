@@ -209,11 +209,11 @@ var deployCases = []deployCase{
 		name: "mysql-innodbcluster", plugin: "mysql", topology: "innodbcluster", nodes: 3, network: "10.21.2.",
 		params: func() map[string]any {
 			return map[string]any{
-				"installDir":       "/opt/mysql",
-				"dataDir":          "/data/mysql",
-				"rootPassword":     "Mysql#2026Pass",
+				"installDir":        "/opt/mysql",
+				"dataDir":           "/data/mysql",
+				"rootPassword":      "Mysql#2026Pass",
 				"innodbClusterName": "it-mysql-cluster",
-				"bufferPoolSize":   "256m",
+				"bufferPoolSize":    "256m",
 			}
 		},
 	},
@@ -235,10 +235,10 @@ var deployCases = []deployCase{
 		name: "rabbitmq-cluster", plugin: "rabbitmq", topology: "cluster", nodes: 3, network: "10.21.4.",
 		params: func() map[string]any {
 			return map[string]any{
-				"installDir":   "/opt/rabbitmq",
-				"dataDir":      "/data/rabbitmq",
-				"erlangCookie": "ITCOOKIEVALUE0123456789ABCDEF",
-				"adminUser":    "mqadmin",
+				"installDir":    "/opt/rabbitmq",
+				"dataDir":       "/data/rabbitmq",
+				"erlangCookie":  "ITCOOKIEVALUE0123456789ABCDEF",
+				"adminUser":     "mqadmin",
 				"adminPassword": "Rabbit#2026Pass",
 			}
 		},

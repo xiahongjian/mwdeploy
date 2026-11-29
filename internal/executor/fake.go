@@ -14,6 +14,61 @@ type FakeRegistry struct {
 	seed    int64
 	latency time.Duration
 	states  map[uint64]*FakeState
+	faults  []*faultState
+}
+
+// FaultRule 描述一次故障注入：匹配到命令子串时，前 Times 次返回指定退出码。
+type FaultRule struct {
+	// Match 为命令子串，命中即触发。
+	Match string
+	// Times 为触发次数，<=0 时按 1 处理。
+	Times int
+	// ExitCode 为返回的退出码，0 时按 1 处理。
+	ExitCode int
+	// Stderr 为返回的错误输出。
+	Stderr string
+}
+
+type faultState struct {
+	rule FaultRule
+	used int
+}
+
+// AddFault 注册一条故障规则（并发安全）。
+func (r *FakeRegistry) AddFault(rule FaultRule) {
+	if rule.Times <= 0 {
+		rule.Times = 1
+	}
+	if rule.ExitCode == 0 {
+		rule.ExitCode = 1
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.faults = append(r.faults, &faultState{rule: rule})
+}
+
+// ClearFaults 清空故障规则。
+func (r *FakeRegistry) ClearFaults() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.faults = nil
+}
+
+// consumeFault 命中并消费一条故障规则。
+func (r *FakeRegistry) consumeFault(cmd string) *FaultRule {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, f := range r.faults {
+		if f.used >= f.rule.Times {
+			continue
+		}
+		if f.rule.Match != "" && strings.Contains(cmd, f.rule.Match) {
+			f.used++
+			rule := f.rule
+			return &rule
+		}
+	}
+	return nil
 }
 
 // FakeState 是一台虚拟主机的状态。
@@ -59,15 +114,16 @@ func (r *FakeRegistry) Reset() {
 
 // NewExecutor 为虚拟主机创建执行器。
 func (r *FakeRegistry) NewExecutor(t Target) *FakeExecutor {
-	return &FakeExecutor{target: t, state: r.State(t.HostID), latency: r.latency}
+	return &FakeExecutor{target: t, state: r.State(t.HostID), latency: r.latency, registry: r}
 }
 
 // FakeExecutor 模拟远端执行，不做任何真实 IO。
 type FakeExecutor struct {
-	target  Target
-	state   *FakeState
-	latency time.Duration
-	closed  bool
+	target   Target
+	state    *FakeState
+	registry *FakeRegistry
+	latency  time.Duration
+	closed   bool
 }
 
 // Probe 返回虚拟 facts。
@@ -93,6 +149,17 @@ func (f *FakeExecutor) Run(ctx context.Context, cmd Command) (Result, error) {
 	f.state.Commands = append(f.state.Commands, cmd.Cmd)
 	satisfied := f.state.Satisfied[cmd.Cmd]
 	f.state.mu.Unlock()
+
+	// 故障注入只作用于真实动作，不影响 check 的幂等语义
+	if !cmd.IsCheck && f.registry != nil {
+		if rule := f.registry.consumeFault(cmd.Cmd); rule != nil {
+			return Result{
+				ExitCode: rule.ExitCode,
+				Stderr:   rule.Stderr,
+				Duration: time.Since(start),
+			}, nil
+		}
+	}
 
 	if cmd.IsCheck {
 		code := 1

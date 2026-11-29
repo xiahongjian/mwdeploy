@@ -161,6 +161,7 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 		return err
 	}
 
+	totalFailed := 0
 	failedHosts := map[uint64]bool{}
 	if resume != nil && resume.OnlyFailedNodes && task.ParentTaskID > 0 {
 		failedHosts = r.failedHostsOf(ctx, task.ParentTaskID)
@@ -192,6 +193,7 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 		r.sink.PhaseChanged(ctx, task.ID, phase.Name, "running", HostStats{})
 
 		stats, perr := r.runPhase(ctx, task, plan, params, phase, execs, resume, failedHosts)
+		totalFailed += stats.Fail
 		if perr != nil {
 			status := store.TaskStatusFailed
 			if errors.Is(perr, context.Canceled) {
@@ -201,7 +203,18 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 			r.finish(ctx, task, status, "step_failed", perr.Error())
 			return perr
 		}
-		r.sink.PhaseChanged(ctx, task.ID, phase.Name, "succeeded", stats)
+		if stats.Fail > 0 {
+			r.sink.PhaseChanged(ctx, task.ID, phase.Name, "partial", stats)
+		} else {
+			r.sink.PhaseChanged(ctx, task.ID, phase.Name, "succeeded", stats)
+		}
+	}
+
+	// onFailure=continue 时流程继续，但存在失败步骤的任务不能标记为成功
+	if totalFailed > 0 {
+		r.finish(ctx, task, store.TaskStatusFailed, "step_failed",
+			fmt.Sprintf("%d 个步骤执行失败，已按 onFailure 策略继续执行其余步骤", totalFailed))
+		return nil
 	}
 
 	r.finish(ctx, task, store.TaskStatusSucceeded, "", "")
@@ -521,7 +534,10 @@ func (r *Runner) runStepOnTarget(ctx context.Context, task *store.Task, plan *Pl
 		rec.DurationMS = finished.Sub(*rec.StartedAt).Milliseconds()
 	}
 	if lastErr == nil {
-		rec.Status = store.StepStatusSucceeded
+		// check 命中时 executeAttempt 已标记为 skipped，这里不能覆盖
+		if rec.Status != store.StepStatusSkipped {
+			rec.Status = store.StepStatusSucceeded
+		}
 		rec.ErrorCode = ""
 		rec.ErrorMessage = ""
 	} else {
