@@ -53,3 +53,11 @@ func (r *UserRepo) TouchLogin(ctx context.Context, id uint64, at time.Time) erro
 func (r *UserRepo) Delete(ctx context.Context, id uint64) error {
 	return r.db.WithContext(ctx).Delete(&User{}, id).Error
 }
+
+// CountActiveAdmins 统计处于启用状态的管理员数量，用于「最后一个管理员」保护。
+func (r *UserRepo) CountActiveAdmins(ctx context.Context) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&User{}).
+		Where("role = ? AND status = ?", RoleAdmin, UserStatusActive).Count(&n).Error
+	return n, err
+}

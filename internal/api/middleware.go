@@ -11,6 +11,7 @@ import (
 	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
 	"github.com/mwdeploy/mwdeploy/internal/pkg/idgen"
 	"github.com/mwdeploy/mwdeploy/internal/service"
+	"github.com/mwdeploy/mwdeploy/internal/store"
 )
 
 const (
@@ -106,10 +107,23 @@ func AuthRequired(auth *service.AuthService) gin.HandlerFunc {
 			fail(c, err)
 			return
 		}
+
+		// 实时校验账号状态与角色：禁用/降级/删除后已签发的令牌立即失效。
+		// 控制台请求量很低，这里直接查库换取即时性；如需优化可加短 TTL 缓存并在写操作时失效。
+		u, uerr := auth.GetUser(c.Request.Context(), claims.UserID)
+		if uerr != nil {
+			fail(c, errs.Unauthenticated("账号不存在或已被删除"))
+			return
+		}
+		if u.Status != store.UserStatusActive {
+			fail(c, errs.Forbidden("账号已被禁用"))
+			return
+		}
+
 		c.Set(ctxClaims, claims)
-		c.Set(ctxUser, claims.UserID)
-		c.Set("mwdeploy.role", claims.Role)
-		c.Set("mwdeploy.username", claims.Username)
+		c.Set(ctxUser, u.ID)
+		c.Set("mwdeploy.role", u.Role)
+		c.Set("mwdeploy.username", u.Username)
 		c.Next()
 	}
 }

@@ -9,29 +9,26 @@ import {
   Modal,
   Popconfirm,
   Select,
-  Space,
   Table,
   Tabs,
   Tag,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { KeyRound, Plus, Trash2, UserPlus } from 'lucide-react'
+import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import dayjs from 'dayjs'
 import { api, errorText } from '../api/client'
-import type { Credential, Page, SystemInfo, User } from '../api/types'
+import type { Credential, Page, SystemInfo } from '../api/types'
 import EmptyState from '../components/EmptyState'
+import UsersPanel from './settings/UsersPanel'
 import { brand } from '../theme'
 
 export default function Settings() {
   const { message } = AntdApp.useApp()
   const [credForm] = Form.useForm()
-  const [userForm] = Form.useForm()
 
   const [credentials, setCredentials] = useState<Credential[]>([])
-  const [users, setUsers] = useState<User[]>([])
   const [info, setInfo] = useState<SystemInfo | null>(null)
   const [credOpen, setCredOpen] = useState(false)
-  const [userOpen, setUserOpen] = useState(false)
   const [credType, setCredType] = useState<'password' | 'ssh_key'>('password')
 
   const loadCredentials = useCallback(async () => {
@@ -43,23 +40,13 @@ export default function Settings() {
     }
   }, [message])
 
-  const loadUsers = useCallback(async () => {
-    try {
-      const res = await api.get<Page<User>>('/users')
-      setUsers(res.data.items)
-    } catch {
-      // 非管理员不可见，忽略
-    }
-  }, [])
-
   useEffect(() => {
     loadCredentials()
-    loadUsers()
     api
       .get<SystemInfo>('/system/info')
       .then((res) => setInfo(res.data))
       .catch(() => undefined)
-  }, [loadCredentials, loadUsers])
+  }, [loadCredentials])
 
   const createCredential = async () => {
     try {
@@ -81,20 +68,6 @@ export default function Settings() {
       message.success('凭据已删除')
       loadCredentials()
     } catch (err) {
-      message.error(errorText(err))
-    }
-  }
-
-  const createUser = async () => {
-    try {
-      const values = await userForm.validateFields()
-      await api.post('/users', values)
-      message.success('用户已创建')
-      setUserOpen(false)
-      userForm.resetFields()
-      loadUsers()
-    } catch (err) {
-      if (err && typeof err === 'object' && 'errorFields' in err) return
       message.error(errorText(err))
     }
   }
@@ -121,7 +94,9 @@ export default function Settings() {
       title: '创建时间',
       dataIndex: 'createdAt',
       width: 160,
-      render: (v: string) => <span className="text-[12px]">{dayjs(v).format('YYYY-MM-DD HH:mm')}</span>,
+      render: (v: string) => (
+        <span className="text-[12px]">{dayjs(v).format('YYYY-MM-DD HH:mm')}</span>
+      ),
     },
     {
       title: '操作',
@@ -131,27 +106,6 @@ export default function Settings() {
           <Button size="small" type="link" danger icon={<Trash2 size={13} />} />
         </Popconfirm>
       ),
-    },
-  ]
-
-  const userColumns: ColumnsType<User> = [
-    { title: '用户名', dataIndex: 'username', width: 160 },
-    { title: '显示名', dataIndex: 'displayName', width: 160 },
-    {
-      title: '角色',
-      dataIndex: 'role',
-      width: 120,
-      render: (r: string) => (
-        <Tag bordered={false} color={r === 'admin' ? 'red' : r === 'operator' ? 'blue' : 'default'} style={{ fontSize: 11 }}>
-          {r === 'admin' ? '管理员' : r === 'operator' ? '运维' : '只读'}
-        </Tag>
-      ),
-    },
-    { title: '状态', dataIndex: 'status', width: 90 },
-    {
-      title: '最近登录',
-      dataIndex: 'lastLoginAt',
-      render: (v?: string) => <span className="text-[12px]">{v ? dayjs(v).format('MM-DD HH:mm') : '-'}</span>,
     },
   ]
 
@@ -208,36 +162,8 @@ export default function Settings() {
             key: 'users',
             label: '用户与权限',
             children: (
-              <Card
-                size="small"
-                styles={{ body: { padding: 0 } }}
-                title={
-                  <span className="flex items-center gap-2 text-[13px]">
-                    <UserPlus size={14} /> 平台用户
-                  </span>
-                }
-                extra={
-                  <Button
-                    size="small"
-                    type="primary"
-                    icon={<Plus size={13} />}
-                    onClick={() => {
-                      userForm.resetFields()
-                      setUserOpen(true)
-                    }}
-                  >
-                    新建用户
-                  </Button>
-                }
-              >
-                <Table<User>
-                  rowKey="id"
-                  size="small"
-                  columns={userColumns}
-                  dataSource={users}
-                  pagination={false}
-                  locale={{ emptyText: <EmptyState title="暂无用户" description="除当前账号外，还可以为团队成员创建只读或运维账号。" /> }}
-                />
+              <Card size="small">
+                <UsersPanel />
               </Card>
             ),
           },
@@ -254,11 +180,24 @@ export default function Settings() {
                     { key: 'db', label: '数据库', children: info?.database ?? '-' },
                     { key: 'executor', label: '执行器模式', children: info?.executor ?? '-' },
                     { key: 'uptime', label: '运行时长', children: info?.uptime ?? '-' },
-                    { key: 'plugins', label: '插件目录', children: <span className="mono text-[12px]">{info?.pluginsDir ?? '-'}</span> },
-                    { key: 'started', label: '启动时间', children: info?.startedAt ? dayjs(info.startedAt).format('YYYY-MM-DD HH:mm:ss') : '-' },
+                    {
+                      key: 'plugins',
+                      label: '插件目录',
+                      children: <span className="mono text-[12px]">{info?.pluginsDir ?? '-'}</span>,
+                    },
+                    {
+                      key: 'started',
+                      label: '启动时间',
+                      children: info?.startedAt
+                        ? dayjs(info.startedAt).format('YYYY-MM-DD HH:mm:ss')
+                        : '-',
+                    },
                   ]}
                 />
-                <div className="mt-3 rounded-md p-3 text-[12px]" style={{ background: '#F8FAFC', color: brand.textMuted }}>
+                <div
+                  className="mt-3 rounded-md p-3 text-[12px]"
+                  style={{ background: '#F8FAFC', color: brand.textMuted }}
+                >
                   安全提示：凭据主密钥保存在 <span className="mono">master.key</span> 或环境变量
                   <span className="mono"> MWDEPLOY_MASTER_KEY</span> 中，请单独备份；丢失后已存凭据无法解密。
                 </div>
@@ -292,7 +231,11 @@ export default function Settings() {
               />
             </Form.Item>
           </div>
-          <Form.Item label="登录用户名" name="username" rules={[{ required: true, message: '请输入用户名' }]}>
+          <Form.Item
+            label="登录用户名"
+            name="username"
+            rules={[{ required: true, message: '请输入用户名' }]}
+          >
             <Input placeholder="root" />
           </Form.Item>
           {credType === 'password' ? (
@@ -301,7 +244,11 @@ export default function Settings() {
             </Form.Item>
           ) : (
             <>
-              <Form.Item label="私钥内容" name="secret" rules={[{ required: true, message: '请粘贴私钥' }]}>
+              <Form.Item
+                label="私钥内容"
+                name="secret"
+                rules={[{ required: true, message: '请粘贴私钥' }]}
+              >
                 <Input.TextArea rows={5} className="mono" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" />
               </Form.Item>
               <Form.Item label="私钥口令（可选）" name="passphrase">
@@ -310,41 +257,6 @@ export default function Settings() {
             </>
           )}
           <Form.Item label="sudo 密码（可选）" name="sudoPassword" extra="仅当 sudo 需要密码时填写">
-            <Input.Password />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="新建平台用户"
-        open={userOpen}
-        onCancel={() => setUserOpen(false)}
-        onOk={createUser}
-        okText="创建"
-        width={480}
-        destroyOnClose
-      >
-        <Form form={userForm} layout="vertical" className="mt-3">
-          <Form.Item label="用户名" name="username" rules={[{ required: true, message: '请输入用户名' }]}>
-            <Input placeholder="ops-zhang" />
-          </Form.Item>
-          <Form.Item label="显示名" name="displayName">
-            <Input placeholder="张三" />
-          </Form.Item>
-          <Form.Item label="角色" name="role" rules={[{ required: true }]} initialValue="operator">
-            <Select
-              options={[
-                { value: 'admin', label: '管理员（全部权限）' },
-                { value: 'operator', label: '运维（部署与主机）' },
-                { value: 'viewer', label: '只读' },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item
-            label="初始密码"
-            name="password"
-            rules={[{ required: true, min: 8, message: '密码至少 8 位' }]}
-          >
             <Input.Password />
           </Form.Item>
         </Form>

@@ -88,6 +88,8 @@ func NewRouter(d Deps) *gin.Engine {
 	authed.POST("/auth/password", authH.ChangePassword)
 	authed.GET("/users", RequireRole(store.RoleAdmin), authH.ListUsers)
 	authed.POST("/users", RequireRole(store.RoleAdmin), authH.CreateUser)
+	authed.PATCH("/users/:id", RequireRole(store.RoleAdmin), authH.UpdateUser)
+	authed.POST("/users/:id/password", RequireRole(store.RoleAdmin), authH.ResetPassword)
 
 	hostH := &HostHandler{hosts: d.Hosts}
 	credH := &CredentialHandler{creds: d.Credentials}

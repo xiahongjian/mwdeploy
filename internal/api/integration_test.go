@@ -31,6 +31,7 @@ type testApp struct {
 	t      *testing.T
 	base   string
 	token  string
+	userID uint64
 	server *httptest.Server
 	db     *sql.DB
 }
@@ -179,6 +180,11 @@ func (a *testApp) login() {
 		a.t.Fatal("登录未返回 token")
 	}
 	a.token = token
+	if user, ok := login["user"].(map[string]any); ok {
+		if id, ok := user["id"].(float64); ok {
+			a.userID = uint64(id)
+		}
+	}
 }
 
 type deployCase struct {
@@ -376,6 +382,138 @@ func (a *testApp) steps(taskID uint64) []struct {
 		a.t.Fatal("步骤记录为空")
 	}
 	return steps.Items
+}
+
+// TestUserAccountManagement 覆盖自助改密、管理员重置、启停、角色调整与安全护栏。
+func TestUserAccountManagement(t *testing.T) {
+	app := newTestApp(t)
+	app.login()
+	adminToken := app.token
+	adminID := app.userID
+
+	createUser := func(username, role, password string) uint64 {
+		t.Helper()
+		var out map[string]any
+		if code := app.do("POST", "/users", map[string]any{
+			"username": username, "displayName": username, "role": role, "password": password,
+		}, &out); code != http.StatusCreated {
+			t.Fatalf("创建用户 %s 失败: %d", username, code)
+		}
+		return uint64(out["id"].(float64))
+	}
+	loginAs := func(username, password string) (string, int) {
+		t.Helper()
+		var out map[string]any
+		code := app.do("POST", "/auth/login", map[string]string{
+			"username": username, "password": password,
+		}, &out)
+		if code != http.StatusOK {
+			return "", code
+		}
+		token, _ := out["token"].(string)
+		return token, code
+	}
+
+	opsID := createUser("ops", "operator", "Ops#12345678")
+	admin2ID := createUser("admin2", "admin", "Admin2#12345678")
+
+	// 1. 自助修改密码：旧密码失效，新密码可登录
+	opsToken, code := loginAs("ops", "Ops#12345678")
+	if code != http.StatusOK {
+		t.Fatalf("ops 首次登录失败: %d", code)
+	}
+	app.token = opsToken
+	if code := app.do("POST", "/auth/password", map[string]string{
+		"oldPassword": "Ops#12345678", "newPassword": "Ops#87654321",
+	}, nil); code != http.StatusOK {
+		t.Fatalf("修改密码失败: %d", code)
+	}
+	if _, code := loginAs("ops", "Ops#12345678"); code != http.StatusUnauthorized {
+		t.Fatalf("旧密码登录应被拒绝，实际 %d", code)
+	}
+	opsToken2, code := loginAs("ops", "Ops#87654321")
+	if code != http.StatusOK {
+		t.Fatalf("新密码登录失败: %d", code)
+	}
+
+	// 2. 非管理员访问用户管理接口应 403
+	app.token = opsToken2
+	if code := app.do("GET", "/users", nil, nil); code != http.StatusForbidden {
+		t.Fatalf("非管理员访问 /users 应 403，实际 %d", code)
+	}
+
+	// 3. 管理员重置他人密码
+	app.token = adminToken
+	if code := app.do("POST", fmt.Sprintf("/users/%d/password", opsID), map[string]string{
+		"newPassword": "Ops#Reset99",
+	}, nil); code != http.StatusOK {
+		t.Fatalf("重置密码失败: %d", code)
+	}
+	opsToken3, code := loginAs("ops", "Ops#Reset99")
+	if code != http.StatusOK {
+		t.Fatalf("重置后应能用新密码登录，实际 %d", code)
+	}
+	if _, code := loginAs("ops", "Ops#87654321"); code != http.StatusUnauthorized {
+		t.Fatalf("重置后旧密码应失效，实际 %d", code)
+	}
+
+	// 4. 禁用账号：登录被拒，且已登录会话立即失效
+	if code := app.do("PATCH", fmt.Sprintf("/users/%d", opsID), map[string]any{
+		"status": "disabled",
+	}, nil); code != http.StatusOK {
+		t.Fatalf("禁用账号失败: %d", code)
+	}
+	if _, code := loginAs("ops", "Ops#Reset99"); code != http.StatusForbidden {
+		t.Fatalf("禁用后登录应 403，实际 %d", code)
+	}
+	app.token = opsToken3
+	if code := app.do("GET", "/clusters", nil, nil); code != http.StatusForbidden {
+		t.Fatalf("禁用后已有会话应立即失效（403），实际 %d", code)
+	}
+
+	// 5. 启用账号后恢复登录
+	app.token = adminToken
+	if code := app.do("PATCH", fmt.Sprintf("/users/%d", opsID), map[string]any{
+		"status": "active",
+	}, nil); code != http.StatusOK {
+		t.Fatalf("启用账号失败: %d", code)
+	}
+	if _, code := loginAs("ops", "Ops#Reset99"); code != http.StatusOK {
+		t.Fatalf("启用后应可登录，实际 %d", code)
+	}
+
+	// 6. 安全护栏：不能禁用或降级自己
+	if code := app.do("PATCH", fmt.Sprintf("/users/%d", adminID), map[string]any{
+		"status": "disabled",
+	}, nil); code != http.StatusConflict {
+		t.Fatalf("禁用当前账号应 409，实际 %d", code)
+	}
+	if code := app.do("PATCH", fmt.Sprintf("/users/%d", adminID), map[string]any{
+		"role": "operator",
+	}, nil); code != http.StatusConflict {
+		t.Fatalf("降级当前账号应 409，实际 %d", code)
+	}
+
+	// 7. 可以调整他人角色与显示名
+	var updated map[string]any
+	if code := app.do("PATCH", fmt.Sprintf("/users/%d", admin2ID), map[string]any{
+		"role": "viewer", "displayName": "只读管理员",
+	}, &updated); code != http.StatusOK {
+		t.Fatalf("调整他人角色失败: %d", code)
+	}
+	if updated["role"] != "viewer" || updated["displayName"] != "只读管理员" {
+		t.Fatalf("更新结果不符: %v", updated)
+	}
+
+	// 8. 降级后角色即时生效：admin2 已无管理员权限
+	admin2Token, code := loginAs("admin2", "Admin2#12345678")
+	if code != http.StatusOK {
+		t.Fatalf("admin2 登录失败: %d", code)
+	}
+	app.token = admin2Token
+	if code := app.do("GET", "/users", nil, nil); code != http.StatusForbidden {
+		t.Fatalf("降级后应立即失去管理员权限（403），实际 %d", code)
+	}
 }
 
 // TestPluginsResponseShape 确保切片字段序列化为 []，避免前端访问 null 数组导致页面白屏。

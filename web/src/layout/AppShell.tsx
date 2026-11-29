@@ -3,6 +3,7 @@ import { Layout, Menu, Dropdown, Avatar, Tag } from 'antd'
 import {
   Boxes,
   Database,
+  KeyRound,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import ChangePasswordModal from '../components/ChangePasswordModal'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { brand } from '../theme'
 
@@ -51,6 +53,7 @@ export default function AppShell() {
   const navigate = useNavigate()
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
 
   useEffect(() => {
     const seg = '/' + (location.pathname.split('/')[1] ?? '')
@@ -128,6 +131,13 @@ export default function AppShell() {
             menu={{
               items: [
                 {
+                  key: 'password',
+                  icon: <KeyRound size={14} />,
+                  label: '修改密码',
+                  onClick: () => setPasswordOpen(true),
+                },
+                { type: 'divider' as const },
+                {
                   key: 'logout',
                   icon: <LogOut size={14} />,
                   label: '退出登录',
@@ -158,6 +168,8 @@ export default function AppShell() {
           </div>
         </Content>
       </Layout>
+
+      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </Layout>
   )
 }

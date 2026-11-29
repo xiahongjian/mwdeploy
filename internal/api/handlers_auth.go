@@ -110,6 +110,55 @@ func (h *AuthHandler) CreateUser(c *gin.Context) {
 	created(c, toUserVO(u))
 }
 
+// UpdateUser PATCH /users/:id
+// 支持同时修改显示名、角色与账号状态。
+func (h *AuthHandler) UpdateUser(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	var req updateUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, errs.BadRequest("请求参数不合法").WithDetail("body", err.Error()))
+		return
+	}
+	ctx := c.Request.Context()
+	actorID := currentUserID(c)
+
+	if req.Status != nil {
+		if serr := h.auth.SetUserStatus(ctx, actorID, id, *req.Status); serr != nil {
+			fail(c, serr)
+			return
+		}
+	}
+	u, uerr := h.auth.UpdateUser(ctx, actorID, id, req.DisplayName, req.Role)
+	if uerr != nil {
+		fail(c, uerr)
+		return
+	}
+	ok(c, toUserVO(u))
+}
+
+// ResetPassword POST /users/:id/password
+func (h *AuthHandler) ResetPassword(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	var req resetPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, errs.BadRequest("新密码长度不得少于 8 位"))
+		return
+	}
+	if serr := h.auth.ResetPassword(c.Request.Context(), id, req.NewPassword); serr != nil {
+		fail(c, serr)
+		return
+	}
+	ok(c, gin.H{"message": "密码已重置"})
+}
+
 func permissionsOf(role string) []string {
 	switch role {
 	case store.RoleAdmin:

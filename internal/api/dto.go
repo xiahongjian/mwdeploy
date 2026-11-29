@@ -27,6 +27,17 @@ type createUserRequest struct {
 	Password    string `json:"password" binding:"required,min=8"`
 }
 
+// updateUserRequest 的字段均为指针：nil 表示不修改。
+type updateUserRequest struct {
+	DisplayName *string `json:"displayName"`
+	Role        *string `json:"role"`
+	Status      *string `json:"status"`
+}
+
+type resetPasswordRequest struct {
+	NewPassword string `json:"newPassword" binding:"required,min=8"`
+}
+
 type meResponse struct {
 	User        userVO   `json:"user"`
 	Permissions []string `json:"permissions"`

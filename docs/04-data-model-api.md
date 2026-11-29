@@ -371,7 +371,15 @@ CREATE TABLE settings (
 | POST | `/auth/login` | 用户名密码换 token |
 | POST | `/auth/logout` | 客户端丢弃 token（服务端记录登出时间） |
 | GET | `/auth/me` | 当前用户与权限 |
-| POST | `/auth/password` | 修改自己的密码 |
+| POST | `/auth/password` | 修改自己的密码（任意登录用户） |
+| GET | `/users` | 用户列表（admin） |
+| POST | `/users` | 创建用户（admin） |
+| PATCH | `/users/:id` | 修改显示名 / 角色 / 状态（admin） |
+| POST | `/users/:id/password` | 重置指定用户密码（admin） |
+
+> 账号管理语义：`PATCH /users/:id` 的三个字段均为可选，传 `status: "disabled"` 即禁用、`"active"` 即启用；
+> 角色变更与启停**即时生效**——`AuthRequired` 每次请求都会读取库中的状态与角色，禁用后已签发的 token 在下次请求即返回 403。
+> 护栏：不能禁用或降级自己；操作者不是唯一启用的管理员时才能降级/禁用其他管理员。
 
 ```jsonc
 // POST /auth/login
