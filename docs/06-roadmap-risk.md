@@ -59,15 +59,21 @@
 
 ### M4 五类中间件打磨（4–6 周）
 
-| 插件 | 主要工作量 |
-| --- | --- |
-| MySQL InnoDB Cluster | mysqlsh 输出解析、Router 生命周期、clone 超时与大库场景 |
-| RabbitMQ | Erlang 版本兼容矩阵、Cookie 管理、quorum queue 最佳实践 |
-| Elasticsearch | bootstrap checks 全量校验、堆与角色规划、磁盘水位保护 |
-| Nginx | Keepalived 漂移测试、VIP 冲突检测 |
-| Redis | 哨兵切换演练、密码轮换路径 |
+| 插件 | 主要工作量 | 当前状态 |
+| --- | --- | --- |
+| MySQL InnoDB Cluster | mysqlsh 输出解析、Router 生命周期、clone 超时与大库场景 | 假执行器端到端通过；真实主机待演练 |
+| RabbitMQ | Erlang 版本兼容矩阵、Cookie 管理、quorum queue 最佳实践 | 假执行器端到端通过；真实主机待演练 |
+| Elasticsearch | bootstrap checks 全量校验、堆与角色规划、磁盘水位保护 | 假执行器端到端通过；真实主机待演练 |
+| Nginx | Keepalived 漂移测试、VIP 冲突检测 | 假执行器端到端通过；VIP 漂移待演练 |
+| Redis | 哨兵切换演练、密码轮换路径 | 假执行器端到端通过（含二次部署幂等）；切换演练待做 |
 
-**验收**：5 类中间件 × 单机/高可用共 10 个场景全部通过；每个场景有失败注入测试（断网、端口占用、磁盘满）。
+**已完成**（本轮）：
+- 五个插件在假执行器下各自完成「创建实例 → 部署 → 成功」，共 5 个用例纳入 `internal/api` 集成测试。
+- 修复插件缺陷：`range` 内根变量需用 `$.` 引用（MySQL `my.cnf` 集群种子）、nginx `vrrpPassword` 长度、ES `nodeRoles` 类型。
+- 假执行器补齐代表性输出：`_cluster/health` 的 `number_of_nodes`/`unassigned_primary_shards`、`df -P`、`uname -r`、Erlang OTP 版本、`rabbit_nodes:all_running()`。
+- 故障注入回归：步骤重试后成功、`onFailure: continue` 不阻断后续（任务标 failed）、断点续跑前置阶段 `carried_over`、同计划二次执行全部 `already_done`。
+
+**验收**：5 类中间件 × 单机/高可用共 10 个场景全部通过；每个场景有失败注入测试（断网、端口占用、磁盘满）。当前完成假执行器层面（5 个高可用拓扑 + 1 个单机场景的回归骨架），真实主机与单机拓扑需在 M5 阶段补齐。
 
 ### M5 生产就绪（3–4 周）
 

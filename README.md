@@ -4,7 +4,7 @@
 
 平台不硬编码任何中间件逻辑，**所有中间件能力由声明式部署包（插件）提供**：新增一个中间件 = 新增一个目录，平台代码零改动。
 
-> **当前状态**：M1–M3 已实现并通过端到端验证（Go 后端 + React 控制台 + 单二进制内嵌前端）：插件热加载与校验、七阶段编排、幂等与续跑、实时日志、RBAC、凭据加密、Prometheus 指标均已可用。M4（五类中间件在真实主机上的打磨）与 M5（生产化交付）仍在推进。
+> **当前状态**：M1–M4 已实现并通过端到端验证（Go 后端 + React 控制台 + 单二进制内嵌前端与插件）：插件热加载与校验、七阶段编排、幂等与续跑、实时日志、RBAC、凭据加密、Prometheus 指标；**五个中间件插件随二进制内置分发**，并在假执行器下全部跑通完整部署（含失败注入回归：重试、onFailure、断点续跑）。M5（真实主机打磨与生产化交付细节）仍在推进。
 
 ---
 
@@ -47,17 +47,20 @@ precheck → baseline → install → configure → start → cluster → verify
 ## 快速开始
 
 ```bash
-# 1) 直接运行（前端已内嵌到二进制）
+# 1) 直接运行（前端与五个中间件插件均已内嵌到二进制）
 go run ./cmd/mwdeploy --config config.example.yaml
 # 浏览器打开 http://localhost:8080
-# 首次启动会在日志中打印 admin 的初始密码（也可用 MWDEPLOY_ADMIN_PASSWORD 指定）
+# 首次启动会打印 admin 初始密码，并把内置插件释放到 data/plugins/_builtin
+# 无需准备外部插件目录，也不需要上传插件
 
 # 2) 假执行器模式：无需真实主机即可完整演示
 MWDEPLOY_EXECUTOR_MODE=fake MWDEPLOY_ADMIN_PASSWORD=admin12345 \
   go run ./cmd/mwdeploy --addr :8080
 ```
 
-演示路径：登录 → 「系统设置 / 凭据管理」新建凭据 → 「主机」添加 3 台主机（fake 模式下会返回模拟 facts）→ 「中间件目录」选择 Redis 哨兵 → 选择 3 台主机 → 填参数 → 创建实例 → 「开始部署」→ 在任务详情页查看阶段进度、步骤表与实时日志。
+演示路径：登录 → 「系统设置 / 凭据管理」新建凭据 → 「主机」添加 3 台主机（fake 模式下会返回模拟 facts）→ 「中间件目录」直接可见 Redis / MySQL / Nginx / RabbitMQ / Elasticsearch 五个内置插件 → 选择 Redis 哨兵 → 选择 3 台主机 → 填参数 → 创建实例 → 「开始部署」→ 在任务详情页查看阶段进度、步骤表与实时日志。
+
+> 内置插件在「插件管理」页标记为「内置」；把插件目录复制到 `plugins.dir`（默认 `./data/plugins`）即可用外部版本覆盖同名同版本插件，无需重启。
 
 ```bash
 # 前端开发模式（热更新，/api 代理到 :8080）
@@ -110,7 +113,8 @@ deploy/
 │   └── webfs/               # 内嵌前端静态资源
 ├── web/                     # React + TS + AntD 控制台
 ├── docs/                    # 设计文档（1–6）
-├── examples/plugins/        # 5 个示例插件包
+├── examples/plugins/        # 5 个插件包，同时是 go:embed 的内置源
+│   └── embed.go             # 内置插件入口（新增插件需加入 embed 列表）
 ├── config.example.yaml
 ├── Makefile / build.ps1
 └── README.md
@@ -204,11 +208,19 @@ topologies:
 
 ---
 
-## 新增一个中间件的三步
+## 新增一个中间件
 
-1. 复制最接近的示例目录，改 `metadata`、`software`、`topologies`。
+1. 复制最接近的示例目录到 `examples/plugins/`，改 `metadata`、`software`、`topologies`。
 2. 按 7 个阶段填写 `steps/*.yaml`，复用内置 `baseline` 模块（hosts/selinux/swap/ulimit/sysctl/firewalld/chrony/timezone/thp/users）。
-3. `mwdeploy plugin validate ./your-plugin` 校验 → 生成 `checksums.txt` → 投放到插件目录，平台热加载。
+3. `mwdeploy plugin validate ./examples/plugins/your-plugin` 校验，并生成 `checksums.txt`。
+4. 选择分发方式：
+
+| 方式 | 操作 | 适用场景 |
+| --- | --- | --- |
+| **随二进制分发** | 把目录名加入 `examples/plugins/embed.go` 的 `//go:embed` 列表后重新构建；启动时自动同步到 `<plugins.dir>/_builtin` | 发行版、离线交付、开箱即用 |
+| **现场投放** | 直接把目录复制到 `plugins.dir`（默认 `./data/plugins`），500ms 内热加载，无需重启 | 现场修补、私有插件、灰度验证 |
+
+外部目录中**同名同版本**的插件会覆盖内置版本，便于快速替换；删除外部目录后自动回落到内置版本。
 
 详见 [examples/plugins/README.md](examples/plugins/README.md)。
 

@@ -52,6 +52,8 @@ sudo vi /etc/mwdeploy/config.yaml
 | `server.addr` | `:8080` 或反向代理后 `127.0.0.1:8080` | 仅内网暴露 |
 | `database.driver` | `sqlite`（默认）| 单实例足够；多实例或多任务并发 >20 时切 MySQL |
 | `auth.bootstrapAdmin.password` | 留空 | 首次启动生成随机密码并打印日志 |
+| `plugins.dir` | `/var/lib/mwdeploy/plugins` | 外部插件目录；同名同版本覆盖内置插件 |
+| `plugins.builtin.enabled` | `true`（默认） | 五个内置插件随二进制分发，开箱即用；设为 `false` 则仅用外部目录 |
 | `plugins.watch` | `true` | 投放新插件后自动加载 |
 | `plugins.trust.enabled` | 生产建议 `true` | 校验 `checksums.txt`，防止插件被篡改 |
 | `plugins.trust.publicKeyFile` | 团队公钥路径 | 配合 `mwdeploy plugin sign` 使用 |
