@@ -1,6 +1,6 @@
 # managed-by: mwdeploy
 [Unit]
-Description=Redis In-Memory Data Store ({{ .cluster.name }})
+Description=Redis In-Memory Data Store ({{ $.cluster.name }})
 After=network-online.target
 Wants=network-online.target
 
@@ -10,7 +10,7 @@ User=redis
 Group=redis
 RuntimeDirectory=redis
 RuntimeDirectoryMode=0750
-ExecStart={{ .params.installDir }}/bin/redis-server /etc/redis/redis.conf
+ExecStart={{ $.params.installDir }}/bin/redis-server /etc/redis/redis.conf
 ExecStop=/bin/kill -TERM $MAINPID
 Restart=always
 RestartSec=3

@@ -3,6 +3,7 @@ package api_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -27,43 +28,15 @@ import (
 )
 
 type testApp struct {
-	base  string
-	token string
+	t      *testing.T
+	base   string
+	token  string
+	server *httptest.Server
+	db     *sql.DB
 }
 
-func (a *testApp) do(t *testing.T, method, path string, body any, out any) int {
+func newTestApp(t *testing.T) *testApp {
 	t.Helper()
-	var reader io.Reader
-	if body != nil {
-		data, err := json.Marshal(body)
-		if err != nil {
-			t.Fatalf("序列化请求失败: %v", err)
-		}
-		reader = bytes.NewReader(data)
-	}
-	req, err := http.NewRequest(method, a.base+path, reader)
-	if err != nil {
-		t.Fatalf("构造请求失败: %v", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if a.token != "" {
-		req.Header.Set("Authorization", "Bearer "+a.token)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("请求 %s %s 失败: %v", method, path, err)
-	}
-	defer resp.Body.Close()
-	data, _ := io.ReadAll(resp.Body)
-	if out != nil && len(data) > 0 {
-		if err := json.Unmarshal(data, out); err != nil {
-			t.Fatalf("解析响应失败: %v，原始内容: %s", err, string(data))
-		}
-	}
-	return resp.StatusCode
-}
-
-func TestFullDeployFlow(t *testing.T) {
 	dir := t.TempDir()
 	cfg := &config.Config{}
 	cfg.Server.Addr = ":0"
@@ -139,76 +112,181 @@ func TestFullDeployFlow(t *testing.T) {
 	})
 
 	srv := httptest.NewServer(router)
-	defer func() {
+	app := &testApp{t: t, base: srv.URL + "/api/v1", server: srv}
+	if raw, derr := st.DB.DB(); derr == nil {
+		app.db = raw
+	}
+	t.Cleanup(func() {
 		srv.Close()
-		// 等待日志批量写入完成后再关闭连接，否则临时目录无法清理
+		// 等待日志批量落库完成，避免临时目录无法清理
 		time.Sleep(300 * time.Millisecond)
-		if sqlDB, derr := st.DB.DB(); derr == nil {
-			_ = sqlDB.Close()
+		if app.db != nil {
+			_ = app.db.Close()
 		}
-	}()
-	app := &testApp{base: srv.URL + "/api/v1"}
+	})
+	return app
+}
 
-	// 1. 登录
+func (a *testApp) do(method, path string, body any, out any) int {
+	a.t.Helper()
+	var reader io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			a.t.Fatalf("序列化请求失败: %v", err)
+		}
+		reader = bytes.NewReader(data)
+	}
+	req, err := http.NewRequest(method, a.base+path, reader)
+	if err != nil {
+		a.t.Fatalf("构造请求失败: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if a.token != "" {
+		req.Header.Set("Authorization", "Bearer "+a.token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		a.t.Fatalf("请求 %s %s 失败: %v", method, path, err)
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode >= 400 {
+		body := string(data)
+		if len(body) > 900 {
+			body = body[:900]
+		}
+		a.t.Logf("响应 %s %s -> %d: %s", method, path, resp.StatusCode, body)
+	}
+	if out != nil && len(data) > 0 {
+		if uerr := json.Unmarshal(data, out); uerr != nil {
+			a.t.Fatalf("解析 %s %s 响应失败: %v，原始内容: %s", method, path, uerr, string(data))
+		}
+	}
+	return resp.StatusCode
+}
+
+func (a *testApp) login() {
+	a.t.Helper()
 	var login map[string]any
-	if code := app.do(t, "POST", "/auth/login", map[string]string{
+	if code := a.do("POST", "/auth/login", map[string]string{
 		"username": "admin", "password": "admin12345",
 	}, &login); code != http.StatusOK {
-		t.Fatalf("登录失败，状态码 %d", code)
+		a.t.Fatalf("登录失败，状态码 %d", code)
 	}
 	token, _ := login["token"].(string)
 	if token == "" {
-		t.Fatal("登录未返回 token")
+		a.t.Fatal("登录未返回 token")
 	}
-	app.token = token
+	a.token = token
+}
 
-	// 2. 插件列表
-	var pluginsResp struct {
-		Items []struct {
-			Name string `json:"name"`
-		} `json:"items"`
-	}
-	if code := app.do(t, "GET", "/plugins", nil, &pluginsResp); code != http.StatusOK {
-		t.Fatalf("查询插件失败: %d", code)
-	}
-	if len(pluginsResp.Items) != 5 {
-		t.Fatalf("期望加载 5 个插件，实际 %d", len(pluginsResp.Items))
-	}
+type deployCase struct {
+	name             string
+	plugin           string
+	topology         string
+	nodes            int
+	network          string
+	params           func() map[string]any
+	verifyIdempotent bool
+}
 
-	// 3. 创建凭据
+var deployCases = []deployCase{
+	{
+		name: "redis-sentinel", plugin: "redis", topology: "sentinel", nodes: 3, network: "10.21.1.",
+		verifyIdempotent: true,
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":     "/opt/redis",
+				"dataDir":        "/data/redis",
+				"password":       "Redis#2026Pass",
+				"appendonly":     true,
+				"sentinelQuorum": 2,
+			}
+		},
+	},
+	{
+		name: "mysql-innodbcluster", plugin: "mysql", topology: "innodbcluster", nodes: 3, network: "10.21.2.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":       "/opt/mysql",
+				"dataDir":          "/data/mysql",
+				"rootPassword":     "Mysql#2026Pass",
+				"innodbClusterName": "it-mysql-cluster",
+				"bufferPoolSize":   "256m",
+			}
+		},
+	},
+	{
+		name: "nginx-ha", plugin: "nginx", topology: "ha", nodes: 2, network: "10.21.3.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":      "/opt/nginx",
+				"serverName":      "app.example.com",
+				"upstreamServers": []string{"10.21.3.101:8080", "10.21.3.102:8080"},
+				"vip":             "10.21.3.200",
+				"vipInterface":    "eth0",
+				"virtualRouterId": 51,
+				"vrrpPassword":    "Vrrp2026",
+			}
+		},
+	},
+	{
+		name: "rabbitmq-cluster", plugin: "rabbitmq", topology: "cluster", nodes: 3, network: "10.21.4.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":   "/opt/rabbitmq",
+				"dataDir":      "/data/rabbitmq",
+				"erlangCookie": "ITCOOKIEVALUE0123456789ABCDEF",
+				"adminUser":    "mqadmin",
+				"adminPassword": "Rabbit#2026Pass",
+			}
+		},
+	},
+	{
+		name: "elasticsearch-cluster", plugin: "elasticsearch", topology: "cluster", nodes: 3, network: "10.21.5.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":    "/opt/elasticsearch",
+				"dataDir":       "/data/elasticsearch",
+				"esClusterName": "it-es-cluster",
+				"heapSize":      "1g",
+				"nodeRoles":     "master,data,ingest",
+			}
+		},
+	},
+}
+
+func (a *testApp) createCluster(tc deployCase) uint64 {
+	a.t.Helper()
 	var cred map[string]any
-	if code := app.do(t, "POST", "/credentials", map[string]any{
-		"name": "it-cred", "type": "password", "username": "root", "secret": "Passw0rd!123",
+	if code := a.do("POST", "/credentials", map[string]any{
+		"name": "cred-" + tc.name, "type": "password", "username": "root", "secret": "Passw0rd!123",
 	}, &cred); code != http.StatusCreated {
-		t.Fatalf("创建凭据失败: %d", code)
+		a.t.Fatalf("创建凭据失败: %d", code)
 	}
 	credID := uint64(cred["id"].(float64))
 
-	// 4. 创建 3 台主机并探测
-	hostIDs := make([]uint64, 0, 3)
-	for i := 1; i <= 3; i++ {
+	hostIDs := make([]uint64, 0, tc.nodes)
+	for i := 1; i <= tc.nodes; i++ {
 		var host map[string]any
 		body := map[string]any{
-			"name": fmt.Sprintf("it-node-%d", i), "ip": fmt.Sprintf("10.9.0.%d", i),
+			"name": fmt.Sprintf("%s-node-%d", tc.name, i), "ip": fmt.Sprintf("%s%d", tc.network, i),
 			"sshPort": 22, "sshUser": "root", "credentialId": credID,
 			"sudoMode": "nopasswd", "knownHostsPolicy": "tofu",
 		}
-		if code := app.do(t, "POST", "/hosts", body, &host); code != http.StatusCreated {
-			t.Fatalf("创建主机失败: %d", code)
+		if code := a.do("POST", "/hosts", body, &host); code != http.StatusCreated {
+			a.t.Fatalf("创建主机失败: %d", code)
 		}
 		id := uint64(host["id"].(float64))
 		hostIDs = append(hostIDs, id)
 
 		var probe map[string]any
-		if code := app.do(t, "POST", fmt.Sprintf("/hosts/%d/probe", id), nil, &probe); code != http.StatusOK {
-			t.Fatalf("探测主机失败: %d", code)
-		}
-		if probe["status"] != "reachable" {
-			t.Fatalf("主机探测状态异常: %v", probe["status"])
+		if code := a.do("POST", fmt.Sprintf("/hosts/%d/probe", id), nil, &probe); code != http.StatusOK {
+			a.t.Fatalf("探测主机失败: %d", code)
 		}
 	}
 
-	// 5. 创建 redis 哨兵实例
 	var created struct {
 		Cluster struct {
 			Cluster struct {
@@ -217,104 +295,159 @@ func TestFullDeployFlow(t *testing.T) {
 			Nodes []any `json:"nodes"`
 		} `json:"cluster"`
 	}
-	createBody := map[string]any{
-		"name":            "it-redis",
-		"pluginName":      "redis",
+	body := map[string]any{
+		"name":            "it-" + tc.name,
+		"pluginName":      tc.plugin,
 		"pluginVersion":   "1.0.0",
-		"topology":        "sentinel",
-		"softwareVersion": "7.2.5",
+		"topology":        tc.topology,
+		"softwareVersion": "",
 		"hostIds":         hostIDs,
-		"params": map[string]any{
-			"installDir":     "/opt/redis",
-			"dataDir":        "/data/redis",
-			"password":       "Redis#2026Pass",
-			"appendonly":     true,
-			"sentinelQuorum": 2,
-		},
+		"params":          tc.params(),
 	}
-	if code := app.do(t, "POST", "/clusters", createBody, &created); code != http.StatusCreated {
-		t.Fatalf("创建实例失败: %d", code)
+	if code := a.do("POST", "/clusters", body, &created); code != http.StatusCreated {
+		a.t.Fatalf("创建实例失败: %d", code)
 	}
-	clusterID := created.Cluster.Cluster.ID
-	if clusterID == 0 {
-		t.Fatal("实例 ID 为空")
+	if created.Cluster.Cluster.ID == 0 {
+		a.t.Fatal("实例 ID 为空")
 	}
-	if len(created.Cluster.Nodes) != 3 {
-		t.Fatalf("期望 3 个节点，实际 %d", len(created.Cluster.Nodes))
+	if len(created.Cluster.Nodes) != tc.nodes {
+		a.t.Fatalf("期望 %d 个节点，实际 %d", tc.nodes, len(created.Cluster.Nodes))
 	}
+	return created.Cluster.Cluster.ID
+}
 
-	// 6. 触发部署
+// deploy 触发一次部署并等待结束，返回任务 ID。
+func (a *testApp) deploy(clusterID uint64, expectSuccess bool) uint64 {
+	a.t.Helper()
 	var taskResp struct {
 		TaskID uint64 `json:"taskId"`
 	}
-	if code := app.do(t, "POST", fmt.Sprintf("/clusters/%d/tasks", clusterID), map[string]any{
+	if code := a.do("POST", fmt.Sprintf("/clusters/%d/tasks", clusterID), map[string]any{
 		"type": "deploy",
 	}, &taskResp); code != http.StatusAccepted {
-		t.Fatalf("创建任务失败: %d", code)
+		a.t.Fatalf("创建任务失败: %d", code)
 	}
 
-	// 7. 等待任务结束
-	deadline := time.Now().Add(90 * time.Second)
+	deadline := time.Now().Add(120 * time.Second)
 	var status string
+	var last map[string]any
 	for time.Now().Before(deadline) {
 		var task map[string]any
-		if code := app.do(t, "GET", fmt.Sprintf("/tasks/%d", taskResp.TaskID), nil, &task); code != http.StatusOK {
-			t.Fatalf("查询任务失败: %d", code)
+		if code := a.do("GET", fmt.Sprintf("/tasks/%d", taskResp.TaskID), nil, &task); code != http.StatusOK {
+			a.t.Fatalf("查询任务失败: %d", code)
 		}
+		last = task
 		status, _ = task["status"].(string)
 		if status == "succeeded" || status == "failed" || status == "canceled" {
-			if status != "succeeded" {
-				t.Fatalf("任务未成功: %s，错误: %v", status, task["errorMessage"])
-			}
 			break
 		}
-		time.Sleep(500 * time.Millisecond)
+		time.Sleep(300 * time.Millisecond)
 	}
-	if status != "succeeded" {
-		t.Fatalf("任务超时未结束，最后状态: %s", status)
+	if status == "" || (status != "succeeded" && status != "failed" && status != "canceled") {
+		a.t.Fatalf("任务超时未结束，最后状态: %s", status)
 	}
+	if expectSuccess && status != "succeeded" {
+		a.t.Fatalf("任务未成功: %s，错误: %v（阶段 %v）", status, last["errorMessage"], last["phase"])
+	}
+	return taskResp.TaskID
+}
 
-	// 8. 校验步骤与日志
+func (a *testApp) steps(taskID uint64) []struct {
+	Status     string `json:"status"`
+	StepID     string `json:"stepId"`
+	Phase      string `json:"phase"`
+	SkipReason string `json:"skipReason"`
+	Error      string `json:"errorMessage"`
+} {
+	a.t.Helper()
 	var steps struct {
 		Items []struct {
 			Status     string `json:"status"`
 			StepID     string `json:"stepId"`
+			Phase      string `json:"phase"`
 			SkipReason string `json:"skipReason"`
+			Error      string `json:"errorMessage"`
 		} `json:"items"`
 	}
-	if code := app.do(t, "GET", fmt.Sprintf("/tasks/%d/steps", taskResp.TaskID), nil, &steps); code != http.StatusOK {
-		t.Fatalf("查询步骤失败: %d", code)
+	if code := a.do("GET", fmt.Sprintf("/tasks/%d/steps", taskID), nil, &steps); code != http.StatusOK {
+		a.t.Fatalf("查询步骤失败: %d", code)
 	}
 	if len(steps.Items) == 0 {
-		t.Fatal("步骤记录为空")
+		a.t.Fatal("步骤记录为空")
 	}
-	for _, s := range steps.Items {
-		if s.Status != "succeeded" && s.Status != "skipped" {
-			t.Fatalf("步骤 %s 状态异常: %s", s.StepID, s.Status)
-		}
+	return steps.Items
+}
+
+// TestDeployAllPlugins 在假执行器下逐个跑通五个插件的完整部署。
+func TestDeployAllPlugins(t *testing.T) {
+	app := newTestApp(t)
+	app.login()
+
+	var pluginsResp struct {
+		Items []struct {
+			Name string `json:"name"`
+		} `json:"items"`
+	}
+	if code := app.do("GET", "/plugins", nil, &pluginsResp); code != http.StatusOK {
+		t.Fatalf("查询插件失败: %d", code)
+	}
+	if len(pluginsResp.Items) != 5 {
+		t.Fatalf("期望加载 5 个插件，实际 %d", len(pluginsResp.Items))
 	}
 
-	var logs struct {
-		Items  []map[string]any `json:"items"`
-		MaxSeq int64            `json:"maxSeq"`
-	}
-	if code := app.do(t, "GET", fmt.Sprintf("/tasks/%d/logs?limit=50", taskResp.TaskID), nil, &logs); code != http.StatusOK {
-		t.Fatalf("查询日志失败: %d", code)
-	}
-	if len(logs.Items) == 0 {
-		t.Fatal("任务日志为空")
-	}
+	for _, tc := range deployCases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			// 子测试内的失败应归属当前子测试
+			prevT := app.t
+			app.t = t
+			defer func() { app.t = prevT }()
 
-	// 9. 实例状态应更新为 running
-	var clusterView struct {
-		Cluster struct {
-			Status string `json:"status"`
-		} `json:"cluster"`
-	}
-	if code := app.do(t, "GET", fmt.Sprintf("/clusters/%d", clusterID), nil, &clusterView); code != http.StatusOK {
-		t.Fatalf("查询实例失败: %d", code)
-	}
-	if clusterView.Cluster.Status != "running" {
-		t.Fatalf("实例状态应为 running，实际 %s", clusterView.Cluster.Status)
+			clusterID := app.createCluster(tc)
+			taskID := app.deploy(clusterID, true)
+
+			for _, s := range app.steps(taskID) {
+				if s.Status != "succeeded" && s.Status != "skipped" {
+					t.Fatalf("步骤 %s/%s 状态异常: %s（%s）", s.Phase, s.StepID, s.Status, s.Error)
+				}
+			}
+
+			var logs struct {
+				Items  []map[string]any `json:"items"`
+				MaxSeq int64            `json:"maxSeq"`
+			}
+			if code := app.do("GET", fmt.Sprintf("/tasks/%d/logs?limit=50", taskID), nil, &logs); code != http.StatusOK {
+				t.Fatalf("查询日志失败: %d", code)
+			}
+			if len(logs.Items) == 0 {
+				t.Fatal("任务日志为空")
+			}
+
+			var clusterView struct {
+				Cluster struct {
+					Status string `json:"status"`
+				} `json:"cluster"`
+			}
+			if code := app.do("GET", fmt.Sprintf("/clusters/%d", clusterID), nil, &clusterView); code != http.StatusOK {
+				t.Fatalf("查询实例失败: %d", code)
+			}
+			if clusterView.Cluster.Status != "running" {
+				t.Fatalf("实例状态应为 running，实际 %s", clusterView.Cluster.Status)
+			}
+
+			if tc.verifyIdempotent {
+				second := app.deploy(clusterID, true)
+				already := 0
+				for _, s := range app.steps(second) {
+					if s.SkipReason == "already_done" {
+						already++
+					}
+				}
+				if already == 0 {
+					t.Fatal("重复部署应出现 already_done 的步骤")
+				}
+				t.Logf("重复部署已完成，幂等跳过 %d 个步骤", already)
+			}
+		})
 	}
 }

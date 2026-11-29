@@ -194,10 +194,12 @@ func (f *FakeExecutor) synthesize(cmd Command) (string, string) {
 		return "ON", stderr
 	case strings.Contains(c, "MEMBER_STATE"):
 		return "ONLINE", stderr
-	case strings.Contains(c, "_cluster/health"):
-		return `{"status":"green","number_of_nodes":` + metaOr(f.target, "cluster.nodeCount", "3") + `,"unassigned_primary_shards":0}`, stderr
 	case strings.Contains(c, "number_of_nodes"):
 		return metaOr(f.target, "cluster.nodeCount", "3"), stderr
+	case strings.Contains(c, "unassigned_primary_shards"):
+		return "0", stderr
+	case strings.Contains(c, "_cluster/health"):
+		return `{"status":"green","number_of_nodes":` + metaOr(f.target, "cluster.nodeCount", "3") + `,"unassigned_primary_shards":0}`, stderr
 	case strings.Contains(c, "SENTINEL get-master-addr-by-name"):
 		return metaOr(f.target, "cluster.primaryIp", f.target.Address), stderr
 	case strings.Contains(c, "ss -lntp") || strings.Contains(c, "ss -lntu"):
@@ -206,6 +208,14 @@ func (f *FakeExecutor) synthesize(cmd Command) (string, string) {
 		return "", stderr
 	case strings.Contains(c, "getenforce"):
 		return "Permissive", stderr
+	case strings.Contains(c, "df -P"):
+		return "42", stderr
+	case strings.Contains(c, "uname -r"):
+		return "5", stderr
+	case strings.Contains(c, "otp_release") || strings.Contains(c, "erlang:system_info"):
+		return "27", stderr
+	case strings.Contains(c, "rabbit_nodes:all_running()"):
+		return metaOr(f.target, "cluster.nodeCount", "3"), stderr
 	case strings.Contains(c, "http_code") || strings.Contains(c, "curl"):
 		return "200", stderr
 	}
