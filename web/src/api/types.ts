@@ -121,6 +121,7 @@ export interface PluginIssue {
 export interface PluginVersion {
   version: string
   status: 'loaded' | 'invalid' | 'incompatible' | 'untrusted' | 'removed'
+  source: 'builtin' | 'external'
   apiVersion: string
   softwareVersions: string[]
   defaultSoftware: string

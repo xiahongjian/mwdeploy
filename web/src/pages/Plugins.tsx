@@ -81,6 +81,20 @@ export default function Plugins() {
       render: (s: string) => <StatusBadge status={s} />,
     },
     {
+      title: '来源',
+      dataIndex: 'source',
+      width: 90,
+      render: (s: string) => (
+        <Tag
+          bordered={false}
+          color={s === 'builtin' ? 'geekblue' : 'default'}
+          style={{ fontSize: 11 }}
+        >
+          {s === 'builtin' ? '内置' : '外部'}
+        </Tag>
+      ),
+    },
+    {
       title: '契约版本',
       dataIndex: 'apiVersion',
       width: 180,

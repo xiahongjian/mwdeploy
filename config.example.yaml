@@ -29,8 +29,14 @@ auth:
     password: ""
 
 plugins:
-  dir: "./examples/plugins"
+  # 外部插件目录：同名同版本会覆盖内置插件，便于现场修补与热加载
+  dir: "./data/plugins"
   watch: true
+  # 内置插件随二进制分发，启动时同步到磁盘后参与加载
+  builtin:
+    enabled: true
+    # 落盘目录，留空使用 <plugins.dir>/_builtin
+    dir: ""
   trust:
     enabled: false          # 开启后校验 checksums.txt
     publicKeyFile: ""       # 配置后用 Ed25519 校验 checksums.txt.sig
@@ -69,6 +75,7 @@ security:
 #   MWDEPLOY_DATABASE_DRIVER=mysql
 #   MWDEPLOY_DATABASE_DSN="user:pass@tcp(host:3306)/mwdeploy?..."
 #   MWDEPLOY_PLUGINS_DIR=/var/lib/mwdeploy/plugins
+#   MWDEPLOY_PLUGINS_BUILTIN_ENABLED=false   # 关闭内置插件，仅使用外部目录
 #   MWDEPLOY_EXECUTOR_MODE=fake
 #   MWDEPLOY_LOG_LEVEL=debug
 #   MWDEPLOY_MASTER_KEY=<base64 32 字节>

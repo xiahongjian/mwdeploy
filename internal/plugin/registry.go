@@ -17,12 +17,21 @@ import (
 	"github.com/mwdeploy/mwdeploy/internal/store"
 )
 
+// 插件来源。
+const (
+	// SourceBuiltin 表示来自编译进二进制的内置插件。
+	SourceBuiltin = "builtin"
+	// SourceExternal 表示来自外部插件目录。
+	SourceExternal = "external"
+)
+
 // Plugin 是加载后的插件实例。
 type Plugin struct {
 	Manifest  *Manifest
 	Schema    *ParamSchema
 	StepFiles map[string]*StepFile
 	Status    string
+	Source    string
 	Issues    []Issue
 	LoadedAt  time.Time
 }
@@ -78,7 +87,10 @@ func (p *Plugin) Software(version string) *Software {
 
 // Options 是注册表构造参数。
 type Options struct {
-	Dir              string
+	// Dir 是外部插件目录，后加载，可覆盖内置的同名同版本插件。
+	Dir string
+	// BuiltinDir 是内置插件落盘目录，先加载；为空表示不使用内置插件。
+	BuiltinDir       string
 	PlatformVersion  string
 	TrustEnabled     bool
 	TrustPublicKey   string
@@ -115,26 +127,22 @@ func NewRegistry(opts Options) *Registry {
 func (r *Registry) SetOnChange(fn func([]*Plugin)) { r.onChange = fn }
 
 // LoadAll 全量扫描并加载插件。
+//
+// 先加载内置插件，再加载外部插件；同 name@version 以后加载的外部版本为准。
 func (r *Registry) LoadAll() ([]*Plugin, error) {
-	entries, err := os.ReadDir(r.opts.Dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			r.log.Warn("插件目录不存在", "dir", r.opts.Dir)
-			r.swap(nil)
-			return nil, nil
-		}
-		return nil, fmt.Errorf("读取插件目录失败: %w", err)
-	}
-
 	var loaded []*Plugin
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		root := filepath.Join(r.opts.Dir, entry.Name())
-		p := r.loadOne(root)
-		loaded = append(loaded, p)
+
+	builtin, err := r.scanRoot(r.opts.BuiltinDir, SourceBuiltin)
+	if err != nil {
+		return nil, err
 	}
+	loaded = append(loaded, builtin...)
+
+	external, err := r.scanRoot(r.opts.Dir, SourceExternal)
+	if err != nil {
+		return nil, err
+	}
+	loaded = append(loaded, external...)
 
 	sort.Slice(loaded, func(i, j int) bool {
 		if loaded[i].Name() != loaded[j].Name() {
@@ -143,14 +151,47 @@ func (r *Registry) LoadAll() ([]*Plugin, error) {
 		return compareVersions(loaded[i].Version(), loaded[j].Version()) > 0
 	})
 	r.swap(loaded)
+	// 返回去重后的结果，与注册表内部状态保持一致
+	final := r.List()
 	if r.onChange != nil {
-		r.onChange(loaded)
+		r.onChange(final)
 	}
-	r.log.Info("插件加载完成", "total", len(loaded), "dir", r.opts.Dir)
-	return loaded, nil
+	r.log.Info("插件加载完成",
+		"total", len(final), "builtin", len(builtin), "external", len(external),
+		"dir", r.opts.Dir, "builtinDir", r.opts.BuiltinDir)
+	return final, nil
 }
 
-func (r *Registry) loadOne(root string) *Plugin {
+// scanRoot 扫描一个插件根目录下的一级子目录。
+// 以 _ 或 . 开头的目录视为内部目录（如 _builtin），不会被当作插件。
+func (r *Registry) scanRoot(dir, source string) ([]*Plugin, error) {
+	if strings.TrimSpace(dir) == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			r.log.Warn("插件目录不存在", "dir", dir, "source", source)
+			return nil, nil
+		}
+		return nil, fmt.Errorf("读取插件目录 %s 失败: %w", dir, err)
+	}
+
+	out := make([]*Plugin, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
+			continue
+		}
+		out = append(out, r.loadOne(filepath.Join(dir, name), source))
+	}
+	return out, nil
+}
+
+func (r *Registry) loadOne(root, source string) *Plugin {
 	res, err := ValidateDir(root, r.opts.PlatformVersion)
 	if err != nil {
 		name := filepath.Base(root)
@@ -160,6 +201,7 @@ func (r *Registry) loadOne(root string) *Plugin {
 				Root:     root,
 			},
 			Status:   store.PluginStatusInvalid,
+			Source:   source,
 			Issues:   []Issue{{Path: "manifest.yaml", Message: err.Error(), Severity: SeverityError}},
 			LoadedAt: time.Now().UTC(),
 		}
@@ -198,6 +240,7 @@ func (r *Registry) loadOne(root string) *Plugin {
 		Schema:    res.Schema,
 		StepFiles: res.StepFiles,
 		Status:    status,
+		Source:    source,
 		Issues:    issues,
 		LoadedAt:  time.Now().UTC(),
 	}
@@ -207,9 +250,18 @@ func (r *Registry) swap(list []*Plugin) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	plugins := make(map[string]*Plugin, len(list))
-	byName := map[string][]*Plugin{}
+	order := make([]string, 0, len(list))
 	for _, p := range list {
-		plugins[p.Key()] = p
+		key := p.Key()
+		if _, exists := plugins[key]; !exists {
+			order = append(order, key)
+		}
+		// 后加载的覆盖先加载的：外部目录优先于内置目录
+		plugins[key] = p
+	}
+	byName := map[string][]*Plugin{}
+	for _, key := range order {
+		p := plugins[key]
 		byName[p.Name()] = append(byName[p.Name()], p)
 	}
 	r.plugins = plugins

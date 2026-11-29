@@ -57,6 +57,7 @@ type TopologyVO struct {
 type PluginVersionVO struct {
 	Version          string         `json:"version"`
 	Status           string         `json:"status"`
+	Source           string         `json:"source"`
 	APIVersion       string         `json:"apiVersion"`
 	SoftwareVersions []string       `json:"softwareVersions"`
 	DefaultSoftware  string         `json:"defaultSoftware"`
@@ -162,9 +163,14 @@ func (s *PluginService) List() []PluginGroupVO {
 
 func toVersionVO(p *plugin.Plugin) PluginVersionVO {
 	m := p.Manifest
+	source := p.Source
+	if source == "" {
+		source = plugin.SourceExternal
+	}
 	vo := PluginVersionVO{
 		Version:          p.Version(),
 		Status:           p.Status,
+		Source:           source,
 		APIVersion:       m.APIVersion,
 		Issues:           p.Issues,
 		LoadedAt:         p.LoadedAt,
