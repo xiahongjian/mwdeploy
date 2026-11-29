@@ -90,7 +90,9 @@ func (s *ClusterService) Create(ctx context.Context, userID uint64, in CreateClu
 		return pl, issues, nil, nil
 	}
 
-	plain, secret, err := s.splitSecrets(pl, in.Params)
+	// 用计划中的参数而非原始输入：Schema 默认值已在这里补齐，
+	// 保证落库与接口返回都能看到实际生效的目录等默认值。
+	plain, secret, err := s.splitSecrets(pl, pl.Params)
 	if err != nil {
 		return nil, nil, nil, err
 	}

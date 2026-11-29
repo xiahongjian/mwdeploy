@@ -115,6 +115,43 @@ func TestParamSchemaApply(t *testing.T) {
 	}
 }
 
+// TestRequiredWithDefault 验证「必填 + 有默认值」的字段未填（含空串）时回落默认值，
+// 而不是报必填缺失。
+func TestRequiredWithDefault(t *testing.T) {
+	raw := []byte(`{
+	  "type": "object",
+	  "required": ["dataDir", "password"],
+	  "properties": {
+	    "dataDir": {"type": "string", "title": "数据目录", "default": "/var/opt/redis/data"},
+	    "password": {"type": "string", "title": "密码", "minLength": 6}
+	  }
+	}`)
+	schema, err := ParseParamSchema(raw)
+	if err != nil {
+		t.Fatalf("解析 schema 失败: %v", err)
+	}
+
+	out, issues := schema.Apply(map[string]any{"password": "123456"})
+	if len(issues) != 0 {
+		t.Fatalf("未传应有默认值的字段不应报错，实际: %v", issues)
+	}
+	if out["dataDir"] != "/var/opt/redis/data" {
+		t.Fatalf("应回落默认值，实际 %v", out["dataDir"])
+	}
+
+	out, issues = schema.Apply(map[string]any{"password": "123456", "dataDir": "   "})
+	if len(issues) != 0 {
+		t.Fatalf("空白字符串应回落默认值，实际: %v", issues)
+	}
+	if out["dataDir"] != "/var/opt/redis/data" {
+		t.Fatalf("空白字符串应回落默认值，实际 %v", out["dataDir"])
+	}
+
+	if _, issues = schema.Apply(map[string]any{"dataDir": "/tmp/x"}); len(issues) == 0 {
+		t.Fatal("无默认值的必填项缺失时仍应报错")
+	}
+}
+
 func TestTargetSpecParse(t *testing.T) {
 	sf, err := ParseStepFile(filepath.Join("testdata", "targets.yaml"))
 	if err != nil {

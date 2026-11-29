@@ -151,7 +151,9 @@ func (s *ParamSchema) Apply(input map[string]any) (map[string]any, []Issue) {
 	// 「required + default」的字段未传时应取默认值，而不是报缺失。
 	for name, p := range s.Properties {
 		v, exists := out[name]
-		if !exists || v == nil {
+		// 缺失、null、空白字符串都视为「未填写」：有默认值时回落到默认值，
+		// 这样前端把字段清空后提交空串也不会被判定为必填缺失。
+		if !exists || v == nil || isBlankString(v) {
 			if p.HasDefault {
 				if converted, cerr := p.coerce(p.Default); cerr == nil {
 					out[name] = converted
@@ -200,6 +202,12 @@ func (s *ParamSchema) Apply(input map[string]any) (map[string]any, []Issue) {
 		}
 	}
 	return out, issues
+}
+
+// isBlankString 判断是否为空白字符串（前端清空字段时会提交空串）。
+func isBlankString(v any) bool {
+	s, ok := v.(string)
+	return ok && strings.TrimSpace(s) == ""
 }
 
 func (p *Property) coerce(v any) (any, error) {

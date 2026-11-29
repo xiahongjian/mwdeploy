@@ -127,8 +127,15 @@ export default function SchemaForm({ schema, form, topology }: Props) {
         initial[key] = p.default
       }
     })
-    const existing = form.getFieldsValue()
-    const merged = { ...initial, ...existing }
+    // getFieldsValue 会返回所有已注册字段（未填时为 undefined），
+    // 直接展开会把默认值覆盖成 undefined，这里只保留真正有值的输入。
+    const existing = form.getFieldsValue() as Record<string, unknown>
+    const merged: Record<string, unknown> = { ...initial }
+    Object.entries(existing).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        merged[key] = value
+      }
+    })
     form.setFieldsValue(merged)
   }, [schema, form])
 
@@ -176,10 +183,18 @@ export default function SchemaForm({ schema, form, topology }: Props) {
                     label={
                       <span className="text-[12px]">
                         {p.title ?? key}
-                        {required.has(key) && <span style={{ color: brand.danger }}> *</span>}
+                        {required.has(key) && p.default === undefined && (
+                          <span style={{ color: brand.danger }}> *</span>
+                        )}
+                        {required.has(key) && p.default !== undefined && (
+                          <span style={{ color: '#94A3B8', marginLeft: 4, fontSize: 11 }}>
+                            默认 {String(p.default)}
+                          </span>
+                        )}
                       </span>
                     }
-                    rules={buildRules(key, p, required.has(key))}
+                    // 有默认值的必填项交给后端回落默认值，不在前端拦截
+                    rules={buildRules(key, p, required.has(key) && p.default === undefined)}
                     extra={
                       (p['x-ui']?.help || p.description) && (
                         <span className="text-[11px]" style={{ color: '#64748B' }}>
