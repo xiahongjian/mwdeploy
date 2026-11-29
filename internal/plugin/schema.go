@@ -147,16 +147,8 @@ func (s *ParamSchema) Apply(input map[string]any) (map[string]any, []Issue) {
 	}
 	var issues []Issue
 
-	for _, name := range s.Required {
-		if v, ok := out[name]; !ok || v == nil || v == "" {
-			issues = append(issues, Issue{
-				Path:     "params." + name,
-				Message:  "该参数为必填项",
-				Severity: SeverityError,
-			})
-		}
-	}
-
+	// 先填充默认值并做类型/范围校验，再校验必填：
+	// 「required + default」的字段未传时应取默认值，而不是报缺失。
 	for name, p := range s.Properties {
 		v, exists := out[name]
 		if !exists || v == nil {
@@ -187,6 +179,25 @@ func (s *ParamSchema) Apply(input map[string]any) (map[string]any, []Issue) {
 			continue
 		}
 		out[name] = converted
+	}
+
+	for _, name := range s.Required {
+		v, ok := out[name]
+		if !ok || v == nil {
+			issues = append(issues, Issue{
+				Path:     "params." + name,
+				Message:  "该参数为必填项",
+				Severity: SeverityError,
+			})
+			continue
+		}
+		if sval, isStr := v.(string); isStr && strings.TrimSpace(sval) == "" {
+			issues = append(issues, Issue{
+				Path:     "params." + name,
+				Message:  "该参数为必填项",
+				Severity: SeverityError,
+			})
+		}
 	}
 	return out, issues
 }

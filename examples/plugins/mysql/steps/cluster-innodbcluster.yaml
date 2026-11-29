@@ -64,10 +64,10 @@ steps:
         params:
           user: mysqlrouter
           shell: /sbin/nologin
-          home: /var/lib/mysqlrouter
+          home: /var/opt/mysql/mysqlrouter
           dirs:
-            - {path: "/opt/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
-            - {path: "/var/log/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
+            - {path: "{{ .params.configDir }}/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
+            - {path: "{{ .params.logDir }}/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
 
   - id: bootstrap-router
     name: 引导 MySQL Router
@@ -76,18 +76,18 @@ steps:
     timeout: 300s
     check:
       type: command
-      run: "test -f /opt/mysqlrouter/mysqlrouter.conf"
+      run: "test -f {{ .params.configDir }}/mysqlrouter/mysqlrouter.conf"
     actions:
       - type: command
         name: mysqlrouter --bootstrap
         sudo: true
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "rm -rf /opt/mysqlrouter/* && mysqlrouter --bootstrap root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --user=mysqlrouter --directory=/opt/mysqlrouter --force"
+        run: "rm -rf {{ .params.configDir }}/mysqlrouter/* && mysqlrouter --bootstrap root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --user=mysqlrouter --directory={{ .params.configDir }}/mysqlrouter --force"
         timeout: 300s
     verify:
       - type: command
         name: 校验生成的配置
-        run: "grep -c 'routing_strategy' /opt/mysqlrouter/mysqlrouter.conf"
+        run: "grep -c 'routing_strategy' {{ .params.configDir }}/mysqlrouter/mysqlrouter.conf"
         expect: {stdoutMatches: "^[2-9]$"}
 
   - id: start-router

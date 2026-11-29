@@ -13,7 +13,7 @@ daemonize no
 supervised systemd
 pidfile /run/redis/redis-server.pid
 loglevel notice
-logfile ""
+logfile {{ $.params.logDir }}/redis.log
 databases 16
 always-show-logo no
 

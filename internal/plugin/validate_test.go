@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -32,6 +33,41 @@ func TestValidateExamplePlugins(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestRedisPasswordPolicyAndFHSDefaults 校验 redis 插件的密码下限与 FHS 默认目录。
+func TestRedisPasswordPolicyAndFHSDefaults(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "examples", "plugins", "redis", "schema", "params.json"))
+	if err != nil {
+		t.Fatalf("读取 redis schema 失败: %v", err)
+	}
+	schema, err := ParseParamSchema(raw)
+	if err != nil {
+		t.Fatalf("解析 redis schema 失败: %v", err)
+	}
+
+	if _, issues := schema.Apply(map[string]any{
+		"installDir": "/opt/redis", "password": "12345",
+	}); len(issues) == 0 {
+		t.Fatal("5 位密码应被拒绝")
+	}
+
+	out, issues := schema.Apply(map[string]any{
+		"installDir": "/opt/redis", "password": "123456",
+	})
+	if len(issues) != 0 {
+		t.Fatalf("6 位密码应通过，实际: %v", issues)
+	}
+	cases := map[string]string{
+		"dataDir":   "/var/opt/redis/data",
+		"logDir":    "/var/opt/redis/log",
+		"configDir": "/etc/opt/redis",
+	}
+	for key, want := range cases {
+		if out[key] != want {
+			t.Errorf("%s 默认值应为 %s，实际 %v", key, want, out[key])
+		}
 	}
 }
 

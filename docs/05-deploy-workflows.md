@@ -83,11 +83,13 @@ maxmemory 8gb
 maxmemory-policy allkeys-lru
 ```
 
+> 目录遵循 FHS：程序在 `/opt/redis`，配置在 `/etc/opt/redis`（Sentinel 运行时会写回该文件，属主为 `redis`），数据与日志分别在 `/var/opt/redis/data`、`/var/opt/redis/log`。
+
 `sentinel.conf`：
 
 ```conf
 port 26379
-dir /data/redis/sentinel
+dir /var/opt/redis/data/sentinel
 sentinel monitor prod-redis 10.0.0.11 6379 2
 sentinel auth-pass prod-redis '<password>'
 sentinel down-after-milliseconds prod-redis 10000
@@ -151,7 +153,7 @@ redis-cli -p 26379 -a "$PASS" --no-auth-warning SENTINEL get-master-addr-by-name
 | --- | --- | --- | --- |
 | precheck | `check-os`/`check-resources`/`check-ports`/`check-deps`/`check-sudo` | OS、4G 内存、50G 磁盘、3306/33060/33061/6446/6447、`libaio`/`xz` | 始终执行 |
 | baseline | `baseline-os` | hosts/SELinux/swap/ulimit/sysctl(mysql)/THP/chrony/端口 | 模块级幂等 |
-| install | `ensure-user-dirs` | `mysql` 用户、`/opt/mysql`、`/data/mysql`、`/var/run/mysqld` | `id mysql` + 目录存在 |
+| install | `ensure-user-dirs` | `mysql` 用户、`/opt/mysql`、`/var/opt/mysql/data`、`/etc/opt/mysql`、`/run/mysqld` | `id mysql` + 目录存在 |
 | install | `upload-server` → `extract-server` | 上传 `.tar.xz` 并解压 | `mysqld --version` 匹配 |
 | install | `init-datadir` | `mysqld --initialize-insecure` | `ibdata1` 存在 |
 | install | `install-shell` | 解压 mysql-shell 并软链 | `mysqlsh --version` |
@@ -226,10 +228,10 @@ systemctl disable --now mysqlrouter-mwdeploy mysqld-mwdeploy
 mysqlsh --uri root@10.0.0.21:3306 --js -- dba.dropMetadataSchema({force: true})
 
 # 3. 清理数据（确认无数据价值）
-rm -rf /data/mysql/* /opt/mysqlrouter/*
+rm -rf /var/opt/mysql/data/* /etc/opt/mysql/mysqlrouter/*
 
 # 4. 恢复配置备份
-ls /etc/mysql-mwdeploy.cnf.bak.*    # 模板落盘前的备份
+ls /etc/opt/mysql/my.cnf.bak.*    # 模板落盘前的备份
 ```
 
 > 平台在任务失败时记录 `context_snapshot`（备份路径、已创建目录、已启动服务），UI 的"变更清单"直接读取该快照，按上述顺序人工处置即可。

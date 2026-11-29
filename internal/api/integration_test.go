@@ -204,7 +204,6 @@ var deployCases = []deployCase{
 		params: func() map[string]any {
 			return map[string]any{
 				"installDir":     "/opt/redis",
-				"dataDir":        "/data/redis",
 				"password":       "Redis#2026Pass",
 				"appendonly":     true,
 				"sentinelQuorum": 2,
@@ -216,7 +215,6 @@ var deployCases = []deployCase{
 		params: func() map[string]any {
 			return map[string]any{
 				"installDir":        "/opt/mysql",
-				"dataDir":           "/data/mysql",
 				"rootPassword":      "Mysql#2026Pass",
 				"innodbClusterName": "it-mysql-cluster",
 				"bufferPoolSize":    "256m",
@@ -242,7 +240,6 @@ var deployCases = []deployCase{
 		params: func() map[string]any {
 			return map[string]any{
 				"installDir":    "/opt/rabbitmq",
-				"dataDir":       "/data/rabbitmq",
 				"erlangCookie":  "ITCOOKIEVALUE0123456789ABCDEF",
 				"adminUser":     "mqadmin",
 				"adminPassword": "Rabbit#2026Pass",
@@ -254,7 +251,6 @@ var deployCases = []deployCase{
 		params: func() map[string]any {
 			return map[string]any{
 				"installDir":    "/opt/elasticsearch",
-				"dataDir":       "/data/elasticsearch",
 				"esClusterName": "it-es-cluster",
 				"heapSize":      "1g",
 				"nodeRoles":     "master,data,ingest",

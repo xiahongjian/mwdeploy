@@ -8,10 +8,28 @@
       "pattern": "^/[a-zA-Z0-9._/-]+$",
       "x-ui": {"group": "basic", "order": 10, "widget": "path"}
     },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/nginx",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 15, "widget": "path",
+               "help": "nginx.conf 所在目录，默认 /etc/opt/nginx"}
+    },
     "workerProcesses": {
       "type": "string", "title": "worker 进程数", "default": "auto",
       "pattern": "^(auto|[0-9]+)$",
       "x-ui": {"group": "basic", "order": 20, "help": "auto 表示与 CPU 核数一致"}
+    },
+    "logDir": {
+      "type": "string", "title": "日志目录", "default": "/var/opt/nginx/log",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 25, "widget": "path",
+               "help": "access.log / error.log 输出目录"}
+    },
+    "cacheDir": {
+      "type": "string", "title": "缓存目录", "default": "/var/opt/nginx/cache",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 28, "widget": "path",
+               "help": "临时文件与代理缓存目录"}
     },
     "workerConnections": {
       "type": "integer", "title": "单 worker 最大连接数", "default": 10240,

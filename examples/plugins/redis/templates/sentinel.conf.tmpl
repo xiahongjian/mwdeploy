@@ -9,7 +9,7 @@ daemonize no
 supervised systemd
 dir {{ $.params.dataDir }}/sentinel
 pidfile /run/redis/redis-sentinel.pid
-logfile ""
+logfile {{ $.params.logDir }}/sentinel.log
 
 sentinel resolve-hostnames no
 sentinel announce-hostnames no

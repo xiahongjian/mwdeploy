@@ -6,7 +6,7 @@ cluster.name: {{ $.params.esClusterName }}
 node.name: {{ $.node.hostname }}
 
 path.data: {{ $.params.dataDir }}
-path.logs: /var/log/elasticsearch
+path.logs: {{ $.params.logDir }}
 
 network.host: 0.0.0.0
 http.port: {{ $.cluster.ports.http }}

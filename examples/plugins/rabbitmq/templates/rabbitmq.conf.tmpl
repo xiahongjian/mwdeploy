@@ -17,7 +17,7 @@ heartbeat = {{ $.params.heartbeat }}
 
 log.file.level = info
 log.console = false
-log.file = /var/log/rabbitmq/rabbitmq.log
+log.file = {{ $.params.logDir }}/rabbitmq.log
 
 cluster_partition_handling = pause_minority
 queue_master_locator = min-masters

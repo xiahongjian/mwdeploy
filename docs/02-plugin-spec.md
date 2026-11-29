@@ -34,6 +34,25 @@
 4. `plugins.builtin.enabled: false` 可关闭内置分发，仅使用外部目录。
 5. 新增插件并希望**随二进制分发**时，必须把它加入 `examples/plugins/embed.go` 的 `//go:embed` 列表并重新构建；仅现场投放则只需复制到 `plugins.dir`，无需重新编译。
 
+### 1.2 目录规范（FHS）
+
+插件在目标机上下发的目录必须遵循 FHS，且全部由参数驱动：
+
+| 用途 | 默认路径 | 参数 |
+| --- | --- | --- |
+| 程序 | `/opt/<pkg>` | `installDir` |
+| 配置 | `/etc/opt/<pkg>` | `configDir` |
+| 数据 | `/var/opt/<pkg>/data` | `dataDir`（nginx 为 `cacheDir`） |
+| 日志 | `/var/opt/<pkg>/log` | `logDir` |
+| 运行时（pid/socket） | `/run/<pkg>` | 固定 |
+
+约束：
+
+1. 禁止在模板或步骤中硬编码 `/data/<pkg>`、`/etc/<pkg>`、`/var/log/<pkg>` 等非标准路径，必须使用 `{{ .params.xxx }}`。
+2. `/etc/systemd/system/*.service` 与 `/usr/local/bin` 软链属于系统标准位置，不受此约束。
+3. 配置目录默认 `root:<service> 0750`；若服务运行时会写回配置（如 Redis Sentinel），属主改为服务用户。
+4. `required` 且带 `default` 的参数在未传时使用默认值，不会被判定为缺失（校验器先填默认再校验必填）。
+
 ---
 
 ## 2. 目录结构

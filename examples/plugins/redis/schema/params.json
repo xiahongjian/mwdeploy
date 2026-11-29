@@ -14,18 +14,34 @@
     "dataDir": {
       "type": "string",
       "title": "数据目录",
-      "description": "RDB/AOF 落盘目录，建议独立数据盘",
-      "default": "/data/redis",
+      "description": "RDB/AOF 落盘目录，默认遵循 FHS（/var/opt/<pkg>/data）",
+      "default": "/var/opt/redis/data",
       "pattern": "^/[a-zA-Z0-9._/-]+$",
       "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "logDir": {
+      "type": "string",
+      "title": "日志目录",
+      "description": "redis.log 与 sentinel.log 的输出目录",
+      "default": "/var/opt/redis/log",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path"}
+    },
+    "configDir": {
+      "type": "string",
+      "title": "配置目录",
+      "description": "redis.conf 与 sentinel.conf 所在目录；Sentinel 运行时会写回配置，属主为服务用户",
+      "default": "/etc/opt/redis",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path"}
     },
     "password": {
       "type": "string",
       "title": "访问密码",
-      "description": "requirepass 与 masterauth 共用；哨兵使用同一密码",
-      "minLength": 8,
+      "description": "requirepass 与 masterauth 共用；哨兵使用同一密码，最短 6 位",
+      "minLength": 6,
       "maxLength": 128,
-      "x-ui": {"group": "basic", "order": 30, "widget": "password", "secret": true}
+      "x-ui": {"group": "basic", "order": 50, "widget": "password", "secret": true}
     },
     "maxmemory": {
       "type": "string",

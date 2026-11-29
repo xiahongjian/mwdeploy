@@ -9,12 +9,12 @@ steps:
     name: 渲染 redis.conf
     check:
       type: command
-      run: "grep -q '^# managed-by: mwdeploy' /etc/redis/redis.conf 2>/dev/null && grep -q '^port {{ .cluster.ports.client }}$' /etc/redis/redis.conf"
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/redis.conf 2>/dev/null && grep -q '^port {{ .cluster.ports.client }}$' {{ .params.configDir }}/redis.conf"
     actions:
       - type: template
         name: 生成 redis.conf
         src: templates/redis.conf.tmpl
-        dst: "/etc/redis/redis.conf"
+        dst: "{{ .params.configDir }}/redis.conf"
         mode: "0640"
         owner: "redis:redis"
         backup: true
@@ -23,7 +23,7 @@ steps:
     verify:
       - type: command
         name: 校验关键配置
-        run: "grep -E '^(port|dir|requirepass|appendonly|maxmemory-policy) ' /etc/redis/redis.conf | wc -l"
+        run: "grep -E '^(port|dir|requirepass|appendonly|maxmemory-policy) ' {{ .params.configDir }}/redis.conf | wc -l"
         expect: {stdoutMatches: "^5$"}
 
   - id: render-redis-service
@@ -43,19 +43,19 @@ steps:
     when: "cluster.topology == 'sentinel'"
     check:
       type: command
-      run: "grep -q 'sentinel monitor {{ .cluster.name }}' {{ .params.dataDir }}/sentinel/sentinel.conf 2>/dev/null"
+      run: "grep -q 'sentinel monitor {{ .cluster.name }}' {{ .params.configDir }}/sentinel.conf 2>/dev/null"
     actions:
       - type: template
         name: 生成 sentinel.conf
         src: templates/sentinel.conf.tmpl
-        dst: "{{ .params.dataDir }}/sentinel/sentinel.conf"
+        dst: "{{ .params.configDir }}/sentinel.conf"
         mode: "0640"
         owner: "redis:redis"
         backup: true
     verify:
       - type: command
         name: 校验哨兵配置
-        run: "grep -c '^sentinel ' {{ .params.dataDir }}/sentinel/sentinel.conf"
+        run: "grep -c '^sentinel ' {{ .params.configDir }}/sentinel.conf"
         expect: {stdoutMatches: "^[4-9]$"}
 
   - id: render-sentinel-service

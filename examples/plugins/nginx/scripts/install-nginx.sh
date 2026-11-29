@@ -35,7 +35,4 @@ cd "${WORK_DIR}"
 make -j"$(nproc)"
 make install
 
-mkdir -p /var/log/nginx /var/cache/nginx
-chown -R nginx:nginx /var/log/nginx /var/cache/nginx
-
 echo "[mwdeploy] nginx installed"

@@ -11,7 +11,7 @@ steps:
     actions:
       - type: command
         name: nginx -t
-        run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.installDir }}/conf/nginx.conf"
+        run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.configDir }}/nginx.conf"
         expect: {stderrContains: "syntax is ok"}
 
   - id: verify-http

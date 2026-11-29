@@ -9,13 +9,26 @@
       "x-ui": {"group": "basic", "order": 10, "widget": "path"}
     },
     "dataDir": {
-      "type": "string", "title": "数据目录", "default": "/data/mysql",
+      "type": "string", "title": "数据目录", "default": "/var/opt/mysql/data",
       "pattern": "^/[a-zA-Z0-9._/-]+$",
-      "x-ui": {"group": "basic", "order": 20, "widget": "path", "help": "建议独立数据盘，XFS + noatime"}
+      "x-ui": {"group": "basic", "order": 20, "widget": "path",
+               "help": "默认遵循 FHS（/var/opt/<pkg>/data），建议独立数据盘，XFS + noatime"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/mysql",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path",
+               "help": "my.cnf 所在目录，默认 /etc/opt/mysql"}
+    },
+    "logDir": {
+      "type": "string", "title": "日志目录", "default": "/var/opt/mysql/log",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path",
+               "help": "error log / slow log 输出目录"}
     },
     "rootPassword": {
       "type": "string", "title": "root 密码", "minLength": 12, "maxLength": 64,
-      "x-ui": {"group": "basic", "order": 30, "widget": "password", "secret": true,
+      "x-ui": {"group": "basic", "order": 50, "widget": "password", "secret": true,
                "help": "要求 12 位以上，含大小写与特殊字符"}
     },
     "bufferPoolSize": {

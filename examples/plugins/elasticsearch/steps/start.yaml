@@ -35,5 +35,5 @@ steps:
     actions:
       - type: command
         name: 检查启动日志中的 bootstrap 错误
-        run: "grep -c 'bootstrap checks failed' /var/log/elasticsearch/{{ .params.esClusterName }}.log 2>/dev/null || true"
+        run: "grep -c 'bootstrap checks failed' {{ .params.logDir }}/{{ .params.esClusterName }}.log 2>/dev/null || true"
         expect: {stdoutMatches: "^0$"}

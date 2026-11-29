@@ -10,7 +10,7 @@ User=mysql
 Group=mysql
 RuntimeDirectory=mysqld
 RuntimeDirectoryMode=0750
-ExecStart={{ $.params.installDir }}/bin/mysqld --defaults-file=/etc/mysql-mwdeploy.cnf
+ExecStart={{ $.params.installDir }}/bin/mysqld --defaults-file={{ $.params.configDir }}/my.cnf
 ExecStop=/bin/kill -TERM $MAINPID
 Restart=on-failure
 RestartSec=5

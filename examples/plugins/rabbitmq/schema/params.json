@@ -9,13 +9,25 @@
       "x-ui": {"group": "basic", "order": 10, "widget": "path"}
     },
     "dataDir": {
-      "type": "string", "title": "数据目录", "default": "/data/rabbitmq",
+      "type": "string", "title": "数据目录", "default": "/var/opt/rabbitmq/data",
       "pattern": "^/[a-zA-Z0-9._/-]+$",
-      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+      "x-ui": {"group": "basic", "order": 20, "widget": "path",
+               "help": "mnesia 数据目录，默认遵循 FHS（/var/opt/<pkg>/data）"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/rabbitmq",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path",
+               "help": "rabbitmq.conf 与 enabled_plugins 所在目录"}
+    },
+    "logDir": {
+      "type": "string", "title": "日志目录", "default": "/var/opt/rabbitmq/log",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path"}
     },
     "erlangCookie": {
       "type": "string", "title": "Erlang Cookie", "minLength": 16, "maxLength": 255,
-      "x-ui": {"group": "basic", "order": 30, "widget": "password", "secret": true,
+      "x-ui": {"group": "basic", "order": 50, "widget": "password", "secret": true,
                "help": "同一集群所有节点必须完全一致；建议 32 位随机字符串，部署后不可随意变更"}
     },
     "adminUser": {

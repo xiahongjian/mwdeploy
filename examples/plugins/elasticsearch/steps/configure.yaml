@@ -9,29 +9,29 @@ steps:
     name: 渲染 elasticsearch.yml
     check:
       type: command
-      run: "grep -q '^# managed-by: mwdeploy' /etc/elasticsearch-mwdeploy/elasticsearch.yml 2>/dev/null"
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/elasticsearch.yml 2>/dev/null"
     actions:
       - type: template
         src: templates/elasticsearch.yml.tmpl
-        dst: "/etc/elasticsearch-mwdeploy/elasticsearch.yml"
+        dst: "{{ .params.configDir }}/elasticsearch.yml"
         mode: "0640"
         owner: "root:elasticsearch"
         backup: true
     verify:
       - type: command
         name: 校验关键配置
-        run: "grep -cE '^(cluster.name|node.name|network.host|discovery.seed_hosts)' /etc/elasticsearch-mwdeploy/elasticsearch.yml"
+        run: "grep -cE '^(cluster.name|node.name|network.host|discovery.seed_hosts)' {{ .params.configDir }}/elasticsearch.yml"
         expect: {stdoutMatches: "^4$"}
 
   - id: render-jvm-options
     name: 渲染 jvm.options
     check:
       type: command
-      run: "grep -q '^-Xms{{ .params.heapSize }}$' /etc/elasticsearch-mwdeploy/jvm.options 2>/dev/null"
+      run: "grep -q '^-Xms{{ .params.heapSize }}$' {{ .params.configDir }}/jvm.options 2>/dev/null"
     actions:
       - type: template
         src: templates/jvm.options.tmpl
-        dst: "/etc/elasticsearch-mwdeploy/jvm.options"
+        dst: "{{ .params.configDir }}/jvm.options"
         mode: "0640"
         owner: "root:elasticsearch"
         backup: true

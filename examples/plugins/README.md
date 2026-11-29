@@ -15,6 +15,24 @@
 
 > 所有示例中的 `software[].source.sha256` 均为占位符（`0000...`），复制使用前必须替换为官方摘要，否则 `upload` 阶段校验失败。
 
+## 目录规范（FHS）
+
+插件在目标机上下发的目录遵循 FHS，均可通过参数覆盖，默认值如下：
+
+| 用途 | 默认路径 | 参数 |
+| --- | --- | --- |
+| 程序 | `/opt/<pkg>` | `installDir` |
+| 配置 | `/etc/opt/<pkg>` | `configDir` |
+| 数据 | `/var/opt/<pkg>/data` | `dataDir`（nginx 使用 `cacheDir` = `/var/opt/nginx/cache`） |
+| 日志 | `/var/opt/<pkg>/log` | `logDir` |
+| 运行时（pid/socket） | `/run/<pkg>` | 固定，不提供参数 |
+
+说明：
+
+- Redis 的 `configDir`（`/etc/opt/redis`）属主为 `redis`，因为 Sentinel 运行时会重写自身配置文件；
+  其余插件的配置目录为 `root:<service> 0750`，由 root 写入、服务只读。
+- systemd 单元仍写入 `/etc/systemd/system`，可执行软链仍在 `/usr/local/bin`，二者属于系统标准位置，不受上述规范约束。
+
 ## 目录约定
 
 ```

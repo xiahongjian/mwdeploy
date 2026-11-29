@@ -8,9 +8,12 @@ basedir={{ $.params.installDir }}
 datadir={{ $.params.dataDir }}
 port={{ $.cluster.ports.mysql }}
 mysqlx_port={{ $.cluster.ports.mysqlx }}
-socket=/var/run/mysqld/mysqld.sock
-pid-file=/var/run/mysqld/mysqld.pid
-log-error=/var/log/mysql/error.log
+socket=/run/mysqld/mysqld.sock
+pid-file=/run/mysqld/mysqld.pid
+log-error={{ $.params.logDir }}/error.log
+slow_query_log=ON
+slow_query_log_file={{ $.params.logDir }}/slow.log
+long_query_time=2
 skip_name_resolve=ON
 
 server_id={{ add $.params.serverIdBase $.node.index }}
@@ -59,5 +62,5 @@ enforce_gtid_consistency=OFF
 
 [client]
 port={{ $.cluster.ports.mysql }}
-socket=/var/run/mysqld/mysqld.sock
+socket=/run/mysqld/mysqld.sock
 default-character-set=utf8mb4

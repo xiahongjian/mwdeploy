@@ -9,18 +9,18 @@ steps:
     name: 渲染 nginx.conf
     check:
       type: command
-      run: "grep -q '^# managed-by: mwdeploy' {{ .params.installDir }}/conf/nginx.conf 2>/dev/null"
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/nginx.conf 2>/dev/null"
     actions:
       - type: template
         src: templates/nginx.conf.tmpl
-        dst: "{{ .params.installDir }}/conf/nginx.conf"
+        dst: "{{ .params.configDir }}/nginx.conf"
         mode: "0644"
         owner: "root:root"
         backup: true
     verify:
       - type: command
         name: 语法校验
-        run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.installDir }}/conf/nginx.conf"
+        run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.configDir }}/nginx.conf"
         expect: {stdoutContains: "syntax is ok"}
 
   - id: render-nginx-service

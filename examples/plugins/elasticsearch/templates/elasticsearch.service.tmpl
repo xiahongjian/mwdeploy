@@ -8,8 +8,8 @@ Wants=network-online.target
 Type=simple
 User=elasticsearch
 Group=elasticsearch
-Environment=ES_PATH_CONF=/etc/elasticsearch-mwdeploy
-Environment=ES_TMPDIR=/var/lib/elasticsearch/tmp
+Environment=ES_PATH_CONF={{ $.params.configDir }}
+Environment=ES_TMPDIR={{ dir $.params.dataDir }}/tmp
 ExecStart={{ $.params.installDir }}/bin/elasticsearch
 Restart=on-failure
 RestartSec=10

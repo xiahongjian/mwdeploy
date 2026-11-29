@@ -10,7 +10,7 @@ steps:
     timeout: 60s
     check:
       type: command
-      run: "id -u mysql >/dev/null 2>&1 && test -d {{ .params.dataDir | quote }}"
+      run: "id -u mysql >/dev/null 2>&1 && test -d {{ .params.dataDir | quote }} && test -d {{ .params.configDir | quote }}"
     actions:
       - type: baseline
         name: 创建 mysql 用户
@@ -18,12 +18,13 @@ steps:
         params:
           user: mysql
           shell: /bin/bash
-          home: /var/lib/mysql
+          home: /var/opt/mysql
           dirs:
             - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
             - {path: "{{ .params.dataDir }}", owner: "mysql:mysql", mode: "0750"}
-            - {path: "/var/log/mysql", owner: "mysql:mysql", mode: "0750"}
-            - {path: "/var/run/mysqld", owner: "mysql:mysql", mode: "0750"}
+            - {path: "{{ .params.configDir }}", owner: "root:mysql", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "mysql:mysql", mode: "0750"}
+            - {path: "/run/mysqld", owner: "mysql:mysql", mode: "0750"}
 
   - id: upload-server
     name: 分发 MySQL 安装包

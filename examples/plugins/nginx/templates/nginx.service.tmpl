@@ -6,9 +6,11 @@ Wants=network-online.target
 
 [Service]
 Type=forking
-PIDFile=/run/nginx.pid
-ExecStartPre={{ $.params.installDir }}/sbin/nginx -t -c {{ $.params.installDir }}/conf/nginx.conf
-ExecStart={{ $.params.installDir }}/sbin/nginx -c {{ $.params.installDir }}/conf/nginx.conf
+RuntimeDirectory=nginx
+RuntimeDirectoryMode=0755
+PIDFile=/run/nginx/nginx.pid
+ExecStartPre={{ $.params.installDir }}/sbin/nginx -t -c {{ $.params.configDir }}/nginx.conf
+ExecStart={{ $.params.installDir }}/sbin/nginx -c {{ $.params.configDir }}/nginx.conf
 ExecReload=/bin/kill -HUP $MAINPID
 ExecStop=/bin/kill -QUIT $MAINPID
 Restart=on-failure

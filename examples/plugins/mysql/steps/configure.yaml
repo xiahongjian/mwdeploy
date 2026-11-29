@@ -9,19 +9,19 @@ steps:
     name: 渲染 my.cnf
     check:
       type: command
-      run: "grep -q '^# managed-by: mwdeploy' /etc/mysql-mwdeploy.cnf 2>/dev/null"
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/my.cnf 2>/dev/null"
     actions:
       - type: template
         name: 生成 my.cnf
         src: templates/my.cnf.tmpl
-        dst: "/etc/mysql-mwdeploy.cnf"
+        dst: "{{ .params.configDir }}/my.cnf"
         mode: "0640"
         owner: "root:mysql"
         backup: true
     verify:
       - type: command
         name: 校验关键项
-        run: "grep -cE '^(datadir|server-id|gtid_mode|innodb_buffer_pool_size)' /etc/mysql-mwdeploy.cnf"
+        run: "grep -cE '^(datadir|server-id|gtid_mode|innodb_buffer_pool_size)' {{ .params.configDir }}/my.cnf"
         expect: {stdoutMatches: "^4$"}
 
   - id: render-service
