@@ -208,6 +208,10 @@ func (r *Registry) loadOne(root, source string) *Plugin {
 	}
 
 	issues := res.Issues
+	if issues == nil {
+		// 内存对象也保持「切片非 nil」，避免后续序列化出现 null
+		issues = []Issue{}
+	}
 	status := store.PluginStatusLoaded
 	if res.HasErrors() {
 		status = store.PluginStatusInvalid

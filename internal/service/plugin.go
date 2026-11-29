@@ -145,6 +145,7 @@ func (s *PluginService) List() []PluginGroupVO {
 				Category:    m.Metadata.Category,
 				Description: m.Metadata.Description,
 				Icon:        m.Metadata.Icon,
+				Versions:    []PluginVersionVO{},
 			}
 			groups[p.Name()] = group
 			order = append(order, p.Name())
@@ -161,6 +162,15 @@ func (s *PluginService) List() []PluginGroupVO {
 	return out
 }
 
+// nonNilIssues 保证切片字段序列化为 [] 而不是 null。
+// 前端把 issues 声明为必填数组，接口契约需要与之一致。
+func nonNilIssues(issues []plugin.Issue) []plugin.Issue {
+	if issues == nil {
+		return []plugin.Issue{}
+	}
+	return issues
+}
+
 func toVersionVO(p *plugin.Plugin) PluginVersionVO {
 	m := p.Manifest
 	source := p.Source
@@ -172,7 +182,7 @@ func toVersionVO(p *plugin.Plugin) PluginVersionVO {
 		Status:           p.Status,
 		Source:           source,
 		APIVersion:       m.APIVersion,
-		Issues:           p.Issues,
+		Issues:           nonNilIssues(p.Issues),
 		LoadedAt:         p.LoadedAt,
 		SoftwareVersions: []string{},
 		Topologies:       []TopologyVO{},

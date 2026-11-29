@@ -378,6 +378,58 @@ func (a *testApp) steps(taskID uint64) []struct {
 	return steps.Items
 }
 
+// TestPluginsResponseShape 确保切片字段序列化为 []，避免前端访问 null 数组导致页面白屏。
+func TestPluginsResponseShape(t *testing.T) {
+	app := newTestApp(t)
+	app.login()
+
+	req, err := http.NewRequest(http.MethodGet, app.base+"/plugins", nil)
+	if err != nil {
+		t.Fatalf("构造请求失败: %v", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+app.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("请求失败: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("状态码 %d", resp.StatusCode)
+	}
+	body, _ := io.ReadAll(resp.Body)
+
+	var raw struct {
+		Items []struct {
+			Versions []map[string]json.RawMessage `json:"versions"`
+		} `json:"items"`
+	}
+	if uerr := json.Unmarshal(body, &raw); uerr != nil {
+		t.Fatalf("解析响应失败: %v", uerr)
+	}
+	if len(raw.Items) != 5 {
+		t.Fatalf("期望 5 个插件，实际 %d", len(raw.Items))
+	}
+
+	fields := []string{"issues", "topologies", "softwareVersions"}
+	for i, item := range raw.Items {
+		if len(item.Versions) == 0 {
+			t.Fatalf("插件 #%d 没有版本", i)
+		}
+		for _, ver := range item.Versions {
+			for _, field := range fields {
+				val, ok := ver[field]
+				if !ok {
+					t.Fatalf("字段 %s 缺失", field)
+				}
+				text := string(val)
+				if text == "null" || text == "" || text[0] != '[' {
+					t.Fatalf("字段 %s 应为 JSON 数组，实际 %s", field, text)
+				}
+			}
+		}
+	}
+}
+
 // TestDeployAllPlugins 在假执行器下逐个跑通五个插件的完整部署。
 func TestDeployAllPlugins(t *testing.T) {
 	app := newTestApp(t)

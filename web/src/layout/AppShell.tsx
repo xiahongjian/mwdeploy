@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import ErrorBoundary from '../components/ErrorBoundary'
 import { brand } from '../theme'
 
 const { Sider, Header, Content } = Layout
@@ -151,7 +152,9 @@ export default function AppShell() {
 
         <Content style={{ padding: 20, background: brand.bg }}>
           <div className="mx-auto w-full" style={{ maxWidth: 1600 }}>
-            <Outlet />
+            <ErrorBoundary resetKey={location.pathname}>
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </Content>
       </Layout>

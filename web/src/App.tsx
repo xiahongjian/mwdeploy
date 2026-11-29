@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Spin } from 'antd'
 import type { ReactNode } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthContext'
+import ErrorBoundary from './components/ErrorBoundary'
 import AppShell from './layout/AppShell'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -34,6 +35,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ErrorBoundary title="应用渲染出错">
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route
@@ -56,6 +58,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        </ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   )

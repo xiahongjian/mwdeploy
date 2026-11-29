@@ -129,14 +129,21 @@ export default function Plugins() {
     {
       title: '问题',
       width: 90,
-      render: (_, row) =>
-        row.issues.length === 0 ? (
-          <span style={{ color: '#94A3B8' }}>无</span>
-        ) : (
-          <span style={{ color: row.issues.some((i) => i.severity === 'error') ? brand.danger : brand.warning }}>
-            {row.issues.length}
+      render: (_, row) => {
+        const issues = row.issues ?? []
+        if (issues.length === 0) {
+          return <span style={{ color: '#94A3B8' }}>无</span>
+        }
+        return (
+          <span
+            style={{
+              color: issues.some((i) => i.severity === 'error') ? brand.danger : brand.warning,
+            }}
+          >
+            {issues.length}
           </span>
-        ),
+        )
+      },
     },
     {
       title: '加载时间',
@@ -170,10 +177,10 @@ export default function Plugins() {
           dataSource={rows}
           pagination={false}
           expandable={{
-            rowExpandable: (row) => row.issues.length > 0,
+            rowExpandable: (row) => (row.issues ?? []).length > 0,
             expandedRowRender: (row) => (
               <div className="flex flex-col gap-1">
-                {row.issues.map((i: PluginIssue, idx: number) => (
+                {(row.issues ?? []).map((i: PluginIssue, idx: number) => (
                   <div key={idx} className="text-[12px]">
                     <span
                       className="mono mr-2"
