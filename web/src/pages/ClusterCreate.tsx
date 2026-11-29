@@ -78,6 +78,8 @@ export default function ClusterCreate() {
   const [preview, setPreview] = useState<PlanSummary | null>(null)
   const [issues, setIssues] = useState<{ path: string; message: string; severity: string }[]>([])
   const [submitting, setSubmitting] = useState(false)
+  // 参数表单在确认页会被卸载，这里保留一份快照用于最终提交
+  const [paramsSnapshot, setParamsSnapshot] = useState<Record<string, unknown>>({})
 
   useEffect(() => {
     api
@@ -171,19 +173,26 @@ export default function ClusterCreate() {
     },
   ]
 
-  const buildPayload = async (dryRun: boolean) => {
-    const params = await paramForm.validateFields()
-    return {
-      name: name.trim(),
-      pluginName,
-      pluginVersion: version,
-      topology: topology,
-      softwareVersion: software,
-      hostIds: selectedHosts,
-      params,
-      dryRun,
+  // 参数表单只在第 3 步挂载，确认页已卸载；getFieldsValue(true) 从 store 取未注册字段的值，
+  // 快照用于兜底（例如表单被意外重建）。
+  const collectParams = (): Record<string, unknown> => {
+    const fromStore = paramForm.getFieldsValue(true) as Record<string, unknown>
+    if (Object.keys(fromStore).length > 0) {
+      return fromStore
     }
+    return paramsSnapshot
   }
+
+  const buildPayload = (dryRun: boolean) => ({
+    name: name.trim(),
+    pluginName,
+    pluginVersion: version,
+    topology: topology,
+    softwareVersion: software,
+    hostIds: selectedHosts,
+    params: collectParams(),
+    dryRun,
+  })
 
   const goNext = async () => {
     if (step === 0) {
@@ -209,9 +218,11 @@ export default function ClusterCreate() {
         message.warning('请检查参数表单')
         return
       }
+      // 先固化参数快照，确认页即使卸载表单也能拿到完整值
+      setParamsSnapshot(paramForm.getFieldsValue(true) as Record<string, unknown>)
       // 进入确认页前先做一次服务端校验
       try {
-        const payload = await buildPayload(true)
+        const payload = buildPayload(true)
         const res = await api.post('/clusters', payload)
         setPreview(res.data.plan as PlanSummary)
         setIssues(res.data.issues ?? [])
@@ -224,9 +235,13 @@ export default function ClusterCreate() {
   }
 
   const submit = async () => {
+    const payload = buildPayload(false)
+    if (Object.keys(payload.params).length === 0) {
+      message.error('参数未取到，请返回上一步重新填写后再提交')
+      return
+    }
     setSubmitting(true)
     try {
-      const payload = await buildPayload(false)
       const res = await api.post('/clusters', payload)
       const id = res.data?.cluster?.cluster?.id
       message.success('实例已创建')
