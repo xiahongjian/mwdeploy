@@ -55,7 +55,9 @@ export function toApiError(err: unknown): ApiError {
 export function errorText(err: unknown): string {
   const e = toApiError(err)
   if (e.details && e.details.length > 0) {
-    return `${e.message}：${e.details.map((d) => d.reason).join('；')}`
+    // 带上字段名，避免只看到「该参数为必填项」却不知道是哪个参数
+    const parts = e.details.map((d) => (d.field ? `${d.field}：${d.reason}` : d.reason))
+    return `${e.message}：${parts.join('；')}`
   }
   return e.message
 }
