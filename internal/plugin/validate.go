@@ -634,6 +634,10 @@ func (r *ValidateResult) validateHealth() {
 }
 
 func (r *ValidateResult) checkRelFile(path, rel string) {
+	// 含模板变量的路径无法在加载期静态解析，交给运行时读取时报错
+	if strings.Contains(rel, "{{") {
+		return
+	}
 	clean, err := pathx.SafeRel(rel)
 	if err != nil {
 		r.errorf(path, "%v", err)

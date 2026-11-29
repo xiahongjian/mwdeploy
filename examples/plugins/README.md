@@ -2,8 +2,8 @@
 
 本目录提供 5 个中间件的部署包示例，均遵循 `mwdeploy.io/v1alpha1` 规范（见 `docs/02-plugin-spec.md`）。
 
-> **内置分发**：本目录同时是 `go:embed` 的源（见 `embed.go`），五个插件会编译进二进制，启动时同步到 `<plugins.dir>/_builtin`，因此全新环境无需投放任何插件即可部署。
-> 新增插件若希望随二进制分发，需要把目录名加入 `embed.go` 的 `//go:embed` 列表后重新构建；仅现场投放则直接复制到 `plugins.dir`，平台热加载，无需重启。
+> **发布包分发**：插件不再编译进二进制，而是随发布包放在与可执行文件同级的 `plugins/` 目录，解压即用。
+> 修改插件后重新打包即可；现场也可直接投放到 `plugins.dir`（默认 `./data/plugins`）覆盖同名同版本插件，平台热加载，无需重启。
 
 | 插件 | 单机 | 高可用 | 完整度 | 参考价值 |
 | --- | --- | --- | --- | --- |
@@ -13,7 +13,7 @@
 | `rabbitmq` | ✅ | 集群（3–5 节点） | ★★★★☆ | Erlang Cookie 分发、集群加入幂等、包装脚本 |
 | `elasticsearch` | ✅ | 集群（3–9 节点） | ★★★★☆ | 内核参数强依赖、bootstrap checks、堆配置 |
 
-> 所有示例中的 `software[].source.sha256` 均为占位符（`0000...`），复制使用前必须替换为官方摘要，否则 `upload` 阶段校验失败。
+> 除 `redis` 使用真实安装包与摘要外，其余示例的 `software[].source.sha256` 均为占位符（`0000...`），复制使用前必须替换为实际摘要，否则 `upload` 阶段校验失败。
 
 ## 目录规范（FHS）
 
@@ -42,9 +42,34 @@
 ├── steps/*.yaml         # 按阶段拆分的步骤
 ├── templates/*.tmpl     # 配置模板（text/template + sprig）
 ├── scripts/*.sh         # 需要下发的脚本
+├── files/*.tar.gz       # file 类型安装包（相对路径引用）
 ├── icons/               # 图标（可选）
 ├── checksums.txt        # 全部文件摘要
 └── README.md
+```
+
+### 安装包目录（files/）
+
+当 `software.source.type: file` 时，安装包统一放在插件根目录的 `files/` 下：
+
+- `manifest.yaml` 的 `source.file` 写相对插件根目录的路径，如 `files/redis-5.0.14.tar.gz`；
+- 步骤中 `upload.src` 使用同一路径；
+- `source.sha256` 必须是该文件的实际摘要，替换文件后需同步更新；
+- 改动后重新生成 `checksums.txt`，否则开启 trust 的环境会判定为 untrusted。
+
+以真实示例（redis）为例：
+
+```yaml
+software:
+  - version: "5.0.14"
+    source:
+      type: file
+      file: "files/redis-5.0.14.tar.gz"
+      sha256: "dbc7a3530c1ad7e20e6768e9db4974448b6de7bbd4ebfe1d06d28ef5060203c7"
+    install:
+      type: tarball
+      stripComponents: 1
+      build: {enabled: false}
 ```
 
 ## 新增一个中间件插件的步骤

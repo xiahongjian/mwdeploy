@@ -13,8 +13,8 @@ steps:
         expr: "facts.os.family in ['rhel', 'debian']"
         message: "不支持的系统家族 {{ .facts.os.family }}（主机 {{ .node.ip }}），仅支持 RHEL/Rocky/Alma 与 Debian/Ubuntu"
       - type: assert
-        expr: "facts.os.family != 'rhel' || facts.os.versionId matches '^[89]'"
-        message: "RHEL 系要求 8 或 9，当前 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
+        expr: "facts.os.family != 'rhel' || facts.os.versionId matches '^[789]'"
+        message: "RHEL 系要求 7、8 或 9，当前 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
       - type: assert
         expr: "facts.os.family != 'debian' || facts.os.versionId matches '^(20[.]04|22[.]04|24[.]04)'"
         message: "Debian 系要求 20.04/22.04/24.04，当前 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
@@ -48,16 +48,16 @@ steps:
         expr: "result.stdout == ''"
         message: "端口 {{ .cluster.ports.client }}/{{ .cluster.ports.sentinel }} 已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
 
-  - id: check-build-deps
-    name: 校验编译依赖
+  - id: check-extract-deps
+    name: 校验解压依赖
     alwaysRun: true
     actions:
       - type: command
-        name: 检查 gcc/make/tar
-        run: "for p in gcc make tar; do command -v $p >/dev/null 2>&1 || echo \"missing:$p\"; done"
+        name: 检查 tar
+        run: "command -v tar >/dev/null 2>&1 || echo \"missing:tar\""
       - type: assert
         expr: "result.stdout == ''"
-        message: "缺少编译依赖：{{ .result.stdout }}（主机 {{ .node.ip }}）"
+        message: "缺少解压依赖：{{ .result.stdout }}（主机 {{ .node.ip }}）"
 
   - id: check-sudo
     name: 校验 sudo 权限

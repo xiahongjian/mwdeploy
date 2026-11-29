@@ -47,19 +47,10 @@ type AdminConfig struct {
 }
 
 type PluginsConfig struct {
-	// Dir 是外部插件目录，可覆盖内置的同名同版本插件。
-	Dir     string        `mapstructure:"dir"`
-	Watch   bool          `mapstructure:"watch"`
-	Builtin BuiltinConfig `mapstructure:"builtin"`
-	Trust   TrustConfig   `mapstructure:"trust"`
-}
-
-// BuiltinConfig 控制随二进制分发的内置插件。
-type BuiltinConfig struct {
-	// Enabled 为 true 时，启动会把内嵌插件同步到磁盘并参与加载。
-	Enabled bool `mapstructure:"enabled"`
-	// Dir 为落盘目录，为空时使用 <plugins.dir>/_builtin。
-	Dir string `mapstructure:"dir"`
+	// Dir 是自定义插件目录，可覆盖发布包内同名同版本的插件。
+	Dir   string      `mapstructure:"dir"`
+	Watch bool        `mapstructure:"watch"`
+	Trust TrustConfig `mapstructure:"trust"`
 }
 
 type TrustConfig struct {
@@ -149,8 +140,6 @@ func setDefaults(v *viper.Viper) {
 
 	v.SetDefault("plugins.dir", "./data/plugins")
 	v.SetDefault("plugins.watch", true)
-	v.SetDefault("plugins.builtin.enabled", true)
-	v.SetDefault("plugins.builtin.dir", "")
 	v.SetDefault("plugins.trust.enabled", false)
 	v.SetDefault("plugins.trust.requireChecksums", false)
 
@@ -180,10 +169,6 @@ func applyEnvOverrides(cfg *Config) {
 	overrideString(&cfg.Database.Driver, "MWDEPLOY_DATABASE_DRIVER")
 	overrideString(&cfg.Database.DSN, "MWDEPLOY_DATABASE_DSN")
 	overrideString(&cfg.Plugins.Dir, "MWDEPLOY_PLUGINS_DIR")
-	overrideString(&cfg.Plugins.Builtin.Dir, "MWDEPLOY_PLUGINS_BUILTIN_DIR")
-	if v, ok := os.LookupEnv("MWDEPLOY_PLUGINS_BUILTIN_ENABLED"); ok {
-		cfg.Plugins.Builtin.Enabled = v == "1" || strings.EqualFold(v, "true")
-	}
 	overrideString(&cfg.Executor.Mode, "MWDEPLOY_EXECUTOR_MODE")
 	overrideString(&cfg.Log.Level, "MWDEPLOY_LOG_LEVEL")
 	overrideString(&cfg.Auth.JWTSecret, "MWDEPLOY_JWT_SECRET")

@@ -23,13 +23,15 @@
 
 | 来源 | 位置 | 加载顺序 | 说明 |
 | --- | --- | --- | --- |
-| 内置 | `<plugins.dir>/_builtin`（启动时由 `go:embed` 同步） | 先 | 随二进制分发，开箱即用 |
-| 外部 | `plugins.dir`（默认 `./data/plugins`） | 后 | 支持热加载；同名同版本覆盖内置 |
+| 随包 | `<可执行文件目录>/plugins` | 先 | 随发布包分发，解压即用 |
+| 自定义 | `plugins.dir`（默认 `./data/plugins`） | 后 | 支持热加载；同名同版本覆盖随包版本 |
 
 规则：
 
-1. 同一 `name@version` 以**后加载者**为准，即外部覆盖内置。
-2. 以 `_` 或 `.` 开头的目录不会被当作插件（`_builtin` 依靠该规则与外部插件隔离）。
+1. 同一 `name@version` 以**后加载者**为准，即自定义目录覆盖随包版本。
+2. 以 `_` 或 `.` 开头的目录不会被当作插件（如 `_backup`），可用于存放备份。
+3. 随包目录由发布包提供，升级时整体替换 `plugins/`；自定义目录不受升级影响。
+4. 开发期 `go run` 时不存在 `<exeDir>/plugins`，需显式指定 `--plugins-dir ./examples/plugins`。
 3. 内置目录每次启动按文件内容比对覆盖，保证与二进制版本一致；外部目录内容不受影响。
 4. `plugins.builtin.enabled: false` 可关闭内置分发，仅使用外部目录。
 5. 新增插件并希望**随二进制分发**时，必须把它加入 `examples/plugins/embed.go` 的 `//go:embed` 列表并重新构建；仅现场投放则只需复制到 `plugins.dir`，无需重新编译。
@@ -74,9 +76,9 @@ redis/                              # 目录名 = metadata.name
 │   ├── redis.conf.tmpl
 │   └── sentinel.conf.tmpl
 ├── scripts/
-│   └── install-redis.sh
+│   └── install-nginx.sh
 ├── files/
-│   └── redis-7.2.5.tar.gz          # 可选，离线安装包
+│   └── redis-5.0.14.tar.gz         # 可选，file 类型安装包（相对路径引用）
 ├── icons/
 │   └── redis.svg
 ├── checksums.txt                   # 必填（发布时生成）
@@ -84,6 +86,8 @@ redis/                              # 目录名 = metadata.name
 ```
 
 **路径规则**：所有引用路径必须为**相对插件根目录**的 POSIX 路径，禁止 `..`、绝对路径、反斜杠。平台加载时做 `filepath.Clean` 后校验前缀。
+
+**安装包目录**：`type: file` 的安装包统一放 `files/`，`source.file` 与步骤内 `upload.src` 均写相对路径（如 `files/redis-5.0.14.tar.gz`）；含 `{{ }}` 的路径在加载期跳过存在性校验，由运行时读取报错。
 
 ---
 
@@ -183,15 +187,31 @@ software:
         enabled: true
         command: "make -j{{ .cluster.cpuCores }}"
         timeout: 1800s
+
+  # 本地安装包：文件放在插件根目录的 files/ 下，路径相对插件根目录
+  - version: "5.0.14"
+    source:
+      type: file
+      file: "files/redis-5.0.14.tar.gz"
+      sha256: "<该文件的真实 SHA256，64 位小写十六进制>"
+    install:
+      type: tarball
+      stripComponents: 1
+      build: {enabled: false}         # 包内已是编译产物，无需在目标机编译
 ```
+
+> **`type: file` 的目录约定**：安装包统一放在插件根目录的 `files/` 子目录下，`source.file` 写相对插件根目录的路径（如 `files/redis-5.0.14.tar.gz`），
+> `upload` 动作的 `src` 也使用同一路径。`sha256` 必须是该文件的实际摘要，否则上传校验会失败；
+> 替换安装包后需要同步更新 `sha256` 与 `checksums.txt`。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
 | `version` | string | 是 | 展示给用户的软件版本 |
 | `default` | bool | 否 | 默认版本，必有一个 |
 | `source.type` | string | 是 | `url` 平台下载到 `artifacts/` 后分发；`file` 使用包内 `files/`；`package` 用系统包管理器 |
-| `source.sha256` | string | 是 | 64 位小写十六进制，下载后强校验 |
-| `source.proxies` | []string | 否 | 内网镜像，按顺序尝试 |
+| `source.file` | string | 否 | `type=file` 时必填，相对插件根目录的路径，约定放在 `files/` 下 |
+| `source.sha256` | string | 是 | 64 位小写十六进制，分发到目标机后强校验 |
+| `source.proxies` | []string | 否 | 内网镜像，按顺序尝试（仅 `type=url`） |
 | `install.type` | string | 是 | 解包方式 |
 | `install.build.enabled` | bool | 否 | 是否需要在目标机编译 |
 

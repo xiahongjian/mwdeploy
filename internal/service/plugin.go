@@ -175,7 +175,7 @@ func toVersionVO(p *plugin.Plugin) PluginVersionVO {
 	m := p.Manifest
 	source := p.Source
 	if source == "" {
-		source = plugin.SourceExternal
+		source = plugin.SourceCustom
 	}
 	vo := PluginVersionVO{
 		Version:          p.Version(),

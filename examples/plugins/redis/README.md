@@ -15,9 +15,9 @@
 
 | 阶段 | 关键动作 |
 | --- | --- |
-| precheck | OS/架构/内存/磁盘/端口/编译依赖/sudo |
+| precheck | OS/架构/内存/磁盘/端口/解压依赖(tar)/sudo |
 | baseline | hosts、SELinux→permissive、关 swap、ulimit 65535、sysctl `redis` profile、关 THP、chrony、端口放行 |
-| install | 创建 `redis` 用户与目录 → 分发源码包 → 编译安装 |
+| install | 创建 `redis` 用户与目录 → 分发内置安装包 → 解压安装并建立软链 |
 | configure | 渲染 `redis.conf`、systemd unit；哨兵拓扑额外渲染 `sentinel.conf` 与 unit |
 | start | 启动服务并等待端口 |
 | cluster | 等待从节点同步完成 → 等待哨兵互相发现 → 校验哨兵一致指向主节点 |
@@ -31,10 +31,11 @@
 
 ## 已知约束
 
-- **示例中的 `software[0].source.sha256` 为占位符**，必须替换为官方 `redis-7.2.5.tar.gz` 的 SHA256，否则 `upload` 阶段校验失败。
-- 需要目标机具备编译工具链（`gcc`、`make`）；离线环境建议改为 `files/` 内置二进制并跳过编译。
+- **安装包内置于插件**：`software.source.type: file`，文件位于 `files/redis-5.0.14.tar.gz`，`sha256` 为实际摘要（`dbc7a353…03c7`）。
+  替换安装包时需同步更新 `source.file`、`source.sha256`，并重新生成 `checksums.txt`。
+- 包内已是编译好的二进制（`bin/redis-server`、`redis-sentinel`、`redis-cli` 等），目标机只需 `tar`，无需 `gcc`/`make`。
 - `redis.conf` 与 sentinel 配置均带 `# managed-by: mwdeploy` 标记，用于幂等探测，人工修改该行会导致重复渲染。
-- 哨兵配置写入 `{{ dataDir }}/sentinel/` 而非 `/etc`，因为 Sentinel 需要原地重写配置文件（`CONFIG REWRITE`），目录必须对 `redis` 用户可写。
+- Sentinel 需要原地重写自身配置（`CONFIG REWRITE`），因此配置放在 `{{ configDir }}`（默认 `/etc/opt/redis`）且属主为 `redis`；工作目录仍为 `{{ dataDir }}/sentinel`。
 - 关闭 SELinux 请按企业规范选择 `permissive` 或 `disabled`（本示例为 `permissive`，避免要求重启）。
 
 ## 本地校验

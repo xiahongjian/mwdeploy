@@ -26,25 +26,21 @@ platform:
   arch: [amd64, arm64]
   minMemoryMB: 2048
   minDiskGB: 20
-  requiresPackages: [gcc, make, tar]
+  requiresPackages: [tar]
 
 software:
-  - version: "7.2.5"
+  - version: "5.0.14"
     default: true
     source:
-      type: url
-      url: "https://download.redis.io/releases/redis-7.2.5.tar.gz"
-      # 示例占位符：发布前必须替换为官方 SHA256，否则校验失败
-      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
-      proxies:
-        - "https://mirrors.example.com/redis/redis-7.2.5.tar.gz"
+      type: file
+      # 相对插件根目录的路径；安装包统一放在 files/ 下（参见 docs/02 与 examples/plugins/README.md）
+      file: "files/redis-5.0.14.tar.gz"
+      sha256: "dbc7a3530c1ad7e20e6768e9db4974448b6de7bbd4ebfe1d06d28ef5060203c7"
     install:
       type: tarball
       stripComponents: 1
       build:
-        enabled: true
-        command: "make -j{{ .cluster.cpuCores }} MALLOC=libc"
-        timeout: 1800s
+        enabled: false
 
 topologies:
   - name: standalone

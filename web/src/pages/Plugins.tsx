@@ -87,10 +87,10 @@ export default function Plugins() {
       render: (s: string) => (
         <Tag
           bordered={false}
-          color={s === 'builtin' ? 'geekblue' : 'default'}
+          color={s === 'dist' ? 'geekblue' : 'default'}
           style={{ fontSize: 11 }}
         >
-          {s === 'builtin' ? '内置' : '外部'}
+          {s === 'dist' ? '随包' : '自定义'}
         </Tag>
       ),
     },

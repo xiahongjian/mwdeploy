@@ -19,10 +19,10 @@ import (
 
 // 插件来源。
 const (
-	// SourceBuiltin 表示来自编译进二进制的内置插件。
-	SourceBuiltin = "builtin"
-	// SourceExternal 表示来自外部插件目录。
-	SourceExternal = "external"
+	// SourceDist 表示来自发布包内、与可执行文件同级的 plugins 目录。
+	SourceDist = "dist"
+	// SourceCustom 表示来自 plugins.dir 自定义目录，可覆盖随包版本。
+	SourceCustom = "custom"
 )
 
 // Plugin 是加载后的插件实例。
@@ -87,10 +87,10 @@ func (p *Plugin) Software(version string) *Software {
 
 // Options 是注册表构造参数。
 type Options struct {
-	// Dir 是外部插件目录，后加载，可覆盖内置的同名同版本插件。
+	// Dir 是自定义插件目录，后加载，可覆盖随包的同名同版本插件。
 	Dir string
-	// BuiltinDir 是内置插件落盘目录，先加载；为空表示不使用内置插件。
-	BuiltinDir       string
+	// DistDir 是发布包内置插件目录（通常为 <exeDir>/plugins），先加载；为空表示不使用。
+	DistDir          string
 	PlatformVersion  string
 	TrustEnabled     bool
 	TrustPublicKey   string
@@ -128,21 +128,21 @@ func (r *Registry) SetOnChange(fn func([]*Plugin)) { r.onChange = fn }
 
 // LoadAll 全量扫描并加载插件。
 //
-// 先加载内置插件，再加载外部插件；同 name@version 以后加载的外部版本为准。
+// 先加载发布包内插件，再加载自定义目录；同 name@version 以后加载的自定义版本为准。
 func (r *Registry) LoadAll() ([]*Plugin, error) {
 	var loaded []*Plugin
 
-	builtin, err := r.scanRoot(r.opts.BuiltinDir, SourceBuiltin)
+	dist, err := r.scanRoot(r.opts.DistDir, SourceDist)
 	if err != nil {
 		return nil, err
 	}
-	loaded = append(loaded, builtin...)
+	loaded = append(loaded, dist...)
 
-	external, err := r.scanRoot(r.opts.Dir, SourceExternal)
+	custom, err := r.scanRoot(r.opts.Dir, SourceCustom)
 	if err != nil {
 		return nil, err
 	}
-	loaded = append(loaded, external...)
+	loaded = append(loaded, custom...)
 
 	sort.Slice(loaded, func(i, j int) bool {
 		if loaded[i].Name() != loaded[j].Name() {
@@ -157,13 +157,13 @@ func (r *Registry) LoadAll() ([]*Plugin, error) {
 		r.onChange(final)
 	}
 	r.log.Info("插件加载完成",
-		"total", len(final), "builtin", len(builtin), "external", len(external),
-		"dir", r.opts.Dir, "builtinDir", r.opts.BuiltinDir)
+		"total", len(final), "dist", len(dist), "custom", len(custom),
+		"dir", r.opts.Dir, "distDir", r.opts.DistDir)
 	return final, nil
 }
 
 // scanRoot 扫描一个插件根目录下的一级子目录。
-// 以 _ 或 . 开头的目录视为内部目录（如 _builtin），不会被当作插件。
+// 以 _ 或 . 开头的目录视为内部目录（如 _backup），不会被当作插件。
 func (r *Registry) scanRoot(dir, source string) ([]*Plugin, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, nil

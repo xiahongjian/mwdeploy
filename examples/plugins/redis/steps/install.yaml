@@ -35,34 +35,32 @@ steps:
       run: "test -f /tmp/mwdeploy/redis-{{ .software.version }}.tar.gz"
     actions:
       - type: upload
-        name: 上传 redis 源码包
-        src: "artifacts://redis/{{ .software.version }}/redis-{{ .software.version }}.tar.gz"
+        name: 分发 redis 安装包
+        src: "files/redis-{{ .software.version }}.tar.gz"
         dst: "/tmp/mwdeploy/redis-{{ .software.version }}.tar.gz"
         mode: "0644"
         owner: root:root
         checksum: "sha256:{{ .software.sha256 }}"
         createDirs: true
 
-  - id: compile-install
-    name: 编译并安装 Redis
-    description: 源码编译通常需要 3-10 分钟，超时设置为 30 分钟
-    timeout: 1800s
+  - id: extract-install
+    name: 解压安装 Redis
+    description: 安装包内已包含编译好的二进制，解压并建立命令软链即可
+    timeout: 300s
     retry: {times: 0}
     check:
       type: command
       run: "test -x {{ .params.installDir }}/bin/redis-server && {{ .params.installDir }}/bin/redis-server --version | grep -q 'v={{ .software.version }}'"
     actions:
-      - type: script
-        name: 执行安装脚本
-        src: scripts/install-redis.sh
-        interpreter: /bin/bash
+      - type: command
+        name: 解压到安装目录
         sudo: true
-        timeout: 1800s
-        cleanup: true
-        args:
-          - "{{ .software.version }}"
-          - "{{ .params.installDir }}"
-          - "/tmp/mwdeploy/redis-{{ .software.version }}.tar.gz"
+        timeout: 300s
+        run: "mkdir -p {{ .params.installDir }} && tar -xzf /tmp/mwdeploy/redis-{{ .software.version }}.tar.gz -C {{ .params.installDir }} --strip-components=1 && chown -R root:root {{ .params.installDir }}"
+      - type: command
+        name: 建立命令软链
+        sudo: true
+        run: "for p in redis-server redis-sentinel redis-cli; do ln -sf {{ .params.installDir }}/bin/$p /usr/local/bin/$p; done"
     verify:
       - type: command
         name: 校验版本

@@ -19,11 +19,14 @@
 ## 2. 目录规划
 
 ```
-/usr/local/bin/mwdeploy          # 可执行文件
+/opt/mwdeploy/                   # 发布包解压根目录
+├── mwdeploy                     # 可执行文件
+└── plugins/                     # 随包插件（必须与可执行文件同级）
+/usr/local/bin/mwdeploy          # 指向 /opt/mwdeploy/mwdeploy 的软链
 /etc/mwdeploy/config.yaml        # 配置
 /etc/mwdeploy/master.key         # 主密钥（0600，首次启动自动生成）
 /var/lib/mwdeploy/mwdeploy.db    # SQLite 数据库
-/var/lib/mwdeploy/plugins/       # 插件目录
+/var/lib/mwdeploy/plugins/       # 自定义插件目录（可覆盖随包版本）
 /var/lib/mwdeploy/artifacts/     # 安装包缓存（可选）
 /var/log/mwdeploy/               # 日志（若配置输出到文件）
 ```
@@ -33,8 +36,16 @@ sudo useradd -r -s /sbin/nologin mwdeploy
 sudo install -d -o mwdeploy -g mwdeploy -m 0750 /var/lib/mwdeploy
 sudo install -d -o mwdeploy -g mwdeploy -m 0750 /var/lib/mwdeploy/plugins
 sudo install -d -o root -g mwdeploy -m 0750 /etc/mwdeploy
-sudo install -m 0755 bin/mwdeploy /usr/local/bin/mwdeploy
+
+# 解压发布包（内含 mwdeploy 与 plugins/）
+sudo mkdir -p /opt/mwdeploy
+sudo unzip mwdeploy-<version>-linux-amd64.zip -d /tmp
+sudo cp -r /tmp/mwdeploy-<version>-linux-amd64/. /opt/mwdeploy/
+sudo ln -sf /opt/mwdeploy/mwdeploy /usr/local/bin/mwdeploy
 ```
+
+> 插件目录按**可执行文件所在目录**定位：软链启动时仍解析到 `/opt/mwdeploy/mwdeploy`，
+> 因此 `plugins/` 必须与真实二进制同级，不能只复制二进制到 `/usr/local/bin`。
 
 ---
 
@@ -52,8 +63,7 @@ sudo vi /etc/mwdeploy/config.yaml
 | `server.addr` | `:8080` 或反向代理后 `127.0.0.1:8080` | 仅内网暴露 |
 | `database.driver` | `sqlite`（默认）| 单实例足够；多实例或多任务并发 >20 时切 MySQL |
 | `auth.bootstrapAdmin.password` | 留空 | 首次启动生成随机密码并打印日志 |
-| `plugins.dir` | `/var/lib/mwdeploy/plugins` | 外部插件目录；同名同版本覆盖内置插件 |
-| `plugins.builtin.enabled` | `true`（默认） | 五个内置插件随二进制分发，开箱即用；设为 `false` 则仅用外部目录 |
+| `plugins.dir` | `/var/lib/mwdeploy/plugins` | 自定义插件目录；同名同版本覆盖随包插件 |
 | `plugins.watch` | `true` | 投放新插件后自动加载 |
 | `plugins.trust.enabled` | 生产建议 `true` | 校验 `checksums.txt`，防止插件被篡改 |
 | `plugins.trust.publicKeyFile` | 团队公钥路径 | 配合 `mwdeploy plugin sign` 使用 |
@@ -84,7 +94,7 @@ Wants=network-online.target
 Type=simple
 User=mwdeploy
 Group=mwdeploy
-ExecStart=/usr/local/bin/mwdeploy --config /etc/mwdeploy/config.yaml
+ExecStart=/opt/mwdeploy/mwdeploy --config /etc/mwdeploy/config.yaml
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=65535
@@ -165,7 +175,9 @@ find . -type f ! -name 'checksums.txt' ! -name 'checksums.txt.sig' -print0 \
 mwdeploy plugin sign ./redis --key ~/.mwdeploy/plugin.key
 ```
 
-投放插件只需把目录复制到 `plugins.dir`，平台在 500ms 去抖后自动重载；重载失败会保留上一可用版本并在插件页展示错误。
+随包插件位于 `<可执行文件目录>/plugins`（默认 `/opt/mwdeploy/plugins`），升级时整体替换该目录即可，无需重新编译。
+投放自定义插件只需把目录复制到 `plugins.dir`，平台在 500ms 去抖后自动重载；重载失败会保留上一可用版本并在插件页展示错误。
+自定义目录中同名同版本的插件会覆盖随包版本，删除后自动回落到随包版本。
 
 ---
 
@@ -213,9 +225,13 @@ mwdeploy plugin sign ./redis --key ~/.mwdeploy/plugin.key
 sqlite3 /var/lib/mwdeploy/mwdeploy.db ".backup '/backup/mwdeploy-pre-upgrade.db'"
 cp /etc/mwdeploy/master.key /backup/
 
-# 2. 替换二进制
+# 2. 替换二进制与插件（插件不随二进制更新，必须同步替换 plugins/）
 sudo systemctl stop mwdeploy
-sudo install -m 0755 mwdeploy-new /usr/local/bin/mwdeploy
+sudo unzip mwdeploy-<version>-linux-amd64.zip -d /tmp
+sudo install -m 0755 /tmp/mwdeploy-<version>-linux-amd64/mwdeploy /opt/mwdeploy/mwdeploy
+sudo rm -rf /opt/mwdeploy/plugins
+sudo cp -r /tmp/mwdeploy-<version>-linux-amd64/plugins /opt/mwdeploy/plugins
+sudo chown -R root:root /opt/mwdeploy
 sudo systemctl start mwdeploy
 
 # 3. 验证
@@ -223,6 +239,8 @@ curl -fsS http://127.0.0.1:8080/readyz
 ```
 
 数据库迁移在启动时自动执行（仅新增表/列/索引）。**升级前请确认插件 `platform.compat` 覆盖新版本**，不满足的插件会被标记为 `incompatible`，已有实例仍可查看与续跑。
+
+> 若曾基于已下线的软件版本创建实例（例如 Redis 7.2.5），升级后重建计划会提示「软件版本不存在」，需删除重建或手工修正 `clusters.software_version`。
 
 ---
 
