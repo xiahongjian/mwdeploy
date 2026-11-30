@@ -3,6 +3,7 @@ package baseline
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -229,6 +230,62 @@ var sysctlProfiles = map[string][]string{
 	},
 }
 
+// buildSysctlConf 把 profile 与 overrides 合并成配置文件内容。
+//
+// overrides 采用「覆盖」语义：profile 中已存在的键在原位置替换取值，
+// 新键按字典序追加，保证同一个键只出现一次且多次执行产物稳定。
+func buildSysctlConf(profile string, overrides map[string]string) (string, error) {
+	items, ok := sysctlProfiles[profile]
+	if !ok {
+		return "", fmt.Errorf("未知 sysctl profile: %s", profile)
+	}
+
+	order := make([]string, 0, len(items)+len(overrides))
+	values := make(map[string]string, len(items)+len(overrides))
+	for _, line := range items {
+		key, value, ok := splitSysctlLine(line)
+		if !ok {
+			continue
+		}
+		if _, exists := values[key]; !exists {
+			order = append(order, key)
+		}
+		values[key] = value
+	}
+
+	var extra []string
+	for k, v := range overrides {
+		if strings.TrimSpace(v) == "" {
+			continue
+		}
+		if _, exists := values[k]; exists {
+			values[k] = v
+			continue
+		}
+		extra = append(extra, k)
+	}
+	sort.Strings(extra)
+	for _, k := range extra {
+		order = append(order, k)
+		values[k] = overrides[k]
+	}
+
+	var conf strings.Builder
+	conf.WriteString("# managed-by: mwdeploy\n")
+	for _, k := range order {
+		conf.WriteString(k + " = " + values[k] + "\n")
+	}
+	return conf.String(), nil
+}
+
+func splitSysctlLine(line string) (string, string, bool) {
+	idx := strings.Index(line, "=")
+	if idx <= 0 {
+		return "", "", false
+	}
+	return strings.TrimSpace(line[:idx]), strings.TrimSpace(line[idx+1:]), true
+}
+
 func (m *sysctlModule) Apply(ctx context.Context, bc *Context, params map[string]any) (Result, error) {
 	profile := strParam(params, "profile", "common")
 	file := strParam(params, "file", "/etc/sysctl.d/99-mwdeploy.conf")
@@ -241,18 +298,12 @@ func (m *sysctlModule) Apply(ctx context.Context, bc *Context, params map[string
 		overrides = raw
 	}
 
-	items, ok := sysctlProfiles[profile]
-	if !ok {
-		return Result{}, fmt.Errorf("未知 sysctl profile: %s", profile)
+	confText, err := buildSysctlConf(profile, overrides)
+	if err != nil {
+		return Result{}, err
 	}
 	var conf strings.Builder
-	conf.WriteString("# managed-by: mwdeploy\n")
-	for _, line := range items {
-		conf.WriteString(line + "\n")
-	}
-	for k, v := range overrides {
-		conf.WriteString(k + " = " + v + "\n")
-	}
+	conf.WriteString(confText)
 
 	script := fmt.Sprintf(`set -e
 TMP=%s.tmp

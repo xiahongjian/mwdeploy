@@ -58,7 +58,12 @@ steps:
         module: firewalld
         params: {state: "{{ .params.firewallState }}"}
     verify:
+      # 同一个键只能出现一次：overrides 是覆盖而非追加
       - type: command
-        name: 校验内核参数已写入
-        run: "grep -c 'vm.max_map_count' /etc/sysctl.d/99-mwdeploy.conf 2>/dev/null || true"
-        expect: {stdoutMatches: "^[1-9]$"}
+        name: 校验内核参数无重复
+        run: "grep -c '^vm.max_map_count' /etc/sysctl.d/99-mwdeploy.conf 2>/dev/null || true"
+        expect: {stdoutMatches: "^1$"}
+      - type: command
+        name: 校验 swappiness 无重复
+        run: "grep -c '^vm.swappiness' /etc/sysctl.d/99-mwdeploy.conf 2>/dev/null || true"
+        expect: {stdoutMatches: "^1$"}
