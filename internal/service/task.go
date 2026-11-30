@@ -138,9 +138,23 @@ func (s *TaskService) Retry(ctx context.Context, parentID, operatorID uint64, in
 		params[k] = v
 	}
 
+	// 未显式指定续跑点时，从父任务的步骤记录中自动定位第一个失败/未完成的步骤，
+	// 否则 resume 为空会导致整条流水线从头执行。
+	phase, step := in.Phase, in.Step
+	if phase == "" {
+		var derr error
+		phase, step, derr = s.firstIncompleteStep(ctx, parent.ID)
+		if derr != nil {
+			return nil, derr
+		}
+		if phase == "" {
+			return nil, errs.Conflict("该任务没有失败的步骤，无需续跑")
+		}
+	}
+
 	resumeJSON, _ := json.Marshal(map[string]any{
-		"phase":           in.Phase,
-		"step":            in.Step,
+		"phase":           phase,
+		"step":            step,
 		"onlyFailedNodes": in.OnlyFailedNodes,
 	})
 
@@ -160,6 +174,27 @@ func (s *TaskService) Retry(ctx context.Context, parentID, operatorID uint64, in
 	s.bus.InitSeq(task.ID, 0)
 	s.runner.Start(context.Background(), task, plan, params)
 	return task, nil
+}
+
+// firstIncompleteStep 返回父任务中第一个失败（优先）或未完成的阶段与步骤。
+func (s *TaskService) firstIncompleteStep(ctx context.Context, taskID uint64) (string, string, error) {
+	steps, err := s.store.Tasks.ListSteps(ctx, taskID)
+	if err != nil {
+		return "", "", errs.Internal("查询步骤执行记录失败").Wrap(err)
+	}
+	for _, rec := range steps {
+		if rec.Status == store.StepStatusFailed {
+			return rec.Phase, rec.StepID, nil
+		}
+	}
+	for _, rec := range steps {
+		switch rec.Status {
+		case store.StepStatusSucceeded, store.StepStatusSkipped:
+			continue
+		}
+		return rec.Phase, rec.StepID, nil
+	}
+	return "", "", nil
 }
 
 // Cancel 取消任务。

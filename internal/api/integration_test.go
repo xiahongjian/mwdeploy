@@ -35,6 +35,7 @@ type testApp struct {
 	server *httptest.Server
 	db     *sql.DB
 	st     *store.Store
+	exec   *executor.Factory
 }
 
 func newTestApp(t *testing.T) *testApp {
@@ -114,7 +115,7 @@ func newTestApp(t *testing.T) *testApp {
 	})
 
 	srv := httptest.NewServer(router)
-	app := &testApp{t: t, base: srv.URL + "/api/v1", server: srv, st: st}
+	app := &testApp{t: t, base: srv.URL + "/api/v1", server: srv, st: st, exec: execFactory}
 	if raw, derr := st.DB.DB(); derr == nil {
 		app.db = raw
 	}
@@ -564,6 +565,77 @@ func TestTaskDelete(t *testing.T) {
 	}
 	if code := app.do("DELETE", fmt.Sprintf("/tasks/%d", running.ID), nil, nil); code != http.StatusConflict {
 		t.Fatalf("运行中任务删除应 409，实际 %d", code)
+	}
+}
+
+// TestRetryResumesFromFailedStep 验证续跑从失败步骤继续，而不是重跑整个流水线。
+func TestRetryResumesFromFailedStep(t *testing.T) {
+	app := newTestApp(t)
+	app.login()
+
+	tc := deployCase{
+		name: "redis-retry", plugin: "redis", topology: "standalone", nodes: 1, network: "10.21.8.",
+		params: func() map[string]any {
+			return map[string]any{"installDir": "/opt/redis", "password": "Redis#2026Pass"}
+		},
+	}
+	clusterID := app.createCluster(tc)
+
+	// 让 start 阶段独有的 systemctl enable --now redis 必然失败，任务停在 start
+	app.exec.FakeRegistry().AddFault(executor.FaultRule{Match: "enable --now redis", Times: 999})
+	failedTaskID := app.deploy(clusterID, false)
+	app.exec.FakeRegistry().ClearFaults()
+
+	var failed map[string]any
+	if code := app.do("GET", fmt.Sprintf("/tasks/%d", failedTaskID), nil, &failed); code != http.StatusOK {
+		t.Fatalf("查询失败任务出错: %d", code)
+	}
+	if failed["status"] != "failed" {
+		t.Fatalf("期望首次任务失败，实际 %v", failed["status"])
+	}
+
+	var retryResp struct {
+		TaskID uint64 `json:"taskId"`
+	}
+	if code := app.do("POST", fmt.Sprintf("/tasks/%d/retry", failedTaskID), map[string]any{
+		"onlyFailedNodes": true,
+	}, &retryResp); code != http.StatusOK && code != http.StatusAccepted {
+		t.Fatalf("续跑失败: %d", code)
+	}
+
+	deadline := time.Now().Add(120 * time.Second)
+	status := ""
+	for time.Now().Before(deadline) {
+		var child map[string]any
+		if code := app.do("GET", fmt.Sprintf("/tasks/%d", retryResp.TaskID), nil, &child); code != http.StatusOK {
+			t.Fatalf("查询续跑任务出错: %d", code)
+		}
+		status, _ = child["status"].(string)
+		if status == "succeeded" || status == "failed" || status == "canceled" {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if status != "succeeded" {
+		t.Fatalf("续跑任务应成功，实际 %s", status)
+	}
+
+	carried := 0
+	firstPhase := ""
+	for _, s := range app.steps(retryResp.TaskID) {
+		if s.SkipReason == "carried_over" {
+			carried++
+			continue
+		}
+		if firstPhase == "" && s.Status != "skipped" {
+			firstPhase = s.Phase
+		}
+	}
+	if carried == 0 {
+		t.Fatal("续跑应把之前的步骤标记为 carried_over，实际从头执行")
+	}
+	if firstPhase != "start" {
+		t.Fatalf("续跑应从 start 阶段开始，实际 %s", firstPhase)
 	}
 }
 

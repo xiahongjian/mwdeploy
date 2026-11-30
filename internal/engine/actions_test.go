@@ -12,9 +12,9 @@ func TestCheckExpectTrimsTrailingNewline(t *testing.T) {
 	r := &ActionRunner{env: &ExecEnvironment{}}
 
 	cases := []struct {
-		name   string
+		name    string
 		pattern string
-		stdout string
+		stdout  string
 		wantErr bool
 	}{
 		{"单行数字带换行应匹配", "^[1-9]$", "1\n", false},
