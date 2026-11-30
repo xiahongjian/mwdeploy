@@ -88,25 +88,29 @@ export default function LogConsole({ taskId, hosts }: Props) {
     term.open(containerRef.current)
     termRef.current = term
     fitRef.current = fit
-    setTimeout(() => {
+
+    const refit = () => {
       try {
         fit.fit()
+        if (autoRef.current) term.scrollToBottom()
       } catch {
         /* 容器尚未布局完成时忽略 */
       }
-    }, 60)
-
-    const onResize = () => {
-      try {
-        fit.fit()
-      } catch {
-        /* ignore */
-      }
     }
-    window.addEventListener('resize', onResize)
+
+    // 字体加载完成后再测量，否则行高偏小会多算一行
+    const rafId = requestAnimationFrame(refit)
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(refit).catch(() => undefined)
+    }
+
+    // 面板折叠/展开、窗口缩放都会改变容器尺寸
+    const observer = new ResizeObserver(() => refit())
+    observer.observe(containerRef.current)
 
     return () => {
-      window.removeEventListener('resize', onResize)
+      cancelAnimationFrame(rafId)
+      observer.disconnect()
       term.dispose()
       termRef.current = null
     }
