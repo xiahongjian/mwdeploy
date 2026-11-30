@@ -186,7 +186,13 @@ func (r *Registry) scanRoot(dir, source string) ([]*Plugin, error) {
 		if strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".") {
 			continue
 		}
-		out = append(out, r.loadOne(filepath.Join(dir, name), source))
+		root := filepath.Join(dir, name)
+		// 没有 manifest.yaml 的目录不是插件（如 schema/、docs/），静默跳过
+		if !fileExists(filepath.Join(root, "manifest.yaml")) {
+			r.log.Debug("跳过非插件目录", "dir", root, "source", source)
+			continue
+		}
+		out = append(out, r.loadOne(root, source))
 	}
 	return out, nil
 }

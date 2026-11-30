@@ -55,6 +55,16 @@
 3. 配置目录默认 `root:<service> 0750`；若服务运行时会写回配置（如 Redis Sentinel），属主改为服务用户。
 4. `required` 且带 `default` 的参数在未传时使用默认值，不会被判定为缺失（校验器先填默认再校验必填）。
 
+### 1.3 结构约束（JSON Schema）
+
+`schema/manifest.schema.json` 与 `schema/steps.schema.json` 用 JSON Schema（2020-12）描述 YAML 的结构约束：
+
+- 每个 YAML 首行声明 `# yaml-language-server: $schema=<相对路径>`，编辑器可获得补全与实时校验；
+- `mwdeploy plugin validate` 在插件同级存在 `schema/` 时自动执行结构校验，缺失该目录则跳过；
+- 仓库测试会校验全部示例插件满足 schema，并检查 schema 顶层字段与 Go 结构体不漂移。
+
+职责边界：JSON Schema 只管**结构**（必填、类型、枚举、正则、范围）；文件引用、角色与 nodeRange 兼容性、`params.*` 引用、模板语法由 `plugin validate` 的业务规则负责。
+
 ---
 
 ## 2. 目录结构

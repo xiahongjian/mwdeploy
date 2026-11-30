@@ -15,6 +15,33 @@
 
 > 除 `redis` 使用真实安装包与摘要外，其余示例的 `software[].source.sha256` 均为占位符（`0000...`），复制使用前必须替换为实际摘要，否则 `upload` 阶段校验失败。
 
+## 结构约束与编辑器提示
+
+`schema/` 下提供两份 JSON Schema，描述 YAML 能写成什么样：
+
+| 文件 | 约束对象 | 主要内容 |
+| --- | --- | --- |
+| `schema/manifest.schema.json` | `manifest.yaml` | 必填字段、枚举（category/os.family/arch）、`source.type=file` 必须有 `file`、端口范围、角色 assign 等 |
+| `schema/steps.schema.json` | `steps/*.yaml` | 7 个阶段、步骤必填项、8 种动作类型、`check` 必须是 command、枚举与类型 |
+
+每个 YAML 首行已声明：
+
+```yaml
+# yaml-language-server: $schema=../schema/manifest.schema.json
+```
+
+- **VS Code**：安装 YAML 扩展后即可字段补全、未知字段标红、枚举下拉提示
+- **IntelliJ IDEA**：`Settings → Languages & Frameworks → Schemas and DTDs → JSON Schema Mappings` 添加映射
+- **CI**：
+  ```bash
+  check-jsonschema --schemafile examples/plugins/schema/manifest.schema.json examples/plugins/*/manifest.yaml
+  check-jsonschema --schemafile examples/plugins/schema/steps.schema.json examples/plugins/*/steps/*.yaml
+  ```
+
+`mwdeploy plugin validate` 在插件目录同级存在 `schema/` 时会自动做结构校验；发布包里不带该目录，会自动跳过，不影响加载。
+
+> JSON Schema 只负责**结构**；文件引用是否存在、角色 min/max 与 nodeRange 是否兼容、`params.*` 引用是否有效、模板语法等仍由 `plugin validate` 校验。
+
 ## 目录规范（FHS）
 
 插件在目标机上下发的目录遵循 FHS，均可通过参数覆盖，默认值如下：

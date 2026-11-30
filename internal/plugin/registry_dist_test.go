@@ -72,6 +72,26 @@ func TestLoadAllCustomOverridesDist(t *testing.T) {
 	}
 }
 
+// TestScanRootSkipsNonPluginDirs 确保没有 manifest.yaml 的目录（如 schema/）不会被当成插件。
+func TestScanRootSkipsNonPluginDirs(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"schema", "docs"} {
+		if err := os.MkdirAll(filepath.Join(dir, name), 0o755); err != nil {
+			t.Fatalf("创建目录失败: %v", err)
+		}
+	}
+	copyPlugin(t, filepath.Join("..", "..", "examples", "plugins", "redis"), filepath.Join(dir, "redis"))
+
+	reg := NewRegistry(Options{Dir: dir, PlatformVersion: "0.1.0"})
+	list, err := reg.LoadAll()
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if len(list) != 1 || list[0].Name() != "redis" {
+		t.Fatalf("只应加载 redis，实际 %d 个", len(list))
+	}
+}
+
 func TestScanRootSkipsInternalDirs(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"_backup", ".cache"} {
