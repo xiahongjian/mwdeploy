@@ -66,6 +66,30 @@ first={{ ipAt 1 }} role={{ roleOf 1 }}`
 	}
 }
 
+// TestValidateSyntax 校验静态模板检查能识别非法索引并放行自定义函数。
+func TestValidateSyntax(t *testing.T) {
+	r := New()
+	cases := []struct {
+		text string
+		bad  bool
+	}{
+		{`内存不足（当前 {{ index .facts.diskAvailGB "/" }}GB）`, false},
+		{`内存不足（当前 {{ .facts.diskAvailGB['/'] }}GB）`, true},
+		{`mkdir -p {{ .params.dataDir | quote }}`, false},
+		{`{{ (index .nodes 0).hostname }}`, false},
+		{`{{ .nodes[0].hostname }}`, true},
+	}
+	for _, c := range cases {
+		err := r.Validate(c.text)
+		if c.bad && err == nil {
+			t.Errorf("期望语法错误但通过: %s", c.text)
+		}
+		if !c.bad && err != nil {
+			t.Errorf("期望通过但报错: %s -> %v", c.text, err)
+		}
+	}
+}
+
 func TestRenderMissingKey(t *testing.T) {
 	r := New()
 	if _, err := r.Render("{{ .params.notExist }}", testVars()); err == nil {

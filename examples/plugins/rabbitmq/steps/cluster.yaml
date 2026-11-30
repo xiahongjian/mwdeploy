@@ -23,7 +23,7 @@ steps:
       - type: command
         name: 加入集群
         timeout: 300s
-        run: "/usr/local/bin/rabbitmqctl-mw join_cluster rabbit@{{ .nodes[0].hostname }}"
+        run: "/usr/local/bin/rabbitmqctl-mw join_cluster rabbit@{{ (index .nodes 0).hostname }}"
       - type: command
         name: 启动应用
         timeout: 300s
@@ -32,7 +32,7 @@ steps:
       - type: command
         name: 校验集群状态
         run: "/usr/local/bin/rabbitmqctl-mw -q cluster_status"
-        expect: {stdoutContains: "rabbit@{{ .nodes[0].hostname }}"}
+        expect: {stdoutContains: "rabbit@{{ (index .nodes 0).hostname }}"}
 
   - id: wait-cluster-size
     name: 等待集群节点数达标

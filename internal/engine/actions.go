@@ -17,6 +17,9 @@ import (
 	"github.com/mwdeploy/mwdeploy/internal/template"
 )
 
+// templatePlaceholderRe 匹配模板占位符，用于渲染失败时清除原文。
+var templatePlaceholderRe = regexp.MustCompile(`\{\{[^{}]*\}\}`)
+
 // AssertionError 表示断言类失败，通常不需要重试。
 type AssertionError struct{ Message string }
 
@@ -432,6 +435,8 @@ func (r *ActionRunner) runAssert(ctx context.Context, a *plugin.Action) error {
 			msg = rendered
 		} else {
 			r.log("warn", "断言消息渲染失败: "+rerr.Error())
+			// 回退：去掉无法解析的占位符，避免把 {{ ... }} 原文抛给用户
+			msg = templatePlaceholderRe.ReplaceAllString(msg, "")
 		}
 	}
 	if msg == "" {

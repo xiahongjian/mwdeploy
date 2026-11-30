@@ -49,9 +49,17 @@ func (r *Renderer) Render(text string, vars map[string]any) (out string, err err
 	return out, nil
 }
 
-// Validate 只校验模板语法。
+// Validate 只校验模板语法（不执行渲染）。
+// 需要注册与 Render 一致的函数集合，否则 Parse 会因「函数未定义」误报。
 func (r *Renderer) Validate(text string) error {
-	_, err := template.New("plugin").Funcs(sprig.TxtFuncMap()).Parse(text)
+	funcs := sprig.TxtFuncMap()
+	for _, name := range []string{"env", "expandenv", "getHostByName"} {
+		delete(funcs, name)
+	}
+	for k, v := range customFuncs(nil) {
+		funcs[k] = v
+	}
+	_, err := template.New("plugin").Funcs(funcs).Parse(text)
 	if err != nil {
 		return fmt.Errorf("模板语法错误: %w", err)
 	}

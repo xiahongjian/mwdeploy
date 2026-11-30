@@ -11,6 +11,7 @@ import (
 
 	"github.com/mwdeploy/mwdeploy/internal/pkg/pathx"
 	"github.com/mwdeploy/mwdeploy/internal/pkg/semver"
+	"github.com/mwdeploy/mwdeploy/internal/template"
 )
 
 // 问题级别。
@@ -550,7 +551,26 @@ func (r *ValidateResult) validateAction(path string, a Action, isCheck bool) {
 	if isCheck && a.Type != "command" {
 		r.errorf(path, "check 只能使用 command 动作")
 	}
+	r.checkTemplates(path, a)
 	r.scanParamRefs(path, a)
+}
+
+// checkTemplates 静态校验动作中的模板语法（不执行渲染）。
+// 覆盖 message 这类只在失败路径才渲染的字段，避免上线后才暴露语法错误。
+func (r *ValidateResult) checkTemplates(path string, a Action) {
+	texts := []string{a.Run, a.Stdin, a.Src, a.Dst, a.Validate, a.Message}
+	for _, v := range a.Env {
+		texts = append(texts, v)
+	}
+	texts = append(texts, a.Args...)
+	for _, text := range texts {
+		if !strings.Contains(text, "{{") {
+			continue
+		}
+		if err := template.New().Validate(text); err != nil {
+			r.errorf(path, "%v", err)
+		}
+	}
 }
 
 func (r *ValidateResult) scanParamRefs(path string, a Action) {
