@@ -29,12 +29,22 @@ steps:
 
   - id: verify-limits
     name: 校验文件句柄限制
+    description: baseline 模块写入的是 /etc/security/limits.d/99-mwdeploy.conf，而不是 limits.conf
     alwaysRun: true
     actions:
       - type: command
-        name: 读取 limits.conf
-        run: "grep -E '^\\*[[:space:]]+soft[[:space:]]+nofile' /etc/security/limits.conf 2>/dev/null | awk '{print $4}' | head -1"
-        expect: {stdoutMatches: "^[0-9]+$"}
+        name: 读取 limits.d 中的 nofile
+        run: "grep -E '^\\*[[:space:]]+soft[[:space:]]+nofile' /etc/security/limits.d/99-mwdeploy.conf 2>/dev/null | awk '{print $4}' | head -1"
+        expect: {stdoutMatches: "^{{ .params.nofile }}$"}
+      - type: command
+        name: 读取 limits.d 中的 memlock
+        run: "grep -E '^\\*[[:space:]]+soft[[:space:]]+memlock' /etc/security/limits.d/99-mwdeploy.conf 2>/dev/null | awk '{print $4}' | head -1"
+        expect: {stdoutMatches: "^{{ .params.memlock }}$"}
+      - type: command
+        name: 校验 systemd 默认限制
+        when: "params.applyToSystemd"
+        run: "grep -E '^DefaultLimitNOFILE=' /etc/systemd/system.conf.d/99-mwdeploy.conf 2>/dev/null | cut -d= -f2"
+        expect: {stdoutMatches: "^[0-9]+:[0-9]+$"}
 
   - id: verify-sysctl
     name: 校验内核参数
