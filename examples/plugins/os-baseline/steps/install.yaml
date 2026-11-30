@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 600s
+
+steps:
+  - id: install-packages
+    name: 安装基础依赖包
+    description: 通过系统包管理器安装中间件常用依赖，已安装的自动跳过
+    when: "len(params.packages) > 0"
+    timeout: 600s
+    check:
+      type: command
+      run: "for p in {{ range .params.packages }}{{ . }} {{ end }}; do rpm -q $p >/dev/null 2>&1 || dpkg -s $p >/dev/null 2>&1 || exit 1; done"
+    actions:
+      - type: command
+        name: 通过包管理器安装
+        sudo: true
+        timeout: 540s
+        run: "if command -v dnf >/dev/null 2>&1; then dnf install -y {{ range .params.packages }}{{ . }} {{ end }}; elif command -v yum >/dev/null 2>&1; then yum install -y {{ range .params.packages }}{{ . }} {{ end }}; elif command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y {{ range .params.packages }}{{ . }} {{ end }}; else echo '未找到可用的包管理器' >&2; exit 1; fi"
+    verify:
+      - type: command
+        name: 确认包数量
+        run: "echo {{ range .params.packages }}{{ . }} {{ end }} | wc -w"
+        expect: {stdoutMatches: "^[1-9][0-9]*$"}

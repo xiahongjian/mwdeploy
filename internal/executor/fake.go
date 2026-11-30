@@ -275,6 +275,10 @@ func (f *FakeExecutor) synthesize(cmd Command) (string, string) {
 		return "", stderr
 	case strings.Contains(c, "getenforce"):
 		return "Permissive", stderr
+	case strings.Contains(c, "transparent_hugepage"):
+		return "always [never] never", stderr
+	case strings.Contains(c, "swapon"):
+		return "", stderr
 	case strings.Contains(c, "df -P"):
 		return "42", stderr
 	case strings.Contains(c, "uname -r"):

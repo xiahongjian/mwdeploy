@@ -267,6 +267,17 @@ var deployCases = []deployCase{
 			}
 		},
 	},
+	{
+		name: "os-baseline-hosts", plugin: "os-baseline", topology: "hosts", nodes: 2, network: "10.21.7.",
+		params: func() map[string]any {
+			return map[string]any{
+				"selinuxState":  "permissive",
+				"firewallState": "stopped",
+				"sysctlProfile": "es",
+				"maxMapCount":   262144,
+			}
+		},
+	},
 }
 
 func (a *testApp) createCluster(tc deployCase) uint64 {
@@ -584,8 +595,8 @@ func TestPluginsResponseShape(t *testing.T) {
 	if uerr := json.Unmarshal(body, &raw); uerr != nil {
 		t.Fatalf("解析响应失败: %v", uerr)
 	}
-	if len(raw.Items) != 5 {
-		t.Fatalf("期望 5 个插件，实际 %d", len(raw.Items))
+	if len(raw.Items) != 6 {
+		t.Fatalf("期望 6 个插件，实际 %d", len(raw.Items))
 	}
 
 	fields := []string{"issues", "topologies", "softwareVersions"}
@@ -621,7 +632,7 @@ func TestDeployAllPlugins(t *testing.T) {
 	if code := app.do("GET", "/plugins", nil, &pluginsResp); code != http.StatusOK {
 		t.Fatalf("查询插件失败: %d", code)
 	}
-	if len(pluginsResp.Items) != 5 {
+	if len(pluginsResp.Items) != 6 {
 		t.Fatalf("期望加载 5 个插件，实际 %d", len(pluginsResp.Items))
 	}
 

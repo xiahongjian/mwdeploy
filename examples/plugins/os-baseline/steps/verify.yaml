@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: verify-selinux
+    name: 校验 SELinux
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取当前模式
+        run: "getenforce 2>/dev/null || echo Disabled"
+      - type: assert
+        expr: "params.selinuxState == 'enforcing' || result.stdout != 'Enforcing'"
+        message: "SELinux 仍为 Enforcing（目标 {{ .params.selinuxState }}，主机 {{ .node.ip }}）"
+
+  - id: verify-swap
+    name: 校验 swap 已关闭
+    when: "!params.swapEnabled"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 统计启用的 swap 设备
+        run: "swapon --show --noheadings 2>/dev/null | wc -l"
+        expect: {stdoutMatches: "^0$"}
+
+  - id: verify-limits
+    name: 校验文件句柄限制
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取 limits.conf
+        run: "grep -E '^\\*[[:space:]]+soft[[:space:]]+nofile' /etc/security/limits.conf 2>/dev/null | awk '{print $4}' | head -1"
+        expect: {stdoutMatches: "^[0-9]+$"}
+
+  - id: verify-sysctl
+    name: 校验内核参数
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取 vm.max_map_count
+        run: "sysctl -n vm.max_map_count"
+        expect: {stdoutMatches: "^[0-9]{5,}$"}
+      - type: command
+        name: 读取 vm.swappiness
+        run: "sysctl -n vm.swappiness"
+        expect: {stdoutMatches: "^[0-9]{1,3}$"}
+
+  - id: verify-thp
+    name: 校验透明大页
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取 THP 状态
+        run: "cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null || true"
+        expect: {stdoutContains: "[never]"}
+
+  - id: verify-firewall
+    name: 校验防火墙状态
+    when: "params.firewallState == 'stopped'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 firewalld 是否运行
+        run: "systemctl is-active firewalld 2>/dev/null || echo inactive"
+      - type: assert
+        expr: "result.stdout != 'active'"
+        message: "firewalld 仍在运行，未按参数关闭（主机 {{ .node.ip }}）"

@@ -75,22 +75,22 @@
           "source": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["type", "sha256"],
+            "required": ["type"],
             "properties": {
               "type": { "enum": ["url", "file", "package"] },
               "url": { "type": "string" },
               "file": { "type": "string", "description": "type=file 时必填，相对插件根目录，约定放在 files/ 下" },
-              "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+              "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "type=url/file 时必填" },
               "proxies": { "type": "array", "items": { "type": "string" } }
             },
             "allOf": [
               {
                 "if": { "properties": { "type": { "const": "url" } }, "required": ["type"] },
-                "then": { "required": ["url"] }
+                "then": { "required": ["url", "sha256"] }
               },
               {
                 "if": { "properties": { "type": { "const": "file" } }, "required": ["type"] },
-                "then": { "required": ["file"] }
+                "then": { "required": ["file", "sha256"] }
               }
             ]
           },
@@ -98,7 +98,7 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "type": { "enum": ["tarball", "rpm", "deb", "binary"] },
+              "type": { "enum": ["tarball", "rpm", "deb", "binary", "package"] },
               "stripComponents": { "type": "integer", "minimum": 0 },
               "build": {
                 "type": "object",

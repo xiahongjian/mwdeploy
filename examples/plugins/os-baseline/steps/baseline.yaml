@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: baseline
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 600s
+
+steps:
+  - id: baseline-os
+    name: 应用操作系统基线
+    description: 按参数调整 SELinux、swap、ulimit、内核参数、THP、时间与防火墙
+    actions:
+      - type: baseline
+        name: 配置 hosts
+        when: "params.manageHosts"
+        module: hosts
+        params: {entries: "{{ .cluster.hostsEntries }}"}
+      - type: baseline
+        name: 设置 SELinux
+        module: selinux
+        params: {state: "{{ .params.selinuxState }}"}
+      - type: baseline
+        name: 关闭 swap
+        when: "!params.swapEnabled"
+        module: swap
+        params: {enabled: false}
+      - type: baseline
+        name: 文件句柄与内存锁定
+        module: ulimit
+        params:
+          nofile: "{{ .params.nofile }}"
+          nproc: "{{ .params.nproc }}"
+          memlock: "{{ .params.memlock }}"
+          applyToSystemd: "{{ .params.applyToSystemd }}"
+      - type: baseline
+        name: 内核参数
+        module: sysctl
+        params:
+          profile: "{{ .params.sysctlProfile }}"
+          overrides:
+            vm.max_map_count: "{{ .params.maxMapCount }}"
+            vm.swappiness: "{{ .params.swappiness }}"
+      - type: baseline
+        name: 关闭透明大页
+        module: thp
+        params: {state: never}
+      - type: baseline
+        name: 配置时间同步
+        when: "params.timeSync"
+        module: chrony
+        params: {ensureSynced: true, maxOffsetMs: 2000}
+      - type: baseline
+        name: 设置时区
+        module: timezone
+        params: {name: "{{ .params.timezone }}"}
+      - type: baseline
+        name: 处理防火墙
+        module: firewalld
+        params: {state: "{{ .params.firewallState }}"}
+    verify:
+      - type: command
+        name: 校验内核参数已写入
+        run: "grep -c 'vm.max_map_count' /etc/sysctl.d/99-mwdeploy.conf 2>/dev/null || true"
+        expect: {stdoutMatches: "^[1-9]$"}

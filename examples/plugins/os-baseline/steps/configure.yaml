@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: write-state
+    name: 记录基线状态
+    description: 写入标记文件，便于审计与后续巡检比对
+    check:
+      type: command
+      run: "grep -q '\"profile\": \"{{ .params.sysctlProfile }}\"' /etc/mwdeploy/baseline.json 2>/dev/null"
+    actions:
+      - type: template
+        name: 写入基线标记
+        src: templates/baseline-state.tmpl
+        dst: "/etc/mwdeploy/baseline.json"
+        mode: "0644"
+        owner: "root:root"
+        createDirs: true
+    verify:
+      - type: command
+        name: 校验标记文件
+        run: "grep -c 'managedBy' /etc/mwdeploy/baseline.json"
+        expect: {stdoutMatches: "^[1-9]$"}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "selinuxState": {
+      "type": "string", "title": "SELinux 目标状态", "default": "permissive",
+      "enum": ["permissive", "disabled", "enforcing"],
+      "x-ui": {"group": "basic", "order": 10, "widget": "select",
+               "help": "permissive 立即生效；disabled 写入配置但需重启主机后生效"}
+    },
+    "firewallState": {
+      "type": "string", "title": "防火墙处理方式", "default": "stopped",
+      "enum": ["stopped", "keep"],
+      "x-ui": {"group": "basic", "order": 20, "widget": "select",
+               "help": "stopped 关闭 firewalld/ufw；keep 保持现状"}
+    },
+    "swapEnabled": {
+      "type": "boolean", "title": "保留 swap", "default": false,
+      "x-ui": {"group": "basic", "order": 30,
+               "help": "关闭会注释 /etc/fstab 的 swap 条目并执行 swapoff -a"}
+    },
+    "timeSync": {
+      "type": "boolean", "title": "配置时间同步", "default": true,
+      "x-ui": {"group": "basic", "order": 40}
+    },
+    "timezone": {
+      "type": "string", "title": "时区", "default": "Asia/Shanghai",
+      "pattern": "^[A-Za-z]+/[A-Za-z0-9_+-]+$",
+      "x-ui": {"group": "basic", "order": 50}
+    },
+    "manageHosts": {
+      "type": "boolean", "title": "写入 /etc/hosts", "default": true,
+      "x-ui": {"group": "extras", "order": 10,
+               "help": "把实例内其它节点的 hostname 与 IP 写入 /etc/hosts"}
+    },
+    "sysctlProfile": {
+      "type": "string", "title": "内核参数模板", "default": "es",
+      "enum": ["es", "common", "redis", "mysql", "rabbitmq", "nginx"],
+      "x-ui": {"group": "kernel", "order": 10, "widget": "select",
+               "help": "es 含 vm.max_map_count=262144；redis/mysql 等对应各自中间件"}
+    },
+    "maxMapCount": {
+      "type": "integer", "title": "vm.max_map_count", "default": 262144,
+      "minimum": 65530, "maximum": 1048576,
+      "x-ui": {"group": "kernel", "order": 20, "advanced": true}
+    },
+    "swappiness": {
+      "type": "integer", "title": "vm.swappiness", "default": 1,
+      "minimum": 0, "maximum": 100,
+      "x-ui": {"group": "kernel", "order": 30, "advanced": true}
+    },
+    "nofile": {
+      "type": "integer", "title": "最大打开文件数", "default": 65535,
+      "minimum": 1024, "maximum": 1048576,
+      "x-ui": {"group": "ulimit", "order": 10}
+    },
+    "nproc": {
+      "type": "integer", "title": "最大进程数", "default": 4096,
+      "minimum": 1024, "maximum": 1048576,
+      "x-ui": {"group": "ulimit", "order": 20}
+    },
+    "memlock": {
+      "type": "string", "title": "锁定内存上限", "default": "unlimited",
+      "x-ui": {"group": "ulimit", "order": 30,
+               "help": "Elasticsearch 的 bootstrap.memory_lock 依赖该值"}
+    },
+    "applyToSystemd": {
+      "type": "boolean", "title": "写入 systemd 默认限制", "default": true,
+      "x-ui": {"group": "ulimit", "order": 40, "advanced": true,
+               "help": "在 /etc/systemd/system.conf 中设置 DefaultLimitNOFILE"}
+    },
+    "packages": {
+      "type": "array", "title": "附加安装的软件包",
+      "default": ["libaio", "numactl", "tar"],
+      "items": {"type": "string", "pattern": "^[a-zA-Z0-9._+-]+$"},
+      "x-ui": {"group": "extras", "order": 20, "widget": "textarea",
+               "help": "每行一个；已安装的包自动跳过，留空则不安装任何包"}
+    }
+  }
+}

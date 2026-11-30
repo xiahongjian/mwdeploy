@@ -1,0 +1,15 @@
+{
+  "managedBy": "mwdeploy",
+  "plugin": "os-baseline",
+  "host": "{{ .node.hostname }}",
+  "role": "{{ .node.role }}",
+  "profile": "{{ .params.sysctlProfile }}",
+  "selinux": "{{ .params.selinuxState }}",
+  "firewall": "{{ .params.firewallState }}",
+  "swapEnabled": {{ .params.swapEnabled }},
+  "nofile": {{ .params.nofile }},
+  "nproc": {{ .params.nproc }},
+  "memlock": "{{ .params.memlock }}",
+  "maxMapCount": {{ .params.maxMapCount }},
+  "swappiness": {{ .params.swappiness }}
+}

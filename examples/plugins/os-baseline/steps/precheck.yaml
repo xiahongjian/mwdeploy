@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 90s
+
+steps:
+  - id: check-os
+    name: 校验操作系统与架构
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ .facts.os.family }}（主机 {{ .node.ip }}），仅支持 RHEL/Rocky/Alma 与 Debian/Ubuntu"
+      - type: assert
+        expr: "facts.os.family != 'rhel' || facts.os.versionId matches '^[789]'"
+        message: "RHEL 系要求 7、8 或 9，当前 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.os.family != 'debian' || facts.os.versionId matches '^(20[.]04|22[.]04|24[.]04)'"
+        message: "Debian 系要求 20.04/22.04/24.04，当前 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.arch in ['amd64', 'arm64']"
+        message: "不支持的架构 {{ .facts.arch }}"
+
+  - id: check-resources
+    name: 校验内存与磁盘
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.memTotalMB >= 1024"
+        message: "内存不足 1024MB（当前 {{ .facts.memTotalMB }}MB，主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.diskAvailGB['/'] >= 1"
+        message: "根分区可用空间不足 1GB（当前 {{ index .facts.diskAvailGB \"/\" }}GB）"
+
+  - id: check-sudo
+    name: 校验 sudo 权限
+    alwaysRun: true
+    actions:
+      - type: command
+        name: sudo 探测
+        sudo: true
+        run: "id -u"
+        expect: {stdoutContains: "0"}

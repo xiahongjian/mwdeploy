@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: cluster
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 120s
+
+steps:
+  - id: confirm-baseline
+    name: 确认各节点基线就绪
+    description: 基线插件没有集群语义，这里只确认每台主机都已写入标记文件
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取基线标记
+        run: "cat /etc/mwdeploy/baseline.json 2>/dev/null | head -1"
+      - type: assert
+        expr: "result.exitCode == 0"
+        message: "节点 {{ .node.hostname }} 未写入基线标记，请检查 configure 阶段"

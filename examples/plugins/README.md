@@ -1,6 +1,6 @@
 # 示例插件包
 
-本目录提供 5 个中间件的部署包示例，均遵循 `mwdeploy.io/v1alpha1` 规范（见 `docs/02-plugin-spec.md`）。
+本目录提供 5 个中间件 + 1 个系统基线插件的部署包示例，均遵循 `mwdeploy.io/v1alpha1` 规范（见 `docs/02-plugin-spec.md`）。
 
 > **发布包分发**：插件不再编译进二进制，而是随发布包放在与可执行文件同级的 `plugins/` 目录，解压即用。
 > 修改插件后重新打包即可；现场也可直接投放到 `plugins.dir`（默认 `./data/plugins`）覆盖同名同版本插件，平台热加载，无需重启。
@@ -12,6 +12,7 @@
 | `nginx` | ✅ | Keepalived VIP 双机 | ★★★★☆ | VIP 校验、`order: rolling`、系统包安装分支 |
 | `rabbitmq` | ✅ | 集群（3–5 节点） | ★★★★☆ | Erlang Cookie 分发、集群加入幂等、包装脚本 |
 | `elasticsearch` | ✅ | 集群（3–9 节点） | ★★★★☆ | 内核参数强依赖、bootstrap checks、堆配置 |
+| `os-baseline` | ✅ | –（主机基线，1–100 台批量） | ★★★★☆ | 纯基线插件：SELinux/防火墙/swap/ulimit/sysctl/THP/chrony，中间件部署前的统一初始化 |
 
 > 除 `redis` 使用真实安装包与摘要外，其余示例的 `software[].source.sha256` 均为占位符（`0000...`），复制使用前必须替换为实际摘要，否则 `upload` 阶段校验失败。
 

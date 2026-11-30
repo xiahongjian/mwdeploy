@@ -373,8 +373,9 @@ func (r *ValidateResult) validateTopologyRoles(path string, t *Topology) {
 }
 
 func (r *ValidateResult) validatePorts(path string, t *Topology) {
-	if len(t.Ports) == 0 {
-		r.warnf(path+".ports", "未声明端口，将无法做冲突校验与防火墙放行")
+	if len(t.Ports) == 0 && r.topologyUsesPorts(t) {
+		// 纯配置类插件（如系统基线）不占用端口，步骤也没引用时不告警
+		r.warnf(path+".ports", "未声明端口，但步骤引用了 cluster.ports.*，将无法做冲突校验与防火墙放行")
 	}
 	seenName := map[string]bool{}
 	seenPort := map[string]bool{}
@@ -506,6 +507,23 @@ func (r *ValidateResult) validateStepFile(topology, phase string, sf *StepFile) 
 			r.validatePortRefs(sp, topology, step)
 		}
 	}
+}
+
+// topologyUsesPorts 判断拓扑的步骤文件是否引用了 cluster.ports.*。
+func (r *ValidateResult) topologyUsesPorts(t *Topology) bool {
+	for _, rel := range t.Steps {
+		if rel == "" {
+			continue
+		}
+		raw, err := os.ReadFile(StepFilePath(r.Root, rel))
+		if err != nil {
+			continue
+		}
+		if strings.Contains(string(raw), "cluster.ports.") {
+			return true
+		}
+	}
+	return false
 }
 
 var portRefRe = regexp.MustCompile(`cluster\.ports\.([A-Za-z][A-Za-z0-9]*)`)

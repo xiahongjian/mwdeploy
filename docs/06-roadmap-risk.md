@@ -68,7 +68,7 @@
 | Redis | 哨兵切换演练、密码轮换路径 | 假执行器端到端通过（含二次部署幂等）；切换演练待做 |
 
 **已完成**（本轮）：
-- 五个插件在假执行器下各自完成「创建实例 → 部署 → 成功」，共 5 个用例纳入 `internal/api` 集成测试。
+- 六个插件（五个中间件 + 系统基线）在假执行器下各自完成「创建实例 → 部署 → 成功」，共 7 个用例纳入 `internal/api` 集成测试。
 - 修复插件缺陷：`range` 内根变量需用 `$.` 引用（MySQL `my.cnf` 集群种子）、nginx `vrrpPassword` 长度、ES `nodeRoles` 类型。
 - 假执行器补齐代表性输出：`_cluster/health` 的 `number_of_nodes`/`unassigned_primary_shards`、`df -P`、`uname -r`、Erlang OTP 版本、`rabbit_nodes:all_running()`。
 - 故障注入回归：步骤重试后成功、`onFailure: continue` 不阻断后续（任务标 failed）、断点续跑前置阶段 `carried_over`、同计划二次执行全部 `already_done`。
