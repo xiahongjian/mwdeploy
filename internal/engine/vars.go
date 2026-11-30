@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/mwdeploy/mwdeploy/internal/executor"
@@ -121,11 +122,12 @@ func BuildVars(plan *Plan, params map[string]any, nodeIndex int, taskID uint64) 
 }
 
 // SetResult 把上一步结果写入变量，供后续 assert 使用。
+// 输出去掉行尾换行，便于插件写 result.stdout == 'Permissive' 这类整串比较。
 func SetResult(vars map[string]any, res executor.Result) {
 	vars["result"] = map[string]any{
 		"exitCode":   res.ExitCode,
-		"stdout":     res.Stdout,
-		"stderr":     res.Stderr,
+		"stdout":     strings.TrimRight(res.Stdout, "\r\n"),
+		"stderr":     strings.TrimRight(res.Stderr, "\r\n"),
 		"durationMs": res.Duration.Milliseconds(),
 	}
 }

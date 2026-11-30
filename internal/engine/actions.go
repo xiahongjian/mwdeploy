@@ -150,10 +150,15 @@ func (r *ActionRunner) checkExpect(exp *plugin.Expect, res executor.Result) erro
 	if exp == nil {
 		return nil
 	}
+	// 命令输出通常以换行结尾，直接与 ^[1-9]$ 这类「整串匹配」的正则比较会失败，
+	// 这里统一去掉行尾换行（保留内部换行），语义与 shell 里 $(cmd) 一致。
+	stdout := strings.TrimRight(res.Stdout, "\r\n")
+	stderr := strings.TrimRight(res.Stderr, "\r\n")
+
 	if exp.ExitCode != nil && res.ExitCode != *exp.ExitCode {
 		return &AssertionError{Message: fmt.Sprintf("期望退出码 %d，实际 %d", *exp.ExitCode, res.ExitCode)}
 	}
-	if exp.StdoutContains != "" && !strings.Contains(res.Stdout, exp.StdoutContains) {
+	if exp.StdoutContains != "" && !strings.Contains(stdout, exp.StdoutContains) {
 		return &AssertionError{Message: "输出中未找到预期内容: " + exp.StdoutContains}
 	}
 	if exp.StdoutMatches != "" && !r.env.IsFake {
@@ -161,11 +166,11 @@ func (r *ActionRunner) checkExpect(exp *plugin.Expect, res executor.Result) erro
 		if err != nil {
 			return fmt.Errorf("stdoutMatches 正则非法: %w", err)
 		}
-		if !re.MatchString(res.Stdout) {
+		if !re.MatchString(stdout) {
 			return &AssertionError{Message: "输出不匹配 " + exp.StdoutMatches}
 		}
 	}
-	if exp.StderrContains != "" && !strings.Contains(res.Stderr, exp.StderrContains) {
+	if exp.StderrContains != "" && !strings.Contains(stderr, exp.StderrContains) {
 		return &AssertionError{Message: "错误输出中未找到预期内容: " + exp.StderrContains}
 	}
 	if exp.StderrNotMatches != "" && !r.env.IsFake {
@@ -173,7 +178,7 @@ func (r *ActionRunner) checkExpect(exp *plugin.Expect, res executor.Result) erro
 		if err != nil {
 			return fmt.Errorf("stderrNotMatches 正则非法: %w", err)
 		}
-		if re.MatchString(res.Stderr) {
+		if re.MatchString(stderr) {
 			return &AssertionError{Message: "错误输出命中禁止模式 " + exp.StderrNotMatches}
 		}
 	}
