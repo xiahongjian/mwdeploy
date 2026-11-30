@@ -11,7 +11,7 @@ import {
   Tag,
 } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, RotateCw, Square } from 'lucide-react'
+import { ArrowLeft, RotateCw, Square, Trash2 } from 'lucide-react'
 import dayjs from 'dayjs'
 import { api, errorText } from '../api/client'
 import type { ClusterDetail, Page, StepExecution, Task, TaskLog } from '../api/types'
@@ -94,6 +94,16 @@ export default function TaskDetail() {
     }
   }
 
+  const remove = async () => {
+    try {
+      await api.delete(`/tasks/${taskId}`)
+      message.success('任务已删除')
+      navigate('/tasks')
+    } catch (err) {
+      message.error(errorText(err))
+    }
+  }
+
   if (!task) {
     return <Card size="small">正在加载任务…</Card>
   }
@@ -151,6 +161,13 @@ export default function TaskDetail() {
               <Button type="primary" icon={<RotateCw size={14} />} onClick={retry}>
                 续跑失败节点
               </Button>
+            )}
+            {ended && (
+              <Popconfirm title="删除该任务及其日志？" onConfirm={remove}>
+                <Button danger icon={<Trash2 size={14} />}>
+                  删除任务
+                </Button>
+              </Popconfirm>
             )}
           </Space>
         </div>

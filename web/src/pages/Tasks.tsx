@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { App as AntdApp, Button, Card, Input, Select, Space, Table, Tag } from 'antd'
+import { App as AntdApp, Button, Card, Input, Popconfirm, Select, Space, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
+import { Trash2 } from 'lucide-react'
 import dayjs from 'dayjs'
 import { api, errorText } from '../api/client'
 import type { Cluster, Page, Task } from '../api/types'
 import StatusBadge from '../components/StatusBadge'
 import EmptyState from '../components/EmptyState'
+
+const endedStatus = ['succeeded', 'failed', 'canceled', 'partial']
 
 export default function Tasks() {
   const navigate = useNavigate()
@@ -34,6 +37,16 @@ export default function Tasks() {
       setLoading(false)
     }
   }, [page, pageSize, status, type, message])
+
+  const remove = async (row: Task) => {
+    try {
+      await api.delete(`/tasks/${row.id}`)
+      message.success('任务已删除')
+      load()
+    } catch (err) {
+      message.error(errorText(err))
+    }
+  }
 
   useEffect(() => {
     load()
@@ -117,6 +130,26 @@ export default function Tasks() {
           {m ?? '-'}
         </span>
       ),
+    },
+    {
+      title: '操作',
+      width: 80,
+      render: (_, row) => {
+        if (!endedStatus.includes(row.status)) {
+          return (
+            <span className="text-[12px]" style={{ color: '#94A3B8' }}>
+              -
+            </span>
+          )
+        }
+        return (
+          <div onClick={(e) => e.stopPropagation()}>
+            <Popconfirm title="删除该任务及其日志？" onConfirm={() => remove(row)}>
+              <Button size="small" type="text" danger icon={<Trash2 size={13} />} />
+            </Popconfirm>
+          </div>
+        )
+      },
     },
   ]
 

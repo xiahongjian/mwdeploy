@@ -34,6 +34,7 @@ type testApp struct {
 	userID uint64
 	server *httptest.Server
 	db     *sql.DB
+	st     *store.Store
 }
 
 func newTestApp(t *testing.T) *testApp {
@@ -113,7 +114,7 @@ func newTestApp(t *testing.T) *testApp {
 	})
 
 	srv := httptest.NewServer(router)
-	app := &testApp{t: t, base: srv.URL + "/api/v1", server: srv}
+	app := &testApp{t: t, base: srv.URL + "/api/v1", server: srv, st: st}
 	if raw, derr := st.DB.DB(); derr == nil {
 		app.db = raw
 	}
@@ -207,6 +208,15 @@ var deployCases = []deployCase{
 				"password":       "Redis#2026Pass",
 				"appendonly":     true,
 				"sentinelQuorum": 2,
+			}
+		},
+	},
+	{
+		name: "redis-standalone", plugin: "redis", topology: "standalone", nodes: 1, network: "10.21.6.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir": "/opt/redis",
+				"password":   "Redis#2026Pass",
 			}
 		},
 	},
@@ -509,6 +519,40 @@ func TestUserAccountManagement(t *testing.T) {
 	app.token = admin2Token
 	if code := app.do("GET", "/users", nil, nil); code != http.StatusForbidden {
 		t.Fatalf("降级后应立即失去管理员权限（403），实际 %d", code)
+	}
+}
+
+// TestTaskDelete 验证已结束任务可删除，运行中任务被拒绝。
+func TestTaskDelete(t *testing.T) {
+	app := newTestApp(t)
+	app.login()
+
+	tc := deployCases[0] // redis-sentinel
+	clusterID := app.createCluster(tc)
+	taskID := app.deploy(clusterID, true)
+
+	if code := app.do("DELETE", fmt.Sprintf("/tasks/%d", taskID), nil, nil); code != http.StatusOK {
+		t.Fatalf("删除任务失败: %d", code)
+	}
+	if code := app.do("GET", fmt.Sprintf("/tasks/%d", taskID), nil, nil); code != http.StatusNotFound {
+		t.Fatalf("任务应已删除，实际 %d", code)
+	}
+	if code := app.do("GET", fmt.Sprintf("/tasks/%d/steps", taskID), nil, nil); code != http.StatusOK {
+		// 步骤接口返回空列表而不是 404，避免前端报错
+		t.Logf("steps after delete: %d", code)
+	}
+
+	// 未结束的任务不允许删除
+	running := &store.Task{
+		ClusterID: clusterID,
+		Type:      store.TaskTypeDeploy,
+		Status:    store.TaskStatusRunning,
+	}
+	if err := app.st.Tasks.Create(context.Background(), running); err != nil {
+		t.Fatalf("创建运行中任务失败: %v", err)
+	}
+	if code := app.do("DELETE", fmt.Sprintf("/tasks/%d", running.ID), nil, nil); code != http.StatusConflict {
+		t.Fatalf("运行中任务删除应 409，实际 %d", code)
 	}
 }
 

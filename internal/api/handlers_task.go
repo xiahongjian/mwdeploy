@@ -126,6 +126,20 @@ func (h *TaskHandler) Cancel(c *gin.Context) {
 	ok(c, gin.H{"message": "已请求取消"})
 }
 
+// Delete DELETE /tasks/:id
+func (h *TaskHandler) Delete(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	if derr := h.tasks.Delete(c.Request.Context(), id); derr != nil {
+		fail(c, derr)
+		return
+	}
+	ok(c, gin.H{"message": "任务已删除"})
+}
+
 // Retry POST /tasks/:id/retry
 func (h *TaskHandler) Retry(c *gin.Context) {
 	id, err := parseID(c)

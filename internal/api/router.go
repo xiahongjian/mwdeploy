@@ -138,6 +138,7 @@ func NewRouter(d Deps) *gin.Engine {
 	writeGroup.POST("/clusters/:id/tasks", taskH.CreateForCluster)
 	writeGroup.POST("/tasks/:id/cancel", taskH.Cancel)
 	writeGroup.POST("/tasks/:id/retry", taskH.Retry)
+	writeGroup.DELETE("/tasks/:id", taskH.Delete)
 
 	authed.POST("/plugins/reload", RequireRole(store.RoleAdmin), pluginH.Reload)
 

@@ -42,12 +42,25 @@ steps:
     alwaysRun: true
     actions:
       - type: command
-        name: 探测目标端口
+        name: 探测 Redis 端口
         sudo: true
-        run: "ss -lntp 2>/dev/null | grep -E ':({{ .cluster.ports.client }}|{{ .cluster.ports.sentinel }})\\b' | grep -vi 'redis' || true"
+        run: "ss -lntp 2>/dev/null | grep -E ':{{ .cluster.ports.client }}\\b' | grep -vi 'redis' || true"
       - type: assert
         expr: "result.stdout == ''"
-        message: "端口 {{ .cluster.ports.client }}/{{ .cluster.ports.sentinel }} 已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
+        message: "端口 {{ .cluster.ports.client }} 已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
+
+  - id: check-sentinel-port
+    name: 校验哨兵端口未被占用
+    when: "cluster.topology == 'sentinel'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测哨兵端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':{{ .cluster.ports.sentinel }}\\b' | grep -vi 'redis' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "端口 {{ .cluster.ports.sentinel }} 已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
 
   - id: check-extract-deps
     name: 校验解压依赖

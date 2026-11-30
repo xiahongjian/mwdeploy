@@ -524,6 +524,7 @@ CREATE TABLE settings (
 | GET | `/tasks/{id}/logs` | 日志补拉（`afterSeq`、`hostId`、`level`，`limit` ≤ 1000） |
 | POST | `/tasks/{id}/cancel` | 取消（协作式） |
 | POST | `/tasks/{id}/retry` | 续跑（生成子任务） |
+| DELETE | `/tasks/{id}` | 删除已结束任务（级联删除步骤与日志；运行中返回 409） |
 | GET | `/tasks/{id}/diagnostics` | 导出诊断 JSON |
 | GET | `/tasks/{id}/commands` | 该任务执行过的远端命令清单（审计视图） |
 

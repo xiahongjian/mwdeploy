@@ -501,6 +501,75 @@ func (r *ValidateResult) validateStepFile(topology, phase string, sf *StepFile) 
 			r.errorf(sp+".scope.order", "仅支持 parallel、serial 或 rolling")
 		}
 		r.validateTargets(sp+".scope.targets", step.Scope.Targets, topology)
+		// 带 when 的步骤可能只在特定拓扑执行，跳过端口引用检查
+		if strings.TrimSpace(step.When) == "" {
+			r.validatePortRefs(sp, topology, step)
+		}
+	}
+}
+
+var portRefRe = regexp.MustCompile(`cluster\.ports\.([A-Za-z][A-Za-z0-9]*)`)
+
+// topologyPorts 返回指定拓扑声明的端口名集合。
+func (r *ValidateResult) topologyPorts(topology string) []string {
+	for i := range r.Manifest.Topologies {
+		t := &r.Manifest.Topologies[i]
+		if t.Name != topology {
+			continue
+		}
+		names := make([]string, 0, len(t.Ports))
+		for _, p := range t.Ports {
+			names = append(names, p.Name)
+		}
+		return names
+	}
+	return nil
+}
+
+// validatePortRefs 检查步骤引用的 cluster.ports.X 是否在当前拓扑声明，
+// 避免单机拓扑因引用哨兵/Router 端口而在渲染期失败。
+func (r *ValidateResult) validatePortRefs(path, topology string, step Step) {
+	declared := r.topologyPorts(topology)
+	if len(declared) == 0 {
+		return
+	}
+	known := make(map[string]bool, len(declared))
+	for _, n := range declared {
+		known[n] = true
+	}
+
+	var texts []string
+	collect := func(a Action) {
+		texts = append(texts, a.Run, a.Stdin, a.Src, a.Dst, a.Validate, a.Expr, a.Message, a.Dir, a.RemoteDir)
+		for _, v := range a.Env {
+			texts = append(texts, v)
+		}
+		texts = append(texts, a.Args...)
+		for _, v := range a.Params {
+			texts = append(texts, fmt.Sprint(v))
+		}
+	}
+	if step.Check != nil {
+		collect(*step.Check)
+	}
+	for _, a := range step.Actions {
+		collect(a)
+	}
+	for _, a := range step.Verify {
+		collect(a)
+	}
+
+	reported := map[string]bool{}
+	for _, text := range texts {
+		for _, m := range portRefRe.FindAllStringSubmatch(text, -1) {
+			name := m[1]
+			if known[name] || reported[name] {
+				continue
+			}
+			reported[name] = true
+			r.errorf(path, "引用了拓扑 %s 未声明的端口 cluster.ports.%s（已声明: %s）",
+				topology, name, strings.Join(declared, ", "))
+		}
 	}
 }
 

@@ -183,6 +183,27 @@ func (s *TaskService) Cancel(ctx context.Context, id uint64) error {
 	return s.store.Tasks.Update(ctx, task)
 }
 
+// Delete 删除已结束的任务及其步骤与日志。
+func (s *TaskService) Delete(ctx context.Context, id uint64) error {
+	task, err := s.store.Tasks.Get(ctx, id)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return errs.NotFound("任务不存在")
+		}
+		return errs.Internal("查询任务失败").Wrap(err)
+	}
+	switch task.Status {
+	case store.TaskStatusSucceeded, store.TaskStatusFailed,
+		store.TaskStatusCanceled, store.TaskStatusPartial:
+	default:
+		return errs.Conflict("任务尚未结束，请先取消后再删除")
+	}
+	if derr := s.store.Tasks.Delete(ctx, id); derr != nil {
+		return errs.Internal("删除任务失败").Wrap(derr)
+	}
+	return nil
+}
+
 // Get 查询任务详情。
 func (s *TaskService) Get(ctx context.Context, id uint64) (*store.Task, error) {
 	task, err := s.store.Tasks.Get(ctx, id)

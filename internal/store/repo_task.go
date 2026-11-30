@@ -10,6 +10,27 @@ import (
 // TaskRepo 任务与步骤执行仓储。
 type TaskRepo struct{ db *gorm.DB }
 
+// Delete 删除任务及其步骤执行记录与日志，并解除与实例、子任务的关联。
+func (r *TaskRepo) Delete(ctx context.Context, id uint64) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("task_id = ?", id).Delete(&TaskLog{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("task_id = ?", id).Delete(&StepExecution{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&Task{}).Where("parent_task_id = ?", id).
+			Update("parent_task_id", 0).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&Cluster{}).Where("last_task_id = ?", id).
+			Update("last_task_id", 0).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&Task{}, id).Error
+	})
+}
+
 // TaskQuery 是任务列表查询条件。
 type TaskQuery struct {
 	ClusterID uint64
