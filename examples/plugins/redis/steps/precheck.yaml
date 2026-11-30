@@ -27,11 +27,11 @@ steps:
     alwaysRun: true
     actions:
       - type: assert
-        expr: "facts.memTotalMB >= 2048"
-        message: "内存不足 2048MB（当前 {{ .facts.memTotalMB }}MB，主机 {{ .node.ip }}）"
+        expr: "facts.memTotalMB >= {{ .params.minMemoryMB }}"
+        message: "内存不足 {{ .params.minMemoryMB }}MB（当前 {{ .facts.memTotalMB }}MB，主机 {{ .node.ip }}）"
       - type: assert
-        expr: "facts.diskAvailGB['/'] >= 20"
-        message: "根分区可用空间不足 20GB（当前 {{ index .facts.diskAvailGB \"/\" }}GB）"
+        expr: "facts.diskAvailGB['/'] >= {{ .params.minDiskGB }}"
+        message: "根分区可用空间不足 {{ .params.minDiskGB }}GB（当前 {{ index .facts.diskAvailGB \"/\" }}GB）"
       - type: assert
         expr: "facts.ulimits.nofile >= 1024"
         message: "当前 nofile 限制过低（{{ .facts.ulimits.nofile }}），baseline 阶段会调整，但需确认 sudo 可用"

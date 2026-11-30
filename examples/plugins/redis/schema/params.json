@@ -80,6 +80,18 @@
       "maximum": 65535,
       "x-ui": {"group": "runtime", "order": 50, "advanced": true}
     },
+    "minMemoryMB": {
+      "type": "integer", "title": "最低内存要求(MB)", "default": 2048,
+      "minimum": 512, "maximum": 65536,
+      "x-ui": {"group": "runtime", "order": 60, "advanced": true, "unit": "MB",
+               "help": "precheck 阶段低于该值将阻止部署"}
+    },
+    "minDiskGB": {
+      "type": "integer", "title": "最低磁盘要求(GB)", "default": 20,
+      "minimum": 5, "maximum": 4096,
+      "x-ui": {"group": "runtime", "order": 70, "advanced": true, "unit": "GB",
+               "help": "根分区可用空间低于该值将阻止部署；小容量测试环境可调低"}
+    },
     "sentinelQuorum": {
       "type": "integer",
       "title": "哨兵法定票数",

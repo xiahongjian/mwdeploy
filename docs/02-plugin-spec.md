@@ -479,9 +479,9 @@ steps:
 | `when` | string | 否 | `true` | 条件表达式，false 则 `skipped(condition_false)` |
 | `timeout` | duration | 否 | `300s` | 单次执行超时（含重试中的每次） |
 | `retry` | object | 否 | `{times: 2, interval: 5s}` | 见 §6.4 |
-| `onFailure` | string | 否 | `abort` | `abort` 中止任务；`continue` 记录后继续 |
+| `onFailure` | string | 否 | `abort` | `abort` 中止任务；`continue` 记录失败后继续执行后续步骤（任务最终仍标记为失败） |
 | `sensitive` | bool | 否 | false | 该步骤输出整体脱敏（用于含密钥的命令） |
-| `alwaysRun` | bool | 否 | false | 为 true 时忽略 `check` 结果强制执行（用于 `precheck`、`verify` 等每次都需运行的步骤） |
+| `alwaysRun` | bool | 否 | false | 为 true 时**跳过 `check` 幂等探测**、每次都执行（用于 `precheck`、`verify`）。**它不改变失败处理**：想让断言失败后继续，需配合 `onFailure: continue` |
 | `check` | Action | 否 | — | 幂等探测：`run` 成功即视为已完成并标记 `skipped(already_done)`；除 `alwaysRun: true` 外**必填** |
 | `actions` | []Action | 是 | — | 顺序执行的动作列表 |
 | `verify` | []Action | 否 | — | 动作完成后的断言（`assert` 类型） |
@@ -951,6 +951,8 @@ mwdeploy plugin sign ./redis --key ~/.mwdeploy/plugin.key
 
 - [ ] 7 个阶段齐全，`cluster` 阶段仅在多节点拓扑声明
 - [ ] 每个非 `baseline` 步骤都有可执行的 `check`，确需每次执行的步骤显式 `alwaysRun: true`
+- [ ] 区分 `alwaysRun`（跳过 check）与 `onFailure: continue`（失败继续），按意图选择，不要用前者期望后者
+- [ ] 模板字段（`run`/`message`/`src`/`dst`/`env`）语法可由 `mwdeploy plugin validate` 静态检查，`message` 只在失败时渲染，务必提前校验
 - [ ] 所有字符串参数经 `quote` 插值，密码类走 `stdin` + `secret`
 - [ ] `baseline` 使用内置模块，不自造 SELinux/ulimit 命令
 - [ ] 端口在 `topologies[].ports` 声明，且写入防火墙放行列表

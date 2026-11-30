@@ -422,7 +422,15 @@ func (r *ActionRunner) checkWait(ctx context.Context, a *plugin.Action) (bool, s
 }
 
 func (r *ActionRunner) runAssert(ctx context.Context, a *plugin.Action) error {
-	ok, err := r.expr.EvalBool(a.Expr, r.env.Vars)
+	// 表达式支持引用参数（如 facts.memTotalMB >= {{ .params.minMemoryMB }}），
+	// 先渲染再交给 expr 求值。
+	exprText := a.Expr
+	if rendered, rerr := r.render(a.Expr); rerr == nil {
+		exprText = rendered
+	} else {
+		return fmt.Errorf("断言表达式渲染失败: %w", rerr)
+	}
+	ok, err := r.expr.EvalBool(exprText, r.env.Vars)
 	if err != nil {
 		return err
 	}
