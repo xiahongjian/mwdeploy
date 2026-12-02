@@ -118,6 +118,12 @@ func (r *ActionRunner) runCommand(ctx context.Context, a *plugin.Action, isCheck
 		env[k] = rendered
 	}
 
+	// expect 里的正则/子串支持引用参数（如 ^{{ .params.nofile }}$），必须先渲染再匹配
+	expect, eerr := r.renderExpect(a.Expect)
+	if eerr != nil {
+		return eerr
+	}
+
 	cmd := executor.Command{
 		Cmd:         cmdline,
 		Sudo:        a.Sudo,
@@ -126,8 +132,8 @@ func (r *ActionRunner) runCommand(ctx context.Context, a *plugin.Action, isCheck
 		Stdin:       stdin,
 		Timeout:     parseDuration(a.Timeout, 5*time.Minute),
 		IsCheck:     isCheck,
-		ExpectHints: stdoutHints(a.Expect),
-		StderrHints: stderrHints(a.Expect),
+		ExpectHints: stdoutHints(expect),
+		StderrHints: stderrHints(expect),
 	}
 	res, err := r.env.Exec.Run(ctx, cmd)
 	if err != nil {
@@ -143,7 +149,30 @@ func (r *ActionRunner) runCommand(ctx context.Context, a *plugin.Action, isCheck
 		}
 		return fmt.Errorf("命令退出码 %d: %s", res.ExitCode, truncate(msg, 400))
 	}
-	return r.checkExpect(a.Expect, res)
+	return r.checkExpect(expect, res)
+}
+
+// renderExpect 渲染断言中的模板片段（如 ^{{ .params.nofile }}$）。
+// ExitCode 是数值，不参与渲染。
+func (r *ActionRunner) renderExpect(exp *plugin.Expect) (*plugin.Expect, error) {
+	if exp == nil {
+		return nil, nil
+	}
+	out := *exp
+	var err error
+	if out.StdoutContains, err = r.render(out.StdoutContains); err != nil {
+		return nil, fmt.Errorf("渲染 stdoutContains 失败: %w", err)
+	}
+	if out.StdoutMatches, err = r.render(out.StdoutMatches); err != nil {
+		return nil, fmt.Errorf("渲染 stdoutMatches 失败: %w", err)
+	}
+	if out.StderrContains, err = r.render(out.StderrContains); err != nil {
+		return nil, fmt.Errorf("渲染 stderrContains 失败: %w", err)
+	}
+	if out.StderrNotMatches, err = r.render(out.StderrNotMatches); err != nil {
+		return nil, fmt.Errorf("渲染 stderrNotMatches 失败: %w", err)
+	}
+	return &out, nil
 }
 
 func (r *ActionRunner) checkExpect(exp *plugin.Expect, res executor.Result) error {
@@ -251,7 +280,11 @@ func (r *ActionRunner) runScript(ctx context.Context, a *plugin.Action) error {
 	if res.ExitCode != 0 {
 		return fmt.Errorf("脚本退出码 %d: %s", res.ExitCode, truncate(res.Stderr, 400))
 	}
-	return r.checkExpect(a.Expect, res)
+	expect, eerr := r.renderExpect(a.Expect)
+	if eerr != nil {
+		return eerr
+	}
+	return r.checkExpect(expect, res)
 }
 
 func (r *ActionRunner) runUpload(ctx context.Context, a *plugin.Action) error {

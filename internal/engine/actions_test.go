@@ -37,6 +37,32 @@ func TestCheckExpectTrimsTrailingNewline(t *testing.T) {
 	}
 }
 
+// TestRenderExpect 验证 expect 中的参数引用会被渲染成实际正则。
+func TestRenderExpect(t *testing.T) {
+	r := &ActionRunner{env: &ExecEnvironment{Vars: map[string]any{
+		"params": map[string]any{"nofile": 65535, "memlock": "unlimited"},
+	}}}
+
+	exp, err := r.renderExpect(&plugin.Expect{StdoutMatches: "^{{ .params.nofile }}$"})
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if exp.StdoutMatches != "^65535$" {
+		t.Fatalf("期望 ^65535$，实际 %s", exp.StdoutMatches)
+	}
+	if err := r.checkExpect(exp, executor.Result{Stdout: "65535\n"}); err != nil {
+		t.Fatalf("渲染后的断言应通过: %v", err)
+	}
+
+	exp, err = r.renderExpect(&plugin.Expect{StdoutMatches: "^{{ .params.memlock }}$"})
+	if err != nil {
+		t.Fatalf("渲染失败: %v", err)
+	}
+	if exp.StdoutMatches != "^unlimited$" {
+		t.Fatalf("期望 ^unlimited$，实际 %s", exp.StdoutMatches)
+	}
+}
+
 // TestSetResultTrimsTrailingNewline 保证 result.stdout 可直接做整串比较。
 func TestSetResultTrimsTrailingNewline(t *testing.T) {
 	vars := map[string]any{}

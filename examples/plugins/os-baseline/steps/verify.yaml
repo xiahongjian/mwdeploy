@@ -38,6 +38,7 @@ steps:
         expect: {stdoutMatches: "^{{ .params.nofile }}$"}
       - type: command
         name: 读取 limits.d 中的 memlock
+        when: "params.memlock != ''"
         run: "grep -E '^\\*[[:space:]]+soft[[:space:]]+memlock' /etc/security/limits.d/99-mwdeploy.conf 2>/dev/null | awk '{print $4}' | head -1"
         expect: {stdoutMatches: "^{{ .params.memlock }}$"}
       - type: command
