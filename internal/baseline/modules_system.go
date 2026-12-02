@@ -15,6 +15,30 @@ func init() {
 	register(&sysctlModule{})
 }
 
+// clusterHostsEntries 从渲染上下文中取出集群节点记录（形如 "10.0.0.11 node-1"）。
+func clusterHostsEntries(vars map[string]any) []string {
+	if vars == nil {
+		return nil
+	}
+	cluster, ok := vars["cluster"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	switch raw := cluster["hostsEntries"].(type) {
+	case []string:
+		return raw
+	case []any:
+		out := make([]string, 0, len(raw))
+		for _, item := range raw {
+			if s := strings.TrimSpace(fmt.Sprint(item)); s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 // ---- hosts ----
 
 type hostsModule struct{}
@@ -22,7 +46,13 @@ type hostsModule struct{}
 func (m *hostsModule) Name() string { return "hosts" }
 
 func (m *hostsModule) Apply(ctx context.Context, bc *Context, params map[string]any) (Result, error) {
+	// entries 显式传入时以它为准；否则自动使用集群节点列表（cluster.hostsEntries），
+	// 这样插件不需要用模板把数组拼成字符串。extra 用于追加自定义记录。
 	entries := strSlice(params, "entries")
+	if len(entries) == 0 {
+		entries = clusterHostsEntries(bc.Vars)
+	}
+	entries = append(entries, strSlice(params, "extra")...)
 	file := strParam(params, "file", "/etc/hosts")
 
 	var sb strings.Builder

@@ -69,6 +69,11 @@
       "x-ui": {"group": "ulimit", "order": 40, "advanced": true,
                "help": "在 /etc/systemd/system.conf 中设置 DefaultLimitNOFILE"}
     },
+    "hostsEntries": {
+      "type": "string", "title": "额外 hosts 记录", "default": "",
+      "x-ui": {"group": "extras", "order": 30, "widget": "textarea", "advanced": true,
+               "help": "每行一条，格式 `IP 主机名`；集群内节点会自动写入，无需在此重复"}
+    },
     "packages": {
       "type": "array", "title": "附加安装的软件包",
       "default": ["libaio", "numactl", "tar"],

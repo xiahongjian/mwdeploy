@@ -12,7 +12,7 @@ steps:
       - type: baseline
         name: 配置 hosts
         module: hosts
-        params: {entries: "{{ .cluster.hostsEntries }}"}
+        params: {}
       - type: baseline
         name: 关闭 SELinux
         module: selinux

@@ -74,6 +74,12 @@ func (r *ActionRunner) RunAction(ctx context.Context, a *plugin.Action, isCheck 
 		}
 	}
 
+	// 动作级日志：让后续输出能对应到具体操作，避免"只有一行结果不知道是什么"
+	switch a.Type {
+	case "command", "script", "upload", "template", "wait":
+		r.log("info", "▸ "+actionLabel(a, isCheck))
+	}
+
 	switch a.Type {
 	case "command":
 		return r.runCommand(ctx, a, isCheck)
@@ -94,6 +100,18 @@ func (r *ActionRunner) RunAction(ctx context.Context, a *plugin.Action, isCheck 
 	default:
 		return fmt.Errorf("不支持的动作类型: %s", a.Type)
 	}
+}
+
+// actionLabel 生成动作的可读标识，例如 "command: 读取 limits.d 中的 nofile"。
+func actionLabel(a *plugin.Action, isCheck bool) string {
+	label := strings.TrimSpace(a.Name)
+	if label == "" {
+		label = a.Type
+	}
+	if isCheck {
+		return "检查: " + label
+	}
+	return a.Type + ": " + label
 }
 
 func (r *ActionRunner) runCommand(ctx context.Context, a *plugin.Action, isCheck bool) error {
@@ -512,6 +530,7 @@ func (r *ActionRunner) runBaseline(ctx context.Context, a *plugin.Action) error 
 	})
 	bc := &baseline.Context{
 		Exec: r.env.Exec,
+		Vars: r.env.Vars,
 		Log:  func(level, format string, args ...any) { r.log(level, fmt.Sprintf(format, args...)) },
 	}
 	res, err := module.Apply(ctx, bc, params)

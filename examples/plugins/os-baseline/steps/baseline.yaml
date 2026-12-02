@@ -10,11 +10,13 @@ steps:
     name: 应用操作系统基线
     description: 按参数调整 SELinux、swap、ulimit、内核参数、THP、时间与防火墙
     actions:
+      # entries 不传时模块自动写入 cluster.hostsEntries（集群内节点），
+      # extra 用于追加用户自定义记录（每行一条，格式 "IP 主机名"）
       - type: baseline
         name: 配置 hosts
         when: "params.manageHosts"
         module: hosts
-        params: {entries: "{{ .cluster.hostsEntries }}"}
+        params: {extra: "{{ .params.hostsEntries }}"}
       - type: baseline
         name: 设置 SELinux
         module: selinux

@@ -231,9 +231,12 @@ LC_ALL=C LANG=C <sudo 前缀> /bin/sh -c '<rendered command>'
 
 | 参数 | 类型 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- | --- |
-| `entries` | []string | 是 | — | `"<ip> <hostname> [alias...]"` 行数组，通常用 `{{ .cluster.hostsEntries }}` |
+| `entries` | []string | 否 | — | `"<ip> <hostname> [alias...]"` 行数组；**留空时自动使用 `cluster.hostsEntries`**（本实例全部节点） |
+| `extra` | []string | 否 | — | 在自动记录之后追加的自定义记录（逗号或多行分隔） |
 | `file` | string | 否 | `/etc/hosts` | 目标文件 |
-| `removeStale` | bool | 否 | true | 清理标记块内的旧内容 |
+
+> 插件里不要写 `entries: "{{ .cluster.hostsEntries }}"`——模板会把数组渲染成
+> `[10.0.0.11 node-1 ...]` 单个字符串，导致只写入一条错误记录；需要集群节点时留空即可。
 
 **实现**：维护标记块，块内内容每次全量重写，块外内容不动。
 
@@ -360,38 +363,62 @@ DefaultLimitNPROC=65535:65535
 
 **内置 profile**
 
-```ini
-# common
-fs.file-max = 2097152
-net.core.somaxconn = 65535
-net.ipv4.tcp_max_syn_backlog = 65535
-net.ipv4.tcp_tw_reuse = 1
-net.ipv4.ip_local_port_range = 10000 65000
-vm.swappiness = 1
+`common`
 
-# redis
-vm.overcommit_memory = 1
-net.core.somaxconn = 1024
-vm.swappiness = 0
+| 键 | 值 | 作用 |
+| --- | --- | --- |
+| `fs.file-max` | 2097152 | 系统级文件句柄上限 |
+| `net.core.somaxconn` | 65535 | accept 队列长度上限 |
+| `net.ipv4.tcp_max_syn_backlog` | 65535 | SYN 半连接队列长度 |
+| `net.ipv4.tcp_tw_reuse` | 1 | 复用 TIME_WAIT 连接 |
+| `net.ipv4.ip_local_port_range` | 10000 65000 | 本地端口范围 |
+| `vm.swappiness` | 1 | 尽量不使用 swap |
 
-# mysql
-vm.swappiness = 1
-fs.aio-max-nr = 1048576
-net.ipv4.tcp_keepalive_time = 600
+`es`（Elasticsearch）
 
-# es
-vm.max_map_count = 262144
-vm.swappiness = 1
-net.ipv4.tcp_retries2 = 5
+| 键 | 值 | 作用 |
+| --- | --- | --- |
+| `vm.max_map_count` | 262144 | mmap 区域上限；低于该值 ES 启动失败 |
+| `vm.swappiness` | 1 | 减少换出，避免 GC 抖动 |
+| `net.ipv4.tcp_retries2` | 5 | 缩短重传窗口，加快故障探测 |
+| `fs.file-max` | 2097152 | segment 文件较多，需要足够句柄 |
 
-# rabbitmq
-fs.file-max = 1048576
-net.ipv4.tcp_keepalive_time = 300
+`redis`
 
-# nginx
-net.ipv4.tcp_max_tw_buckets = 262144
-net.ipv4.tcp_fin_timeout = 15
-```
+| 键 | 值 | 作用 |
+| --- | --- | --- |
+| `vm.overcommit_memory` | 1 | 允许超额分配，避免 BGSAVE fork 失败 |
+| `net.core.somaxconn` | 1024 | 与 `tcp-backlog` 默认值对齐 |
+| `vm.swappiness` | 0 | 禁止换出 |
+| `fs.file-max` | 2097152 | 句柄上限 |
+
+`mysql`
+
+| 键 | 值 | 作用 |
+| --- | --- | --- |
+| `vm.swappiness` | 1 | 尽量不使用 swap |
+| `fs.aio-max-nr` | 1048576 | InnoDB 异步 IO 上限 |
+| `net.ipv4.tcp_keepalive_time` | 600 | 长连接保活 |
+| `net.core.somaxconn` | 65535 | accept 队列长度 |
+
+`rabbitmq`
+
+| 键 | 值 | 作用 |
+| --- | --- | --- |
+| `fs.file-max` | 1048576 | 每连接占用句柄 |
+| `net.ipv4.tcp_keepalive_time` | 300 | 更快发现失效连接 |
+| `net.core.somaxconn` | 32768 | accept 队列长度 |
+
+`nginx`
+
+| 键 | 值 | 作用 |
+| --- | --- | --- |
+| `net.ipv4.tcp_max_tw_buckets` | 262144 | TIME_WAIT 上限 |
+| `net.ipv4.tcp_fin_timeout` | 15 | 缩短 FIN_WAIT |
+| `net.core.somaxconn` | 65535 | 与 `listen backlog` 配合 |
+| `fs.file-max` | 2097152 | 高并发需要足够句柄 |
+
+> `overrides` 采用**覆盖**语义：已存在的键在原位置替换，新键按字典序追加，同一个键不会重复出现。
 
 **生效**：`sysctl --system`（RHEL 7+/Ubuntu 16+）；失败回退 `sysctl -p <file>`。
 

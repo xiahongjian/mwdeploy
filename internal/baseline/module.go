@@ -16,7 +16,10 @@ import (
 type Context struct {
 	Exec   executor.Executor
 	NodeIP string
-	Log    func(level, format string, args ...any)
+	// Vars 是当前渲染上下文（params/cluster/node/facts 等），
+	// 供模块读取结构化数据（如集群节点列表），避免模板把数组压成字符串。
+	Vars map[string]any
+	Log  func(level, format string, args ...any)
 }
 
 // Result 是模块执行结果。
@@ -154,8 +157,11 @@ func strSlice(params map[string]any, key string) []string {
 		}
 		return out
 	case string:
+		// 兼容逗号分隔与多行文本（textarea 输入）
 		var out []string
-		for _, part := range strings.Split(val, ",") {
+		for _, part := range strings.FieldsFunc(val, func(r rune) bool {
+			return r == ',' || r == '\n' || r == '\r'
+		}) {
 			if p := strings.TrimSpace(part); p != "" {
 				out = append(out, p)
 			}
