@@ -12,8 +12,8 @@ steps:
     alwaysRun: true
     actions:
       - type: command
-        name: 读取基线标记
-        run: "cat /etc/mwdeploy/baseline.json 2>/dev/null | head -1"
+        name: 检查基线标记
+        run: "test -s /etc/mwdeploy/baseline.json && echo baseline-ready || echo baseline-missing"
       - type: assert
-        expr: "result.exitCode == 0"
-        message: "节点 {{ .node.hostname }} 未写入基线标记，请检查 configure 阶段"
+        expr: "result.stdout == 'baseline-ready'"
+        message: "节点 {{ .node.hostname }} 未写入基线标记（{{ .result.stdout }}），请检查 configure 阶段"
