@@ -6,6 +6,14 @@ defaults:
   timeout: 600s
 
 steps:
+  - id: set-hostname
+    name: 设置主机名
+    when: "params.hostnamePrefix != ''"
+    actions:
+      - type: command
+        name: 写入主机名
+        sudo: true
+        run: "H={{ .params.hostnamePrefix }}-{{ add1 .node.index }}; hostnamectl set-hostname $H 2>/dev/null || hostname $H; grep -q \" $H\" /etc/hosts || echo \"$(hostname -I | awk '{print $1}') $H\" >> /etc/hosts; echo $H"
   - id: baseline-os
     name: 应用操作系统基线
     description: 按参数调整 SELinux、swap、ulimit、内核参数、THP、时间与防火墙

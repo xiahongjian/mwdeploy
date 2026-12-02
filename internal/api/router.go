@@ -134,6 +134,7 @@ func NewRouter(d Deps) *gin.Engine {
 
 	writeGroup := authed.Group("", RequireRole(store.RoleAdmin, store.RoleOperator))
 	writeGroup.POST("/clusters", clusterH.Create)
+	writeGroup.PATCH("/clusters/:id", clusterH.Update)
 	writeGroup.DELETE("/clusters/:id", clusterH.Delete)
 	writeGroup.POST("/clusters/:id/tasks", taskH.CreateForCluster)
 	writeGroup.POST("/tasks/:id/cancel", taskH.Cancel)

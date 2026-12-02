@@ -17,14 +17,14 @@ steps:
         name: 创建 nginx 用户
         module: users
         params:
-          user: nginx
+          user: "{{ .params.serviceUser }}"
           shell: /sbin/nologin
           home: /var/opt/nginx
           dirs:
             - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
             - {path: "{{ .params.configDir }}", owner: "root:nginx", mode: "0750"}
-            - {path: "{{ .params.logDir }}", owner: "nginx:nginx", mode: "0755"}
-            - {path: "{{ .params.cacheDir }}", owner: "nginx:nginx", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0755"}
+            - {path: "{{ .params.cacheDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
             - {path: "/run/nginx", owner: "root:root", mode: "0755"}
 
   - id: upload-artifact

@@ -37,6 +37,42 @@ func (h *ClusterHandler) List(c *gin.Context) {
 }
 
 // Create POST /clusters
+// Update PATCH /clusters/:id
+// 仅允许修改参数；实例正在部署中时返回 409。
+func (h *ClusterHandler) Update(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	var in service.UpdateClusterInput
+	if berr := c.ShouldBindJSON(&in); berr != nil {
+		fail(c, errs.BadRequest("请求参数不合法").WithDetail("body", berr.Error()))
+		return
+	}
+	dryRun := in.DryRun || c.Query("dryRun") == "true"
+	in.DryRun = dryRun
+
+	plan, issues, view, uerr := h.clusters.Update(c.Request.Context(), id, in)
+	if uerr != nil {
+		fail(c, uerr)
+		return
+	}
+	if engine.HasErrors(issues) {
+		app := errs.PlanInvalid("部署计划校验未通过")
+		for _, i := range issues {
+			app.WithDetail(i.Path, i.Message)
+		}
+		fail(c, app)
+		return
+	}
+	if dryRun || view == nil {
+		ok(c, gin.H{"valid": true, "issues": issues, "plan": summarizePlan(plan)})
+		return
+	}
+	ok(c, gin.H{"cluster": view, "issues": issues})
+}
+
 func (h *ClusterHandler) Create(c *gin.Context) {
 	var in service.CreateClusterInput
 	if err := c.ShouldBindJSON(&in); err != nil {

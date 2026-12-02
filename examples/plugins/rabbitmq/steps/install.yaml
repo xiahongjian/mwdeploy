@@ -17,15 +17,15 @@ steps:
         name: 创建 rabbitmq 用户
         module: users
         params:
-          user: rabbitmq
+          user: "{{ .params.serviceUser }}"
           shell: /sbin/nologin
           home: "{{ dir .params.dataDir }}"
           dirs:
             - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
-            - {path: "{{ dir .params.dataDir }}", owner: "rabbitmq:rabbitmq", mode: "0750"}
-            - {path: "{{ .params.dataDir }}", owner: "rabbitmq:rabbitmq", mode: "0750"}
-            - {path: "{{ .params.configDir }}", owner: "rabbitmq:rabbitmq", mode: "0750"}
-            - {path: "{{ .params.logDir }}", owner: "rabbitmq:rabbitmq", mode: "0755"}
+            - {path: "{{ dir .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.configDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0755"}
 
   - id: install-erlang
     name: 安装 Erlang 运行时

@@ -3,6 +3,18 @@
   "type": "object",
   "required": ["installDir"],
   "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "nginx",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 12,
+               "help": "该用户不存在时自动创建；变更已有实例需同步迁移数据目录属主"}
+    },
+    "hostnamePrefix": {
+      "type": "string", "title": "主机名前缀", "default": "",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 14,
+               "help": "留空表示不修改；填写后按 <前缀>-<节点序号> 自动编号（多节点分别为 node-1、node-2…）"}
+    },
     "installDir": {
       "type": "string", "title": "安装目录", "default": "/opt/nginx",
       "pattern": "^/[a-zA-Z0-9._/-]+$",

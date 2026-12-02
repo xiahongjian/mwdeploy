@@ -227,9 +227,30 @@ func (r *Runner) finish(ctx context.Context, task *store.Task, status, code, mes
 	task.ErrorCode = code
 	task.ErrorMessage = truncate(message, 1000)
 	task.FinishedAt = &now
-	task.Progress = 100
+	// 只有成功才置 100%；失败/取消保留失败点进度，
+	// 否则会出现「第一个阶段就失败，进度却显示 100%」。
+	if status == store.TaskStatusSucceeded {
+		task.Progress = 100
+	}
 	_ = r.store.Tasks.Update(ctx, task)
 	r.sink.TaskChanged(ctx, task)
+	r.syncClusterStatus(ctx, task)
+}
+
+// syncClusterStatus 把任务结果回写到实例状态，
+// 避免任务结束后实例一直停留在「部署中」。
+func (r *Runner) syncClusterStatus(ctx context.Context, task *store.Task) {
+	if task.ClusterID == 0 {
+		return
+	}
+	switch task.Status {
+	case store.TaskStatusSucceeded:
+		_ = r.store.Clusters.UpdateStatus(ctx, task.ClusterID, store.ClusterStatusRunning)
+	case store.TaskStatusPartial:
+		_ = r.store.Clusters.UpdateStatus(ctx, task.ClusterID, store.ClusterStatusPartial)
+	case store.TaskStatusFailed, store.TaskStatusCanceled:
+		_ = r.store.Clusters.UpdateStatus(ctx, task.ClusterID, store.ClusterStatusFailed)
+	}
 }
 
 func (r *Runner) prepareSteps(ctx context.Context, task *store.Task, plan *Plan) (map[string]*store.StepExecution, error) {

@@ -17,14 +17,14 @@ steps:
         name: 创建 elasticsearch 用户
         module: users
         params:
-          user: elasticsearch
+          user: "{{ .params.serviceUser }}"
           shell: /sbin/nologin
           home: "{{ dir .params.dataDir }}"
           dirs:
             - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
-            - {path: "{{ .params.dataDir }}", owner: "elasticsearch:elasticsearch", mode: "0750"}
-            - {path: "{{ dir .params.dataDir }}/tmp", owner: "elasticsearch:elasticsearch", mode: "0750"}
-            - {path: "{{ .params.logDir }}", owner: "elasticsearch:elasticsearch", mode: "0755"}
+            - {path: "{{ .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ dir .params.dataDir }}/tmp", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0755"}
             - {path: "{{ .params.configDir }}", owner: "root:elasticsearch", mode: "0750"}
 
   - id: upload-artifact

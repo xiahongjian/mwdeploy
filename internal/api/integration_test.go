@@ -639,6 +639,70 @@ func TestRetryResumesFromFailedStep(t *testing.T) {
 	}
 }
 
+// TestClusterUpdateDeleteAndStatus 覆盖：修改参数、失败后的实例状态与进度、删除实例级联任务。
+func TestClusterUpdateDeleteAndStatus(t *testing.T) {
+	app := newTestApp(t)
+	app.login()
+
+	tc := deployCase{
+		name: "redis-upd", plugin: "redis", topology: "standalone", nodes: 1, network: "10.21.9.",
+		params: func() map[string]any {
+			return map[string]any{"installDir": "/opt/redis", "password": "Redis#2026Pass"}
+		},
+	}
+	clusterID := app.createCluster(tc)
+
+	// 1. 非部署中允许修改参数
+	var updated struct {
+		Cluster struct {
+			Params map[string]any `json:"params"`
+		} `json:"cluster"`
+	}
+	if code := app.do("PATCH", fmt.Sprintf("/clusters/%d", clusterID), map[string]any{
+		"params": map[string]any{"installDir": "/opt/redis2", "password": "Redis#2026Pass"},
+	}, &updated); code != http.StatusOK {
+		t.Fatalf("修改参数失败: %d", code)
+	}
+	if updated.Cluster.Params["installDir"] != "/opt/redis2" {
+		t.Fatalf("参数未更新，实际 %v", updated.Cluster.Params["installDir"])
+	}
+
+	// 2. 部署失败后实例状态应为 failed，进度不应是 100
+	app.exec.FakeRegistry().AddFault(executor.FaultRule{Match: "enable --now redis", Times: 999})
+	taskID := app.deploy(clusterID, false)
+	app.exec.FakeRegistry().ClearFaults()
+
+	var detail struct {
+		Cluster struct {
+			Status string `json:"status"`
+		} `json:"cluster"`
+	}
+	app.do("GET", fmt.Sprintf("/clusters/%d", clusterID), nil, &detail)
+	if detail.Cluster.Status != "failed" {
+		t.Fatalf("任务失败后实例状态应为 failed，实际 %q", detail.Cluster.Status)
+	}
+
+	var task struct {
+		Status   string `json:"status"`
+		Progress int    `json:"progress"`
+	}
+	app.do("GET", fmt.Sprintf("/tasks/%d", taskID), nil, &task)
+	if task.Status != "failed" {
+		t.Fatalf("任务应失败，实际 %s", task.Status)
+	}
+	if task.Progress >= 100 {
+		t.Fatalf("失败任务的进度不应为 100，实际 %d", task.Progress)
+	}
+
+	// 3. 删除实例时级联删除关联任务
+	if code := app.do("DELETE", fmt.Sprintf("/clusters/%d", clusterID), nil, nil); code != http.StatusOK {
+		t.Fatalf("删除实例失败: %d", code)
+	}
+	if code := app.do("GET", fmt.Sprintf("/tasks/%d", taskID), nil, nil); code != http.StatusNotFound {
+		t.Fatalf("关联任务应被级联删除，实际 %d", code)
+	}
+}
+
 // TestPluginsResponseShape 确保切片字段序列化为 []，避免前端访问 null 数组导致页面白屏。
 func TestPluginsResponseShape(t *testing.T) {
 	app := newTestApp(t)

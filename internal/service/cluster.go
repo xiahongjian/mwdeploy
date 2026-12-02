@@ -146,6 +146,95 @@ func (s *ClusterService) Create(ctx context.Context, userID uint64, in CreateClu
 	return pl, issues, view, nil
 }
 
+// UpdateClusterInput 是修改实例参数的入参。
+type UpdateClusterInput struct {
+	Params map[string]any `json:"params"`
+	DryRun bool           `json:"dryRun"`
+}
+
+// Update 修改实例参数并重建计划；拓扑、主机与软件版本不可变。
+// 部署中的实例不允许修改。
+func (s *ClusterService) Update(ctx context.Context, id uint64, in UpdateClusterInput) (*engine.Plan, []plugin.Issue, *ClusterView, error) {
+	c, err := s.store.Clusters.Get(ctx, id)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return nil, nil, nil, errs.NotFound("实例不存在")
+		}
+		return nil, nil, nil, errs.Internal("查询实例失败").Wrap(err)
+	}
+	if running, rerr := s.store.Tasks.RunningByCluster(ctx, id); rerr == nil && running != nil {
+		return nil, nil, nil, errs.Conflict("实例正在部署中，无法修改")
+	}
+
+	nodes, nerr := s.store.Clusters.ListNodes(ctx, id)
+	if nerr != nil {
+		return nil, nil, nil, errs.Internal("查询实例节点失败").Wrap(nerr)
+	}
+	hostIDs := make([]uint64, 0, len(nodes))
+	roles := make(map[uint64]string, len(nodes))
+	for _, n := range nodes {
+		hostIDs = append(hostIDs, n.HostID)
+		roles[n.HostID] = n.Role
+	}
+
+	// 前端回传的脱敏占位值（******）沿用已保存的敏感参数
+	params := make(map[string]any, len(in.Params))
+	for k, v := range in.Params {
+		params[k] = v
+	}
+	if secrets, perr := s.Params(ctx, c); perr == nil {
+		for k, v := range secrets {
+			if str, ok := params[k].(string); ok && str == "******" {
+				params[k] = v
+			}
+		}
+	}
+
+	pl, issues, err := s.prepare(ctx, CreateClusterInput{
+		Name:            c.Name,
+		PluginName:      c.PluginName,
+		PluginVersion:   c.PluginVersion,
+		Topology:        c.Topology,
+		SoftwareVersion: c.SoftwareVersion,
+		HostIDs:         hostIDs,
+		Roles:           roles,
+		Params:          params,
+	})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if engine.HasErrors(issues) {
+		return pl, issues, nil, nil
+	}
+	if in.DryRun {
+		return pl, issues, nil, nil
+	}
+
+	plain, secret, serr := s.splitSecrets(pl, pl.Params)
+	if serr != nil {
+		return nil, nil, nil, serr
+	}
+	paramsJSON, _ := json.Marshal(plain)
+	c.ParamsJSON = string(paramsJSON)
+	if len(secret) > 0 {
+		raw, _ := json.Marshal(secret)
+		enc, eerr := s.keyring.Encrypt(raw, fmt.Sprintf("cluster:%d", c.ID))
+		if eerr != nil {
+			return nil, nil, nil, errs.Internal("加密敏感参数失败").Wrap(eerr)
+		}
+		c.SecretParamsEnc = enc
+	}
+	if uerr := s.store.Clusters.Update(ctx, c); uerr != nil {
+		return nil, nil, nil, errs.Internal("更新实例失败").Wrap(uerr)
+	}
+
+	view, verr := s.Get(ctx, c.ID)
+	if verr != nil {
+		return nil, nil, nil, verr
+	}
+	return pl, issues, view, nil
+}
+
 // prepare 构建计划（共用逻辑）。
 func (s *ClusterService) prepare(ctx context.Context, in CreateClusterInput) (*engine.Plan, []plugin.Issue, error) {
 	p, err := s.plugins.Registry().GetLoaded(in.PluginName, in.PluginVersion)
@@ -354,6 +443,10 @@ func (s *ClusterService) Delete(ctx context.Context, id uint64) error {
 	}
 	if task, err := s.store.Tasks.RunningByCluster(ctx, id); err == nil && task != nil {
 		return errs.Conflict("实例存在运行中的任务，无法删除")
+	}
+	// 级联清理该实例的历史任务、步骤与日志
+	if err := s.store.Tasks.DeleteByCluster(ctx, id); err != nil {
+		return errs.Internal("删除关联任务失败").Wrap(err)
 	}
 	if err := s.store.Clusters.ReplaceNodes(ctx, id, nil); err != nil {
 		return errs.Internal("清理节点失败").Wrap(err)

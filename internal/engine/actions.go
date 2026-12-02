@@ -316,6 +316,12 @@ func (r *ActionRunner) runUpload(ctx context.Context, a *plugin.Action) error {
 	}
 	mode, _ := r.render(a.Mode)
 	owner, _ := r.render(a.Owner)
+	// checksum 支持引用插件变量（如 sha256:{{ .software.sha256 }}），
+	// 不渲染会拿模板串与真实摘要比较，永远报「文件摘要不一致」
+	checksum, cerr := r.render(a.Checksum)
+	if cerr != nil {
+		return cerr
+	}
 	createDirs := true
 	if a.CreateDirs != nil {
 		createDirs = *a.CreateDirs
@@ -327,7 +333,7 @@ func (r *ActionRunner) runUpload(ctx context.Context, a *plugin.Action) error {
 		Owner:      owner,
 		Backup:     a.Backup != nil && *a.Backup,
 		CreateDirs: createDirs,
-		SHA256:     a.Checksum,
+		SHA256:     checksum,
 		Sudo:       a.Sudo,
 	}
 	if err := r.env.Exec.Upload(ctx, req); err != nil {

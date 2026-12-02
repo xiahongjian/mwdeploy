@@ -17,7 +17,7 @@ steps:
         src: templates/redis.conf.tmpl
         dst: "{{ .params.configDir }}/redis.conf"
         mode: "0640"
-        owner: "redis:redis"
+        owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
         backup: true
         keepBackups: 5
         skipIfUnchanged: true
@@ -51,7 +51,7 @@ steps:
         src: templates/sentinel.conf.tmpl
         dst: "{{ .params.configDir }}/sentinel.conf"
         mode: "0640"
-        owner: "redis:redis"
+        owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
         backup: true
     verify:
       - type: command

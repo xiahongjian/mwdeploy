@@ -6,8 +6,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=mysql
-Group=mysql
+User={{ .params.serviceUser }}
+Group={{ .params.serviceUser }}
 RuntimeDirectory=mysqld
 RuntimeDirectoryMode=0750
 ExecStart={{ $.params.installDir }}/bin/mysqld --defaults-file={{ $.params.configDir }}/my.cnf

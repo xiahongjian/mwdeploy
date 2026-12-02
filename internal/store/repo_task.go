@@ -10,6 +10,26 @@ import (
 // TaskRepo 任务与步骤执行仓储。
 type TaskRepo struct{ db *gorm.DB }
 
+// DeleteByCluster 删除实例下的全部任务及其步骤与日志（删除实例时级联清理）。
+func (r *TaskRepo) DeleteByCluster(ctx context.Context, clusterID uint64) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var ids []uint64
+		if err := tx.Model(&Task{}).Where("cluster_id = ?", clusterID).Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return nil
+		}
+		if err := tx.Where("task_id IN ?", ids).Delete(&TaskLog{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("task_id IN ?", ids).Delete(&StepExecution{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("cluster_id = ?", clusterID).Delete(&Task{}).Error
+	})
+}
+
 // Delete 删除任务及其步骤执行记录与日志，并解除与实例、子任务的关联。
 func (r *TaskRepo) Delete(ctx context.Context, id uint64) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

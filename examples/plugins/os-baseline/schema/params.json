@@ -2,6 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "hostnamePrefix": {
+      "type": "string", "title": "主机名前缀", "default": "",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 5, "advanced": true,
+               "help": "留空表示不修改；填写后按 <前缀>-<节点序号> 自动编号（多节点分别为 node-1、node-2…）"}
+    },
     "selinuxState": {
       "type": "string", "title": "SELinux 目标状态", "default": "permissive",
       "enum": ["permissive", "disabled", "enforcing"],

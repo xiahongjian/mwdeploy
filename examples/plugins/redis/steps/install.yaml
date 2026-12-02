@@ -16,17 +16,17 @@ steps:
         name: 创建 redis 用户
         module: users
         params:
-          user: redis
+          user: "{{ .params.serviceUser }}"
           shell: /sbin/nologin
           home: /var/opt/redis
           dirs:
-            - {path: "{{ .params.dataDir }}", owner: "redis:redis", mode: "0750"}
-            - {path: "{{ .params.dataDir }}/sentinel", owner: "redis:redis", mode: "0750"}
-            - {path: "{{ .params.dataDir }}/dump", owner: "redis:redis", mode: "0750"}
-            - {path: "{{ .params.configDir }}", owner: "redis:redis", mode: "0750"}
-            - {path: "{{ .params.logDir }}", owner: "redis:redis", mode: "0750"}
+            - {path: "{{ .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.dataDir }}/sentinel", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.dataDir }}/dump", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.configDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
             - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
-            - {path: "/run/redis", owner: "redis:redis", mode: "0755"}
+            - {path: "/run/redis", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0755"}
 
   - id: upload-artifact
     name: 分发安装包

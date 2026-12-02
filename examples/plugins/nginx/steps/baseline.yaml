@@ -6,6 +6,14 @@ defaults:
   timeout: 300s
 
 steps:
+  - id: set-hostname
+    name: 设置主机名
+    when: "params.hostnamePrefix != ''"
+    actions:
+      - type: command
+        name: 写入主机名
+        sudo: true
+        run: "H={{ .params.hostnamePrefix }}-{{ add1 .node.index }}; hostnamectl set-hostname $H 2>/dev/null || hostname $H; grep -q \" $H\" /etc/hosts || echo \"$(hostname -I | awk '{print $1}') $H\" >> /etc/hosts; echo $H"
   - id: baseline-os
     name: 系统基线初始化
     actions:

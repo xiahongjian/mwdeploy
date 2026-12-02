@@ -6,8 +6,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=elasticsearch
-Group=elasticsearch
+User={{ .params.serviceUser }}
+Group={{ .params.serviceUser }}
 Environment=ES_PATH_CONF={{ $.params.configDir }}
 Environment=ES_TMPDIR={{ dir $.params.dataDir }}/tmp
 ExecStart={{ $.params.installDir }}/bin/elasticsearch

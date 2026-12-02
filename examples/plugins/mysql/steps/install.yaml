@@ -17,15 +17,15 @@ steps:
         name: 创建 mysql 用户
         module: users
         params:
-          user: mysql
+          user: "{{ .params.serviceUser }}"
           shell: /bin/bash
           home: /var/opt/mysql
           dirs:
             - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
-            - {path: "{{ .params.dataDir }}", owner: "mysql:mysql", mode: "0750"}
+            - {path: "{{ .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
             - {path: "{{ .params.configDir }}", owner: "root:mysql", mode: "0750"}
-            - {path: "{{ .params.logDir }}", owner: "mysql:mysql", mode: "0750"}
-            - {path: "/run/mysqld", owner: "mysql:mysql", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "/run/mysqld", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
 
   - id: upload-server
     name: 分发 MySQL 安装包

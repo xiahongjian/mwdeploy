@@ -5,6 +5,8 @@ import {
   Card,
   Col,
   Descriptions,
+  Form,
+  Modal,
   Popconfirm,
   Row,
   Space,
@@ -12,10 +14,12 @@ import {
   Tag,
 } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Play, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react'
 import dayjs from 'dayjs'
 import { api, errorText } from '../api/client'
 import type { ClusterDetail as ClusterDetailType, Page, Task } from '../api/types'
+import SchemaForm from '../components/SchemaForm'
+import type { ParamSchema } from '../components/SchemaForm'
 import StatusBadge from '../components/StatusBadge'
 import EmptyState from '../components/EmptyState'
 import { brand } from '../theme'
@@ -28,6 +32,9 @@ export default function ClusterDetail() {
   const [data, setData] = useState<ClusterDetailType | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [busy, setBusy] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
+  const [editSchema, setEditSchema] = useState<ParamSchema | null>(null)
+  const [editForm] = Form.useForm()
 
   const load = useCallback(async () => {
     try {
@@ -53,6 +60,40 @@ export default function ClusterDetail() {
     const timer = setInterval(load, 3000)
     return () => clearInterval(timer)
   }, [data, load])
+
+  const openEdit = async () => {
+    if (!data) return
+    try {
+      const res = await api.get<ParamSchema>(
+        `/plugins/${data.cluster.pluginName}/${data.cluster.pluginVersion}/params-schema`,
+      )
+      setEditSchema(res.data)
+      editForm.resetFields()
+      editForm.setFieldsValue(data.params)
+      setEditOpen(true)
+    } catch (err) {
+      message.error(errorText(err))
+    }
+  }
+
+  const saveEdit = async () => {
+    try {
+      await editForm.validateFields()
+    } catch {
+      return
+    }
+    setBusy(true)
+    try {
+      await api.patch(`/clusters/${clusterId}`, { params: editForm.getFieldsValue(true) })
+      message.success('参数已更新，重新部署后生效')
+      setEditOpen(false)
+      load()
+    } catch (err) {
+      message.error(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const deploy = async (type: 'deploy' | 'verify') => {
     setBusy(true)
@@ -115,9 +156,16 @@ export default function ClusterDetail() {
             <Button icon={<RefreshCw size={14} />} loading={busy} onClick={() => deploy('verify')}>
               健康校验
             </Button>
+            <Button
+              icon={<Pencil size={14} />}
+              onClick={openEdit}
+              disabled={cluster.status === 'deploying'}
+            >
+              修改参数
+            </Button>
             <Popconfirm
               title="删除实例"
-              description="仅删除平台记录，不会卸载目标机上的中间件。"
+              description="仅删除平台记录，不会卸载目标机上的中间件。历史任务与日志会一并删除。"
               onConfirm={remove}
             >
               <Button danger icon={<Trash2 size={14} />} />
@@ -246,6 +294,27 @@ export default function ClusterDetail() {
           </Card>
         </Col>
       </Row>
+
+      <Modal
+        title="修改参数"
+        open={editOpen}
+        onCancel={() => setEditOpen(false)}
+        onOk={saveEdit}
+        confirmLoading={busy}
+        okText="保存"
+        width={760}
+        destroyOnClose
+      >
+        <div className="max-h-[60vh] overflow-y-auto pr-1">
+          {editSchema && data && (
+            <SchemaForm
+              schema={editSchema}
+              form={editForm}
+              topology={data.cluster.topology}
+            />
+          )}
+        </div>
+      </Modal>
     </div>
   )
 }

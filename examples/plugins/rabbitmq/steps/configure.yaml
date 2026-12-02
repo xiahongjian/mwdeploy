@@ -16,7 +16,7 @@ steps:
         src: templates/rabbitmq.conf.tmpl
         dst: "{{ .params.configDir }}/rabbitmq.conf"
         mode: "0640"
-        owner: "rabbitmq:rabbitmq"
+        owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
         backup: true
 
   - id: render-enabled-plugins
@@ -29,7 +29,7 @@ steps:
         src: templates/enabled_plugins.tmpl
         dst: "{{ .params.configDir }}/enabled_plugins"
         mode: "0640"
-        owner: "rabbitmq:rabbitmq"
+        owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
 
   - id: write-erlang-cookie
     name: 写入 Erlang Cookie
@@ -42,7 +42,7 @@ steps:
         src: templates/erlang.cookie.tmpl
         dst: "{{ dir .params.dataDir }}/.erlang.cookie"
         mode: "0400"
-        owner: "rabbitmq:rabbitmq"
+        owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
         backup: false
 
   - id: render-ctl-wrapper
