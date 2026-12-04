@@ -146,6 +146,19 @@ func (s *ClusterService) Create(ctx context.Context, userID uint64, in CreateClu
 	return pl, issues, view, nil
 }
 
+// NameExists 判断实例名称是否已被占用。
+func (s *ClusterService) NameExists(ctx context.Context, name string) (bool, error) {
+	if strings.TrimSpace(name) == "" {
+		return false, nil
+	}
+	if _, err := s.store.Clusters.GetByName(ctx, name); err == nil {
+		return true, nil
+	} else if !store.IsNotFound(err) {
+		return false, errs.Internal("查询实例名称失败").Wrap(err)
+	}
+	return false, nil
+}
+
 // UpdateClusterInput 是修改实例参数的入参。
 type UpdateClusterInput struct {
 	Params map[string]any `json:"params"`

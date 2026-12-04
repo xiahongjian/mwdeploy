@@ -194,10 +194,34 @@ export default function ClusterCreate() {
     dryRun,
   })
 
+  // 实例名重复校验放在第一步，避免用户走到最后一步才发现重名
+  const checkNameAvailable = async (value: string): Promise<boolean> => {
+    if (!value) {
+      message.warning('请填写实例名称')
+      return false
+    }
+    try {
+      const res = await api.post<{ available: boolean; reason?: string }>('/clusters/check-name', {
+        name: value,
+      })
+      if (!res.data.available) {
+        message.error(res.data.reason ?? '实例名称已存在，请换一个')
+        return false
+      }
+      return true
+    } catch (err) {
+      message.error(errorText(err))
+      return false
+    }
+  }
+
   const goNext = async () => {
     if (step === 0) {
       if (!name.trim()) {
         message.warning('请填写实例名称')
+        return
+      }
+      if (!(await checkNameAvailable(name.trim()))) {
         return
       }
       if (!topo) {
@@ -281,6 +305,10 @@ export default function ClusterCreate() {
                   <Input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    onBlur={() => {
+                      const v = name.trim()
+                      if (v) void checkNameAvailable(v)
+                    }}
                     placeholder="prod-redis"
                   />
                 </Form.Item>

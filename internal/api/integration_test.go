@@ -652,6 +652,31 @@ func TestClusterUpdateDeleteAndStatus(t *testing.T) {
 	}
 	clusterID := app.createCluster(tc)
 
+	// 第一步即可校验名称是否重复
+	var nameTaken struct {
+		Available bool   `json:"available"`
+		Reason    string `json:"reason"`
+	}
+	if code := app.do("POST", "/clusters/check-name", map[string]any{
+		"name": "it-" + tc.name,
+	}, &nameTaken); code != http.StatusOK {
+		t.Fatalf("名称检查接口失败: %d", code)
+	}
+	if nameTaken.Available {
+		t.Fatal("已存在的实例名应判定为不可用")
+	}
+	var nameFree struct {
+		Available bool `json:"available"`
+	}
+	if code := app.do("POST", "/clusters/check-name", map[string]any{
+		"name": "it-" + tc.name + "-free",
+	}, &nameFree); code != http.StatusOK {
+		t.Fatalf("名称检查接口失败: %d", code)
+	}
+	if !nameFree.Available {
+		t.Fatal("未占用的实例名应判定为可用")
+	}
+
 	// 1. 非部署中允许修改参数
 	var updated struct {
 		Cluster struct {

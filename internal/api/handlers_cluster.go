@@ -2,6 +2,7 @@ package api
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -37,6 +38,33 @@ func (h *ClusterHandler) List(c *gin.Context) {
 }
 
 // Create POST /clusters
+// CheckName POST /clusters/check-name
+// 供创建向导第一步即时校验实例名，避免到最后一步才发现重复。
+func (h *ClusterHandler) CheckName(c *gin.Context) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		fail(c, errs.BadRequest("请求参数不合法"))
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		ok(c, gin.H{"available": false, "reason": "实例名称不能为空"})
+		return
+	}
+	exists, err := h.clusters.NameExists(c.Request.Context(), name)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	resp := gin.H{"available": !exists}
+	if exists {
+		resp["reason"] = "实例名称已存在"
+	}
+	ok(c, resp)
+}
+
 // Update PATCH /clusters/:id
 // 仅允许修改参数；实例正在部署中时返回 409。
 func (h *ClusterHandler) Update(c *gin.Context) {

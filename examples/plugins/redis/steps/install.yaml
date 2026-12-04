@@ -57,7 +57,7 @@ steps:
         name: 解压到安装目录
         sudo: true
         timeout: 300s
-        run: "mkdir -p {{ .params.installDir }} && tar -xzf /tmp/mwdeploy/redis-{{ .software.version }}.tar.gz -C {{ .params.installDir }} --strip-components=1 && chown -R root:root {{ .params.installDir }}"
+        run: "tar -xzf /tmp/mwdeploy/redis-{{ .software.version }}.tar.gz -C {{ .params.installDir }} --strip-components=1 && chown -R root:root {{ .params.installDir }}"
       - type: command
         name: 建立命令软链
         sudo: true
