@@ -213,6 +213,16 @@ software:
 > **`type: file` 的目录约定**：安装包统一放在插件根目录的 `files/` 子目录下，`source.file` 写相对插件根目录的路径（如 `files/redis-5.0.14.tar.gz`），
 > `upload` 动作的 `src` 也使用同一路径。`sha256` 必须是该文件的实际摘要，否则上传校验会失败；
 > 替换安装包后需要同步更新 `sha256` 与 `checksums.txt`。
+>
+> **文件格式**：`.tar.gz` 必须是真正的 gzip 压缩包（magic `1f 8b`），可用 `gzip -t <file>` 或 `file <file>` 验证。
+> 如果只是 `tar -cf` 打的未压缩包，请改名成 `.tar` 并让解压步骤用 `tar -xf`，或让步骤同时兼容两种格式：
+>
+> ```bash
+> if tar -tzf "$PKG" >/dev/null 2>&1; then tar -xzf "$PKG" -C <dir> --strip-components=1;
+> else tar -xf "$PKG" -C <dir> --strip-components=1; fi
+> ```
+>
+> 平台在分发 `*.tar.gz` 时会检查文件头，内容不是 gzip 时会在任务日志里给出警告。
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
@@ -220,7 +230,7 @@ software:
 | `default` | bool | 否 | 默认版本，必有一个 |
 | `source.type` | string | 是 | `url` 平台下载到 `artifacts/` 后分发；`file` 使用包内 `files/`；`package` 用系统包管理器 |
 | `source.file` | string | 否 | `type=file` 时必填，相对插件根目录的路径，约定放在 `files/` 下 |
-| `source.sha256` | string | 是 | 64 位小写十六进制，分发到目标机后强校验 |
+| `source.sha256` | string | 否 | `type=url`/`file` 时必填，64 位小写十六进制，分发到目标机后强校验 |
 | `source.proxies` | []string | 否 | 内网镜像，按顺序尝试（仅 `type=url`） |
 | `install.type` | string | 是 | 解包方式 |
 | `install.build.enabled` | bool | 否 | 是否需要在目标机编译 |

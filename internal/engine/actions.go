@@ -339,6 +339,13 @@ func (r *ActionRunner) runUpload(ctx context.Context, a *plugin.Action) error {
 	if err := r.env.Exec.Upload(ctx, req); err != nil {
 		return err
 	}
+	// 提前识别「扩展名是 tar.gz 但内容未压缩」的情况，避免目标机只报 gzip 格式错误
+	lower := strings.ToLower(dst)
+	if strings.HasSuffix(lower, ".tar.gz") || strings.HasSuffix(lower, ".tgz") {
+		if len(content) < 2 || content[0] != 0x1f || content[1] != 0x8b {
+			r.log("warn", fmt.Sprintf("%s 的内容不是 gzip 格式（可能是未压缩 tar），解压步骤需兼容处理", dst))
+		}
+	}
 	r.log("info", fmt.Sprintf("已上传 %s（%d 字节）", dst, len(content)))
 	return nil
 }
