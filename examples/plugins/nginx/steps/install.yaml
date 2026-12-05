@@ -59,7 +59,7 @@ steps:
     verify:
       - type: command
         name: 校验版本
-        run: "{{ .params.installDir }}/sbin/nginx -v"
+        run: "{{ .params.installDir }}/sbin/nginx -v 2>&1"
         expect: {stdoutContains: "{{ .software.version }}"}
 
   - id: install-keepalived

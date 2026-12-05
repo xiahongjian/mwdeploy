@@ -21,14 +21,13 @@ steps:
     name: 启动 Redis
     timeout: 120s
     retry: {times: 2, interval: 3s}
-    check:
-      type: command
-      run: "systemctl is-active --quiet redis"
+    # 配置变更后必须重启服务，否则旧进程仍然使用上一版配置
+    alwaysRun: true
     actions:
       - type: command
-        name: 启动并设置开机自启
+        name: 启动并应用最新配置
         sudo: true
-        run: "systemctl enable --now redis"
+        run: "systemctl enable --now redis >/dev/null 2>&1 || true; systemctl restart redis"
       - type: wait
         name: 等待端口监听
         until: port
@@ -46,14 +45,12 @@ steps:
     when: "cluster.topology == 'sentinel'"
     timeout: 120s
     retry: {times: 2, interval: 3s}
-    check:
-      type: command
-      run: "systemctl is-active --quiet redis-sentinel"
+    alwaysRun: true
     actions:
       - type: command
-        name: 启动并设置开机自启
+        name: 启动并应用最新配置
         sudo: true
-        run: "systemctl enable --now redis-sentinel"
+        run: "systemctl enable --now redis-sentinel >/dev/null 2>&1 || true; systemctl restart redis-sentinel"
       - type: wait
         name: 等待哨兵端口
         until: port

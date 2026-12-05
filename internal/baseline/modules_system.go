@@ -69,7 +69,9 @@ func (m *hostsModule) Apply(ctx context.Context, bc *Context, params map[string]
 		sb.WriteString("printf '%s\\n' " + quote(entry) + " >> \"$TMP\"\n")
 	}
 	sb.WriteString("printf '%s\\n' '# END MWDEPLOY MANAGED' >> \"$TMP\"\n")
-	sb.WriteString("if cmp -s \"$TMP\" \"$FILE\"; then rm -f \"$TMP\"; echo changed=0; else mv \"$TMP\" \"$FILE\"; echo changed=1; fi\n")
+	// 用 cat 就地覆盖而不是 mv：/etc/hosts 在容器里是 bind mount，
+	// 对挂载点执行 mv 会返回 Device or resource busy。
+	sb.WriteString("if cmp -s \"$TMP\" \"$FILE\"; then rm -f \"$TMP\"; echo changed=0; else cat \"$TMP\" > \"$FILE\" && rm -f \"$TMP\"; echo changed=1; fi\n")
 
 	res, err := bc.run(ctx, sb.String(), true)
 	if err != nil {

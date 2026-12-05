@@ -57,7 +57,7 @@ steps:
         name: 解压到安装目录
         sudo: true
         timeout: 300s
-        run: "PKG=/tmp/mwdeploy/redis-{{ .software.version }}.tar.gz; if tar -tzf \"$PKG\" >/dev/null 2>&1; then tar -xzf \"$PKG\" -C {{ .params.installDir }} --strip-components=1; else echo '安装包不是 gzip 压缩，按未压缩 tar 处理'; tar -xf \"$PKG\" -C {{ .params.installDir }} --strip-components=1; fi && chown -R root:root {{ .params.installDir }}"
+        run: "PKG=/tmp/mwdeploy/redis-{{ .software.version }}.tar.gz; if tar -tzf \"$PKG\" >/dev/null 2>&1; then tar -xzf \"$PKG\" -C {{ .params.installDir }} --strip-components=1; else echo '安装包不是 gzip 压缩，按未压缩 tar 处理'; tar -xf \"$PKG\" -C {{ .params.installDir }} --strip-components=1; fi && chown -R root:root {{ .params.installDir }} && chmod -R a+rX {{ .params.installDir }}"
       - type: command
         name: 建立命令软链
         sudo: true

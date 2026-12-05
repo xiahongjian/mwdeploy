@@ -11,8 +11,6 @@ dir {{ $.params.dataDir }}/sentinel
 pidfile /run/redis/redis-sentinel.pid
 logfile {{ $.params.logDir }}/sentinel.log
 
-sentinel resolve-hostnames no
-sentinel announce-hostnames no
 sentinel monitor {{ $.cluster.name }} {{ $.cluster.primaryIp }} {{ $.cluster.ports.client }} {{ $.params.sentinelQuorum }}
 sentinel auth-pass {{ $.cluster.name }} {{ $.params.password | quote }}
 sentinel down-after-milliseconds {{ $.cluster.name }} {{ $.params.sentinelDownAfterMs }}

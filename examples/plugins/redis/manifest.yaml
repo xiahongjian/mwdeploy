@@ -36,7 +36,7 @@ software:
       type: file
       # 相对插件根目录的路径；安装包统一放在 files/ 下（参见 docs/02 与 examples/plugins/README.md）
       file: "files/redis-5.0.14.tar.gz"
-      sha256: "dbc7a3530c1ad7e20e6768e9db4974448b6de7bbd4ebfe1d06d28ef5060203c7"
+      sha256: "84d7c4e214bd0fcff62d19a66cba81b4d15b134b40cc6e923ced5c3a230ac1e3"
     install:
       type: tarball
       stripComponents: 1

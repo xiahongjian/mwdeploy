@@ -14,18 +14,18 @@ steps:
     timeout: 900s
     check:
       type: command
-      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri root@{{ .node.ip }}:{{ .cluster.ports.mysql }} --js -- cluster status 2>/dev/null | grep -q '{{ .params.innodbClusterName }}'"
+      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -- cluster status 2>/dev/null | grep -q '{{ .params.innodbClusterName }}'"
     actions:
       - type: command
         name: dba.createCluster
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "mysqlsh --uri root@{{ .node.ip }}:{{ .cluster.ports.mysql }} --js -- dba.createCluster('{{ .params.innodbClusterName }}', {gtidSetIsComplete: true, multiPrimary: false})"
+        run: "mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'dba.createCluster(\"{{ .params.innodbClusterName }}\", {gtidSetIsComplete: true, multiPrimary: false})'"
         timeout: 900s
     verify:
       - type: command
         name: 校验集群状态
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "mysqlsh --uri root@{{ .node.ip }}:{{ .cluster.ports.mysql }} --js -- cluster status --output-format=json"
+        run: "mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(cluster.status({extended: 1})))'"
         expect: {stdoutContains: "ONLINE"}
 
   - id: add-instances
@@ -36,19 +36,19 @@ steps:
     retry: {times: 1, interval: 30s}
     check:
       type: command
-      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --js -- cluster status --output-format=json 2>/dev/null | grep -c '\"{{ .node.ip }}:{{ .cluster.ports.mysql }}\"'"
+      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(cluster.status({extended: 1})))' 2>/dev/null | grep -c '\"{{ .node.ip }}:{{ .cluster.ports.mysql }}\"'"
       expect: {stdoutMatches: "^[1-9][0-9]*$"}
     actions:
       - type: command
         name: cluster.addInstance
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "mysqlsh --uri root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --js -- cluster.addInstance('root@{{ .node.ip }}:{{ .cluster.ports.mysql }}', {recoveryMethod: 'clone', waitRecovery: 3})"
+        run: "mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'cluster.addInstance(\"root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}\", {recoveryMethod: \"clone\", waitRecovery: 3})'"
         timeout: 1800s
     verify:
       - type: command
         name: 校验成员状态
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "mysqlsh --uri root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --js -- cluster status --output-format=json"
+        run: "mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(cluster.status({extended: 1})))'"
         expect: {stdoutContains: "ONLINE"}
 
   - id: prepare-router-user

@@ -44,7 +44,7 @@ steps:
     timeout: 60s
     check:
       type: command
-      run: "MYSQL_PWD={{ .params.rootPassword | quote }} {{ .params.installDir }}/bin/mysql -uroot -N -e 'SELECT 1' >/dev/null 2>&1"
+      run: "MYSQL_PWD={{ .params.rootPassword | quote }} {{ .params.installDir }}/bin/mysql --socket=/run/mysqld/mysqld.sock -uroot -N -e 'SELECT 1' >/dev/null 2>&1"
     actions:
       - type: command
         name: 设置密码并创建远程管理账号
@@ -53,7 +53,7 @@ steps:
           CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '{{ .params.rootPassword }}';
           GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
           FLUSH PRIVILEGES;
-        run: "{{ .params.installDir }}/bin/mysql --protocol=socket -uroot --skip-password"
+        run: "{{ .params.installDir }}/bin/mysql --socket=/run/mysqld/mysqld.sock -uroot --skip-password"
         redactStdin: true
         expect: {exitCode: 0}
     verify:

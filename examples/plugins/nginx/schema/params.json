@@ -58,6 +58,7 @@
       "description": "格式 ip:port，留空则仅提供静态站点与健康检查",
       "items": {"type": "string", "pattern": "^[a-zA-Z0-9.-]+:[0-9]{1,5}$"},
       "maxItems": 32,
+      "default": [],
       "x-ui": {"group": "proxy", "order": 10, "widget": "textarea",
                "help": "每行一个，如 10.0.0.21:8080"}
     },

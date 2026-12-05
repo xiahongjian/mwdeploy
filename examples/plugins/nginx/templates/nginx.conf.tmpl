@@ -43,9 +43,9 @@ http {
     gzip_comp_level 5;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml;
 
-{{- if $.params.upstreamServers }}
+{{- if (index $.params "upstreamServers") }}
     upstream backend {
-{{- range $.params.upstreamServers }}
+{{- range (index $.params "upstreamServers") }}
         server {{ . }} max_fails=3 fail_timeout=10s;
 {{- end }}
         keepalive 64;
@@ -77,7 +77,7 @@ http {
             deny  all;
         }
 
-{{- if $.params.upstreamServers }}
+{{- if (index $.params "upstreamServers") }}
         location / {
             proxy_pass http://backend;
         }

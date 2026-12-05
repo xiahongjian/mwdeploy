@@ -44,7 +44,7 @@
                "help": "要求 12 位以上，含大小写与特殊字符"}
     },
     "bufferPoolSize": {
-      "type": "string", "title": "InnoDB Buffer Pool", "default": "1G",
+      "type": "string", "title": "InnoDB Buffer Pool", "default": "1g",
       "pattern": "^[0-9]+[kmg]$",
       "x-ui": {"group": "performance", "order": 10, "help": "建议为物理内存的 50%~70%"}
     },

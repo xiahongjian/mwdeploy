@@ -568,6 +568,12 @@ func (r *ActionRunner) readSource(src string) ([]byte, error) {
 	if r.env.IsFake {
 		return []byte("fake-artifact"), nil
 	}
+	// artifacts:// 路径同样包含 {{ .software.version }} 等变量，必须先渲染再判断前缀
+	rendered, err := r.render(src)
+	if err != nil {
+		return nil, err
+	}
+	src = rendered
 	if strings.HasPrefix(src, "artifacts://") {
 		rest := strings.TrimPrefix(src, "artifacts://")
 		parts := strings.Split(rest, "/")

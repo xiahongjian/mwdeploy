@@ -21,7 +21,7 @@ steps:
     verify:
       - type: command
         name: 语法校验
-        run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.configDir }}/nginx.conf"
+        run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.configDir }}/nginx.conf 2>&1"
         expect: {stdoutContains: "syntax is ok"}
 
   - id: render-nginx-service
