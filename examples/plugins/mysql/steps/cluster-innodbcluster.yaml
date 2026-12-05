@@ -20,7 +20,7 @@ steps:
         name: dba.createCluster
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
         run: |
-          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'try { dba.getCluster("{{ .params.innodbClusterName }}").status(); } catch (e) { try { dba.dropMetadataSchema({force: true}); } catch (e2) { } } dba.createCluster("{{ .params.innodbClusterName }}", {gtidSetIsComplete: true, multiPrimary: false})'
+          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'try { dba.getCluster("{{ .params.innodbClusterName }}").status(); } catch (e) { try { dba.dropMetadataSchema({force: true}); } catch (e2) { } } dba.createCluster("{{ .params.innodbClusterName }}", {gtidSetIsComplete: false, multiPrimary: false, interactive: false})'
         timeout: 900s
     verify:
       - type: command
@@ -51,7 +51,7 @@ steps:
         name: cluster.addInstance
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
         run: |
-          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'dba.getCluster("{{ .params.innodbClusterName }}").addInstance("root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}", {recoveryMethod: "clone", waitRecovery: 3})' 
+          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'dba.getCluster("{{ .params.innodbClusterName }}").addInstance("root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}", {recoveryMethod: "clone", waitRecovery: 3, interactive: false})' 
         timeout: 1800s
     verify:
       - type: command
