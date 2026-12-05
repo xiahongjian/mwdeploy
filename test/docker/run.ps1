@@ -47,8 +47,8 @@ try {
         @{ plugin = 'redis'; topology = 'sentinel'; nodes = 3; params = @{ installDir = '/opt/redis'; password = 'Redis#2026' } },
         @{ plugin = 'os-baseline'; topology = 'hosts'; nodes = 3; params = @{ selinuxState = 'permissive'; firewallState = 'keep'; packages = @() } },
         @{ plugin = 'nginx'; topology = 'ha'; nodes = 2; params = @{ installDir = '/opt/nginx'; vrrpPassword = 'Vrrp#2026' } },
-        # innodbcluster 需要 mysql-shell；官方 8.0.36 归档已失效，先用 standalone 验证插件本身
-        @{ plugin = 'mysql'; topology = 'standalone'; nodes = 1; params = @{ installDir = '/opt/mysql'; rootPassword = 'Mysql#2026' } },
+        # innodbcluster 需要 mysql-shell 与 mysql-router，均已放入 files/
+        @{ plugin = 'mysql'; topology = 'innodbcluster'; nodes = 3; params = @{ installDir = '/opt/mysql'; rootPassword = 'Mysql#2026' } },
         @{ plugin = 'rabbitmq'; topology = 'cluster'; nodes = 3; params = @{ installDir = '/opt/rabbitmq' } },
         @{ plugin = 'elasticsearch'; topology = 'cluster'; nodes = 3; params = @{ installDir = '/opt/elasticsearch'; esClusterName = 'docker-es'; heapSize = '1g' } }
     )
