@@ -8,9 +8,7 @@ defaults:
 steps:
   - id: reload-systemd
     name: 重载 systemd 单元
-    check:
-      type: command
-      run: "systemctl is-enabled mysqld-mwdeploy >/dev/null 2>&1"
+    alwaysRun: true
     actions:
       - type: command
         sudo: true
@@ -20,14 +18,13 @@ steps:
     name: 启动 MySQL
     timeout: 300s
     retry: {times: 2, interval: 5s}
-    check:
-      type: command
-      run: "systemctl is-active --quiet mysqld-mwdeploy"
+    # 配置（my.cnf）变更后必须重启才能生效
+    alwaysRun: true
     actions:
       - type: command
-        name: 启动并设置开机自启
+        name: 启动并应用最新配置
         sudo: true
-        run: "systemctl enable --now mysqld-mwdeploy"
+        run: "systemctl enable --now mysqld-mwdeploy >/dev/null 2>&1 || true; systemctl restart mysqld-mwdeploy"
       - type: wait
         name: 等待 3306 监听
         until: port
