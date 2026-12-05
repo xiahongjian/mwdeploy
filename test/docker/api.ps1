@@ -29,7 +29,7 @@ $caseMap = @{
     'nginx'         = @{ topology = 'ha'; nodes = 2; params = @{ installDir = '/opt/nginx'; vrrpPassword = 'Vrrp#26'; vip = '127.0.0.100' } }
     'mysql'         = @{ topology = 'innodbcluster'; nodes = 3; params = @{ installDir = '/opt/mysql'; rootPassword = 'Mysql#2026Pass' } }
     'rabbitmq'      = @{ topology = 'cluster'; nodes = 3; params = @{ installDir = '/opt/rabbitmq'; erlangCookie = 'RabbitCookie2026'; adminPassword = 'Rabbit#2026Pass' } }
-    'elasticsearch' = @{ topology = 'cluster'; nodes = 3; params = @{ installDir = '/opt/elasticsearch'; esClusterName = 'docker-es'; heapSize = '1g' } }
+    'elasticsearch' = @{ topology = 'cluster'; nodes = 3; params = @{ installDir = '/opt/elasticsearch'; esClusterName = 'docker-es'; heapSize = '512m' } }
 }
 
 switch ($Action) {

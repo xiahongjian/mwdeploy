@@ -37,6 +37,18 @@ steps:
         owner: "root:elasticsearch"
         backup: true
 
+  - id: copy-log4j
+    name: 复制 log4j2 配置
+    description: ES 要求配置目录包含 log4j2.properties，直接复用安装目录中的默认文件
+    check:
+      type: command
+      run: "test -f {{ .params.configDir }}/log4j2.properties"
+    actions:
+      - type: command
+        name: 从安装目录复制
+        sudo: true
+        run: "cp {{ .params.installDir }}/config/log4j2.properties {{ .params.configDir }}/log4j2.properties && chown {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ .params.configDir }}/log4j2.properties"
+
   - id: render-service
     name: 生成 systemd 单元
     check:
@@ -47,3 +59,14 @@ steps:
         src: templates/elasticsearch.service.tmpl
         dst: "/etc/systemd/system/elasticsearch-mwdeploy.service"
         mode: "0644"
+
+  - id: fix-config-owner
+    name: 配置目录属主
+    description: ES 需要在配置目录内创建 keystore，必须让运行用户可写
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 调整属主与权限
+        sudo: true
+        run: "chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ .params.configDir }} && chmod 750 {{ .params.configDir }}"
+

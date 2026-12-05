@@ -50,7 +50,7 @@ steps:
       - type: command
         name: 解压并授权
         sudo: true
-        run: "tar -xzf /tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz -C {{ .params.installDir }} --strip-components=1 && chown root:root {{ .params.installDir }}"
+        run: "tar -xzf /tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz -C {{ .params.installDir }} --strip-components=1 && chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ .params.installDir }} && chmod -R a+rX {{ .params.installDir }}"
     verify:
       - type: command
         name: 校验版本

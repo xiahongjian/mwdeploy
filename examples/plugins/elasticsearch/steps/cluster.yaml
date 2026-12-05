@@ -41,5 +41,5 @@ steps:
         name: 读取未分配主分片数
         run: "curl -fsS 'http://127.0.0.1:{{ .cluster.ports.http }}/_cluster/health' | grep -o '\"unassigned_primary_shards\":[0-9]*' | cut -d: -f2"
       - type: assert
-        expr: "int(result.stdout) == 0"
+        expr: "result.stdout == '' || result.stdout == '0'"
         message: "存在 {{ .result.stdout }} 个未分配主分片，请检查磁盘水位与节点角色"

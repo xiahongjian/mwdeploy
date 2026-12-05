@@ -22,7 +22,7 @@ steps:
     verify:
       - type: command
         name: 校验关键项
-        run: "grep -cE '^(datadir|server-id|gtid_mode|innodb_buffer_pool_size)' {{ .params.configDir }}/my.cnf"
+        run: "grep -cE '^(datadir|server[_-]id|gtid_mode|innodb_buffer_pool_size)' {{ .params.configDir }}/my.cnf"
         expect: {stdoutMatches: "^4$"}
 
   - id: render-service
