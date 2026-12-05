@@ -31,3 +31,7 @@ master.key
 
 # 本地计划与工作目录
 .codebuddy/
+
+# 中间件安装包不入库（体积大，manifest 含 sha256 与下载地址）
+examples/plugins/*/files/*.tar.gz
+examples/plugins/*/files/*.tar.xz
