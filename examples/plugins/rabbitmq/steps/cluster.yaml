@@ -18,7 +18,7 @@ steps:
       - type: command
         name: 远程加入集群
         timeout: 900s
-        run: "CTL=/usr/local/bin/rabbitmqctl-mw; P={{ (index .nodes 0).hostname }}; for n in {{ range $i, $x := .nodes }}{{ if ne $i 0 }}{{ $x.hostname }} {{ end }}{{ end }}; do $CTL -n rabbit@$n stop_app || true; sleep 3; for i in $(seq 1 10); do $CTL -n rabbit@$n reset && break; sleep 3; done; $CTL -n rabbit@$n join_cluster rabbit@$P; $CTL -n rabbit@$n start_app; done"
+        run: "CTL=/usr/local/bin/rabbitmqctl-mw; P={{ (index .nodes 0).hostname }}; for n in {{ range $i, $x := .nodes }}{{ if ne $i 0 }}{{ $x.hostname }} {{ end }}{{ end }}; do $CTL -n rabbit@$n stop_app || true; sleep 5; $CTL -n rabbit@$n reset || true; sleep 5; $CTL -n rabbit@$n join_cluster rabbit@$P || (sleep 5; $CTL -n rabbit@$n reset; sleep 5; $CTL -n rabbit@$n join_cluster rabbit@$P); $CTL -n rabbit@$n start_app || true; sleep 4; done"
     verify:
       - type: command
         name: 校验集群节点数
