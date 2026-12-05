@@ -76,7 +76,7 @@ steps:
     timeout: 600s
     check:
       type: command
-      run: "test -x /opt/mysql-shell/bin/mysqlsh"
+      run: "test -x /usr/local/bin/mysqlsh"
     actions:
       - type: upload
         name: 分发 mysql-shell
@@ -99,7 +99,7 @@ steps:
     timeout: 600s
     check:
       type: command
-      run: "test -x /opt/mysql-router/bin/mysqlrouter"
+      run: "test -x /usr/local/bin/mysqlrouter"
     actions:
       - type: upload
         name: 分发 mysql-router

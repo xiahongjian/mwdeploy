@@ -1,4 +1,4 @@
 #!/bin/sh
 # managed-by: mwdeploy
 # 以 rabbitmq 用户身份执行 rabbitmqctl，确保读取到正确的 Erlang Cookie
-exec runuser -u {{ .params.serviceUser }} -- env HOME={{ dir $.params.dataDir }} {{ $.params.installDir }}/sbin/rabbitmqctl "$@"
+exec runuser -u {{ .params.serviceUser }} -- env HOME={{ dir $.params.dataDir }} ERL_LIBS=/usr/lib/elixir/lib {{ $.params.installDir }}/sbin/rabbitmqctl "$@"

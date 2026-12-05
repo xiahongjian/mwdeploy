@@ -70,7 +70,17 @@ steps:
       - type: command
         name: 解压到安装目录
         sudo: true
-        run: "tar -xJf /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz -C {{ .params.installDir }} --strip-components=1 && ln -sf {{ .params.installDir }}/sbin/rabbitmqctl /usr/local/bin/rabbitmqctl && ln -sf {{ .params.installDir }}/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server"
+        run: |
+          set -e
+          D={{ .params.installDir }}
+          tar -xJf /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz -C "$D" --strip-components=1
+          # generic-unix 包是 plugins/<app>/ebin 布局，启动脚本按 lib/*/ebin 查找，这里建立兼容软链
+          mkdir -p "$D/lib"
+          for p in "$D"/plugins/*/; do ln -sfn "$p" "$D/lib/$(basename "$p")"; done
+          chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} "$D"
+          chmod -R a+rX "$D"
+          ln -sf "$D"/sbin/rabbitmqctl /usr/local/bin/rabbitmqctl
+          ln -sf "$D"/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server
     verify:
       - type: command
         name: 校验版本
