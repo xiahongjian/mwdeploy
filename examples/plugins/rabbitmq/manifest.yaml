@@ -33,8 +33,10 @@ software:
   - version: "3.9.29"
     default: true
     source:
-      type: url
-      url: "https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.9.29/rabbitmq-server-generic-unix-3.9.29.tar.xz"
+      type: file
+      # 官方下载地址（安装包不入库，用 examples/plugins/download-packages.ps1 一键下载）：
+      #   https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.9.29/rabbitmq-server-generic-unix-3.9.29.tar.xz
+      file: "files/rabbitmq-server-generic-unix-3.9.29.tar.xz"
       # 示例占位符：发布前替换为官方 SHA256
       sha256: "2a0dabf0fd52d07b341052915b74b06809dca76bc30ba4a8fce5798e86363d73"
     install:

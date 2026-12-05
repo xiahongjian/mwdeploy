@@ -33,8 +33,10 @@ software:
   - version: "8.0.36"
     default: true
     source:
-      type: url
-      url: "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz"
+      type: file
+      # 官方下载地址（安装包不入库，用 examples/plugins/download-packages.ps1 一键下载）：
+      #   https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz
+      file: "files/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz"
       # 示例占位符：发布前替换为官方 SHA256
       sha256: "ffd80e375834dd07e25cc3c7f03ae1950668ec606655c9cb2eafdfb7e37d6026"
     install:
