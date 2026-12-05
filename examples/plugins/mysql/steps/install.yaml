@@ -68,7 +68,7 @@ steps:
       - type: command
         name: mysqld --initialize-insecure
         sudo: true
-        run: "{{ .params.installDir }}/bin/mysqld --initialize-insecure --user=mysql --basedir={{ .params.installDir }} --datadir={{ .params.dataDir }}"
+        run: "rm -f {{ .params.dataDir }}/auto.cnf; {{ .params.installDir }}/bin/mysqld --initialize-insecure --user=mysql --basedir={{ .params.installDir }} --datadir={{ .params.dataDir }}"
 
   - id: install-shell
     name: 安装 MySQL Shell

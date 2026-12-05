@@ -14,13 +14,13 @@ steps:
     timeout: 900s
     check:
       type: command
-      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -- cluster status 2>/dev/null | grep -q '{{ .params.innodbClusterName }}'"
+      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(dba.getCluster(\"{{ .params.innodbClusterName }}\").status({extended: 1})))' 2>/dev/null | grep -q '{{ .params.innodbClusterName }}'"
     actions:
       - type: command
         name: dba.createCluster
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
         run: |
-          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'try { dba.getCluster("{{ .params.innodbClusterName }}").status(); } catch (e) { try { dba.dropMetadataSchema({force: true}); } catch (e2) { } } dba.createCluster("{{ .params.innodbClusterName }}", {gtidSetIsComplete: false, multiPrimary: false, interactive: false})'
+          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'dba.createCluster("{{ .params.innodbClusterName }}", {gtidSetIsComplete: false, multiPrimary: false, interactive: false})'
         timeout: 900s
     verify:
       - type: command
@@ -38,7 +38,7 @@ steps:
     retry: {times: 1, interval: 30s}
     check:
       type: command
-      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(cluster.status({extended: 1})))' 2>/dev/null | grep -c '\"{{ .node.ip }}:{{ .cluster.ports.mysql }}\"'"
+      run: "MYSQL_PWD={{ .params.rootPassword | quote }} mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(dba.getCluster(\"{{ .params.innodbClusterName }}\").status({extended: 1})))' 2>/dev/null | grep -c '\"{{ .node.ip }}:{{ .cluster.ports.mysql }}\"'"
       expect: {stdoutMatches: "^[1-9][0-9]*$"}
     actions:
       - type: command
@@ -57,7 +57,7 @@ steps:
       - type: command
         name: 校验成员状态
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(cluster.status({extended: 1})))'"
+        run: "mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'print(JSON.stringify(dba.getCluster(\"{{ .params.innodbClusterName }}\").status({extended: 1})))'"
         expect: {stdoutContains: "ONLINE"}
 
   - id: prepare-router-user
@@ -76,6 +76,7 @@ steps:
           shell: /sbin/nologin
           home: /var/opt/mysql/mysqlrouter
           dirs:
+            - {path: /var/opt/mysql/mysqlrouter, owner: "mysqlrouter:mysqlrouter", mode: "0750"}
             - {path: "{{ .params.configDir }}/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
             - {path: "{{ .params.logDir }}/mysqlrouter", owner: "mysqlrouter:mysqlrouter", mode: "0750"}
 
