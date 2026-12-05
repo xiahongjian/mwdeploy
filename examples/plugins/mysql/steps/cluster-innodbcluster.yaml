@@ -93,7 +93,7 @@ steps:
         name: mysqlrouter --bootstrap
         sudo: true
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "rm -rf {{ .params.configDir }}/mysqlrouter/* && mysqlrouter --bootstrap root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --user=mysqlrouter --directory={{ .params.configDir }}/mysqlrouter --force"
+        run: "rm -rf {{ .params.configDir }}/mysqlrouter/* && mysqlrouter --bootstrap root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --password='{{ .params.rootPassword }}' --user=mysqlrouter --directory={{ .params.configDir }}/mysqlrouter --force"
         timeout: 300s
     verify:
       - type: command
