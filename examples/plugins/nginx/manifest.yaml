@@ -36,7 +36,7 @@ software:
       type: url
       url: "https://nginx.org/download/nginx-1.24.0.tar.gz"
       # 示例占位符：发布前替换为官方 SHA256
-      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256: "77a2541637b92a621e3ee76776c8b7b40cf6d707e69ba53a940283e30ff2f55d"
     install:
       type: tarball
       stripComponents: 1

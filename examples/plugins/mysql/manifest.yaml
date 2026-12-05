@@ -36,7 +36,7 @@ software:
       type: url
       url: "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz"
       # 示例占位符：发布前替换为官方 SHA256
-      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256: "ffd80e375834dd07e25cc3c7f03ae1950668ec606655c9cb2eafdfb7e37d6026"
     install:
       type: tarball
       stripComponents: 1

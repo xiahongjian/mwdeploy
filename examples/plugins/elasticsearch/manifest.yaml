@@ -36,7 +36,7 @@ software:
       type: url
       url: "https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-8.13.4-linux-x86_64.tar.gz"
       # 示例占位符：发布前替换为官方 SHA256
-      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+      sha256: "46b62db890b84cf22224838db9d38182941657f7f90a6744e8885f7ab22f900b"
     install:
       type: tarball
       stripComponents: 1

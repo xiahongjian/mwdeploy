@@ -1,0 +1,36 @@
+# MWDeploy 目标机测试镜像：Ubuntu 22.04 + systemd + sshd
+# 用于在 Docker 中模拟可被 SSH 接管的真实主机（插件依赖 systemctl）
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        openssh-server sudo systemd systemd-sysv dbus \
+        iproute2 procps curl ca-certificates tar gzip xz-utils \
+        gnupg lsb-release apt-transport-https vim-tiny \
+        build-essential pkg-config libpcre3-dev zlib1g-dev libssl-dev \
+        libaio1 libnuma1 numactl python3 \
+        openjdk-21-jre-headless \
+    && rm -rf /var/lib/apt/lists/*
+
+# root 密码登录，供平台以 password 凭据接入
+RUN mkdir -p /run/sshd \
+    && echo 'root:mwdeploy123' | chpasswd \
+    && sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config \
+    && sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config \
+    && sed -i 's/^#\?UsePAM.*/UsePAM no/' /etc/ssh/sshd_config
+
+# RabbitMQ 3.13 需要 Erlang/OTP 26+，Ubuntu 22.04 自带版本过旧，使用 RabbitMQ 官方源
+RUN curl -fsSL https://packages.rabbitmq.com/gpg/rabbitmq.asc -o /usr/share/keyrings/rabbitmq.asc \
+    && echo "deb [signed-by=/usr/share/keyrings/rabbitmq.asc] https://ppa1.rabbitmq.com/rabbitmq/rabbitmq-erlang/deb/ubuntu jammy main" \
+        > /etc/apt/sources.list.d/rabbitmq-erlang.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        erlang-base erlang-crypto erlang-eldap erlang-inets erlang-mnesia \
+        erlang-os-mon erlang-parsetools erlang-public-key erlang-ssl \
+        erlang-tools erlang-xmerl \
+    && rm -rf /var/lib/apt/lists/*
+
+EXPOSE 22
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]
