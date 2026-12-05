@@ -30,13 +30,13 @@ platform:
   requiresPackages: [tar, xz]
 
 software:
-  - version: "3.11.28"
+  - version: "3.9.29"
     default: true
     source:
       type: url
-      url: "https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.11.28/rabbitmq-server-generic-unix-3.11.28.tar.xz"
+      url: "https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.9.29/rabbitmq-server-generic-unix-3.9.29.tar.xz"
       # 示例占位符：发布前替换为官方 SHA256
-      sha256: "7b19ae061454ca1f8aeac0412673f718cb7a9b3a060b495dad0ec6345c3b8f30"
+      sha256: "2a0dabf0fd52d07b341052915b74b06809dca76bc30ba4a8fce5798e86363d73"
     install:
       type: tarball
       stripComponents: 0

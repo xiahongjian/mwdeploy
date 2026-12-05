@@ -32,7 +32,7 @@ steps:
     timeout: 900s
     check:
       type: command
-      run: "command -v erl >/dev/null 2>&1 && erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().' | awk '{exit ($1 < 24)}'"
+      run: "command -v erl >/dev/null 2>&1 && erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().' | awk '{exit ($1 < 23)}'"
     actions:
       - type: command
         name: 通过包管理器安装 Erlang
@@ -44,8 +44,8 @@ steps:
         name: 校验 OTP 版本
         run: "erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().'"
       - type: assert
-        expr: "int(result.stdout) >= 24"
-        message: "RabbitMQ 3.11 需要 Erlang/OTP 24+，当前 {{ .result.stdout }}"
+        expr: "int(result.stdout) >= 23"
+        message: "RabbitMQ 3.9 需要 Erlang/OTP 23+，当前 {{ .result.stdout }}"
 
   - id: upload-artifact
     name: 分发 RabbitMQ 安装包
@@ -79,7 +79,7 @@ steps:
           for p in "$D"/plugins/*/; do ln -sfn "$p" "$D/lib/$(basename "$p")"; done
           chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} "$D"
           chmod -R a+rX "$D"
-          ln -sf "$D"/sbin/rabbitmqctl /usr/local/bin/rabbitmqctl
+          : # 不建 rabbitmqctl 软链，由 wrapper 注入 HOME/ERL_LIBS
           ln -sf "$D"/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server
     verify:
       - type: command
