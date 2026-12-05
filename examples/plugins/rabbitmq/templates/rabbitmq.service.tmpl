@@ -9,7 +9,6 @@ Type=notify
 User={{ .params.serviceUser }}
 Group={{ .params.serviceUser }}
 Environment=HOME={{ dir $.params.dataDir }}
-Environment=ERL_LIBS=/usr/lib/elixir/lib
 Environment=RABBITMQ_MNESIA_BASE={{ $.params.dataDir }}
 Environment=RABBITMQ_LOG_BASE={{ $.params.logDir }}
 Environment=RABBITMQ_CONFIG_FILE={{ $.params.configDir }}/rabbitmq

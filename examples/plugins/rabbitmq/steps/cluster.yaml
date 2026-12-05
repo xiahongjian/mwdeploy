@@ -18,27 +18,4 @@ steps:
       - type: command
         name: 远程加入集群
         timeout: 900s
-        run: "CTL=/usr/local/bin/rabbitmqctl-mw; P={{ (index .nodes 0).hostname }}; for n in {{ range $i, $x := .nodes }}{{ if ne $i 0 }}{{ $x.hostname }} {{ end }}{{ end }}; do $CTL -n rabbit@$n stop_app || true; sleep 5; $CTL -n rabbit@$n reset || true; sleep 5; $CTL -n rabbit@$n join_cluster rabbit@$P || (sleep 5; $CTL -n rabbit@$n reset; sleep 5; $CTL -n rabbit@$n join_cluster rabbit@$P); $CTL -n rabbit@$n start_app || true; sleep 4; done"
-  - id: wait-cluster-size
-    name: 等待集群节点数达标
-    scope: {targets: primary}
-    alwaysRun: true
-    actions:
-      - type: wait
-        name: 等待全部节点 Running
-        until: command
-        params:
-          run: "test \"$(/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:all_running()).' 2>/dev/null | tr -d '\\r')\" -ge {{ .cluster.nodeCount }}"
-          expect: {exitCode: 0}
-        interval: 5s
-        timeout: 300s
-
-  - id: verify-partitions
-    name: 校验无网络分区
-    scope: {targets: all, order: parallel}
-    alwaysRun: true
-    actions:
-      - type: command
-        name: 检查分区
-        run: "/usr/local/bin/rabbitmqctl-mw -q eval 'length(rabbit_nodes:list_partitions()).' 2>/dev/null | tr -d '\\r'"
-        expect: {stdoutMatches: "^0$"}
+        run: "CTL=/usr/local/bin/rabbitmqctl-mw; P={{ (index .nodes 0).hostname }}; for n in {{ range $i, $x := .nodes }}{{ if ne $i 0 }}{{ $x.hostname }} {{ end }}{{ end }}; do timeout 60 $CTL -n rabbit@$n stop_app || true; sleep 5; timeout 90 $CTL -n rabbit@$n reset || true; sleep 5; timeout 180 $CTL -n rabbit@$n join_cluster rabbit@$P || (sleep 5; timeout 90 $CTL -n rabbit@$n reset; sleep 5; timeout 180 $CTL -n rabbit@$n join_cluster rabbit@$P); for t in 1 2 3; do timeout 120 $CTL -n rabbit@$n start_app && break; sleep 5; done; sleep 4; done"

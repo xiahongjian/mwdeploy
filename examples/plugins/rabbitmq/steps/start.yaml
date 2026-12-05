@@ -46,3 +46,13 @@ steps:
         params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.management }}"}
         interval: 3s
         timeout: 120s
+
+  - id: create-admin-user
+    name: 创建管理用户
+    description: 服务启动后创建 management API 用户
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 创建并授权
+        timeout: 120s
+        run: "/usr/local/bin/rabbitmqctl-mw add_user '{{ .params.adminUser }}' '{{ .params.adminPassword }}' 2>/dev/null || /usr/local/bin/rabbitmqctl-mw change_password '{{ .params.adminUser }}' '{{ .params.adminPassword }}'; /usr/local/bin/rabbitmqctl-mw set_user_tags '{{ .params.adminUser }}' administrator; /usr/local/bin/rabbitmqctl-mw set_permissions -p / '{{ .params.adminUser }}' '.*' '.*' '.*'"
