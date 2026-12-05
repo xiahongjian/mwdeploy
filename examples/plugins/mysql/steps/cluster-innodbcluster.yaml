@@ -45,7 +45,7 @@ steps:
         name: cluster.addInstance
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
         run: |
-          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'var c = dba.getCluster("{{ .params.innodbClusterName }}"); c.rescan(); c.addInstance("root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}", {recoveryMethod: "clone", waitRecovery: 3})' 
+          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --js -e 'dba.getCluster("{{ .params.innodbClusterName }}").addInstance("root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}", {recoveryMethod: "clone", waitRecovery: 3})' 
         timeout: 1800s
     verify:
       - type: command
