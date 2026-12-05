@@ -42,6 +42,12 @@ steps:
       expect: {stdoutMatches: "^[1-9][0-9]*$"}
     actions:
       - type: command
+        name: 重置 Group Replication 状态
+        env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
+        run: "{{ .params.installDir }}/bin/mysql --socket=/run/mysqld/mysqld.sock -uroot -N -e 'STOP GROUP_REPLICATION; RESET MASTER;' || true"
+        timeout: 120s
+
+      - type: command
         name: cluster.addInstance
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
         run: |
