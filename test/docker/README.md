@@ -9,6 +9,15 @@
 
 ## 步骤
 
+最省事的方式（一条命令跑完并把结果写到文件）：
+
+```powershell
+./test/docker/run-all.ps1
+# 结果：test/docker/last-result.txt（末尾有 === 汇总 === 表格）
+```
+
+分步执行：
+
 ```powershell
 # 1. 构建目标机镜像并启动 3 台容器（127.0.0.1:2201-2203，root/mwdeploy123）
 ./test/docker/up.ps1 -Nodes 3
