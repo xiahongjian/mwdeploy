@@ -6,11 +6,11 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=mysqlrouter
-Group=mysqlrouter
+User=root
+Group=root
 RuntimeDirectory=mysqlrouter
 RuntimeDirectoryMode=0750
-ExecStart=/opt/mysql-router/bin/mysqlrouter --config {{ $.params.configDir }}/mysqlrouter/mysqlrouter.conf --logging-folder {{ $.params.logDir }}/mysqlrouter
+ExecStart=/opt/mysql-router/bin/mysqlrouter --config {{ $.params.configDir }}/mysqlrouter/mysqlrouter.conf
 Restart=always
 RestartSec=5
 LimitNOFILE=65535

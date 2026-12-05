@@ -66,7 +66,7 @@ steps:
     timeout: 60s
     check:
       type: command
-      run: "id -u mysqlrouter >/dev/null 2>&1"
+      run: "id -u mysqlrouter >/dev/null 2>&1 && test -d /var/opt/mysql/mysqlrouter"
     actions:
       - type: baseline
         name: 创建 mysqlrouter 用户与目录
@@ -93,7 +93,7 @@ steps:
         name: mysqlrouter --bootstrap
         sudo: true
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
-        run: "rm -rf {{ .params.configDir }}/mysqlrouter/* && mysqlrouter --bootstrap root@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }} --password='{{ .params.rootPassword }}' --user=mysqlrouter --directory={{ .params.configDir }}/mysqlrouter --force"
+        run: "rm -rf {{ .params.configDir }}/mysqlrouter/* && mysqlrouter --bootstrap 'root:{{ .params.rootPassword | urlquery }}@{{ .cluster.primaryIp }}:{{ .cluster.ports.mysql }}' --user=root --directory={{ .params.configDir }}/mysqlrouter --force"
         timeout: 300s
     verify:
       - type: command
