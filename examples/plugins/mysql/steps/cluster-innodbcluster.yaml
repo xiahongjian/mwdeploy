@@ -20,7 +20,7 @@ steps:
         name: dba.createCluster
         env: {MYSQL_PWD: "{{ .params.rootPassword }}"}
         run: |
-          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'dba.createCluster("{{ .params.innodbClusterName }}", {gtidSetIsComplete: true, multiPrimary: false})'
+          mysqlsh --uri 'root:{{ .params.rootPassword | urlquery }}@{{ .node.ip }}:{{ .cluster.ports.mysql }}' --js -e 'try { dba.getCluster("{{ .params.innodbClusterName }}").status(); } catch (e) { try { dba.dropMetadataSchema({force: true}); } catch (e2) { } } dba.createCluster("{{ .params.innodbClusterName }}", {gtidSetIsComplete: true, multiPrimary: false})'
         timeout: 900s
     verify:
       - type: command
