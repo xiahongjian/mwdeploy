@@ -1,7 +1,6 @@
 # 构建产物
 /bin/
 /dist/
-mwdeploy
 mwdeploy.exe
 
 # 运行数据
@@ -21,7 +20,6 @@ mwdeploy.exe
 # 本地配置与密钥
 /config.local.yaml
 master.key
-.mwdeploy/
 
 # 编辑器
 .idea/
