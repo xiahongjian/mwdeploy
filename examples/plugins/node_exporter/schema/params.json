@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "textfileDir"],
+  "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "node_exporter",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 10,
+               "help": "该用户不存在时自动创建"}
+    },
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/node_exporter",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "textfileDir": {
+      "type": "string", "title": "textfile 采集目录", "default": "/var/lib/node_exporter/textfile_collector",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path",
+               "help": "用于 textfile collector 读取 .prom 文件"}
+    },
+    "metricsPort": {
+      "type": "integer", "title": "指标端口", "default": 9100,
+      "minimum": 1, "maximum": 65535,
+      "x-ui": {"group": "basic", "order": 40,
+               "help": "Prometheus 抓取 /metrics 的端口"}
+    },
+    "enableTextfileCollector": {
+      "type": "boolean", "title": "启用 textfile collector", "default": true,
+      "x-ui": {"group": "collector", "order": 10}
+    },
+    "logLevel": {
+      "type": "string", "title": "日志级别", "default": "info",
+      "enum": ["debug", "info", "warn", "error"],
+      "x-ui": {"group": "collector", "order": 20, "widget": "select"}
+    },
+    "extraArgs": {
+      "type": "string", "title": "额外启动参数", "default": "",
+      "x-ui": {"group": "collector", "order": 30, "widget": "textarea",
+               "help": "可选，原样追加到 ExecStart，例如：--collector.systemd --no-collector.arp"}
+    }
+  }
+}

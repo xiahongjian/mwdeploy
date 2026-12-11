@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 90s
+
+steps:
+  - id: render-service
+    name: 生成 node_exporter systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/node_exporter.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/node_exporter.service"
+    actions:
+      - type: template
+        src: templates/node_exporter.service.tmpl
+        dst: "/etc/systemd/system/node_exporter.service"
+        mode: "0644"
+        owner: "root:root"

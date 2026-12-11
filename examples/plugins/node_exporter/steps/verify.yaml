@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 90s
+
+steps:
+  - id: verify-version
+    name: 校验 Node Exporter 版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: node_exporter --version
+        run: "{{ .params.installDir | quote }}/node_exporter --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: verify-metrics
+    name: 校验指标端点
+    alwaysRun: true
+    actions:
+      - type: command
+        name: /metrics
+        run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.metrics }}/metrics | grep -q 'node_exporter_build_info'"
+
+  - id: verify-textfile
+    name: 校验 textfile 目录
+    when: "params.enableTextfileCollector"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查目录属主
+        run: "test -d {{ .params.textfileDir | quote }}"
+
+  - id: verify-service
+    name: 校验服务状态
+    alwaysRun: true
+    actions:
+      - type: command
+        name: systemctl is-active
+        run: "systemctl is-active node_exporter"
+        expect: {stdoutContains: active}

@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=../schema/manifest.schema.json
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: node-exporter
+  version: 1.0.0
+  displayName: Node Exporter
+  category: other
+  description: 主机指标采集 Agent，供 Prometheus 抓取 /metrics
+  vendor: Prometheus
+  homepage: https://github.com/prometheus/node_exporter
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [monitoring, metrics, exporter]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["7", "8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64]
+  minMemoryMB: 256
+  minDiskGB: 2
+  requiresPackages: [tar]
+
+software:
+  - version: "1.13.1"
+    default: true
+    source:
+      type: file
+      # 官方地址：https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.linux-amd64.tar.gz
+      url: "https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.linux-amd64.tar.gz"
+      file: "files/node_exporter-1.13.1.linux-amd64.tar.gz"
+      sha256: "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477"
+    install:
+      type: tarball
+      stripComponents: 1
+
+topologies:
+  - name: standalone
+    displayName: 单机 / 批量
+    description: 每台主机独立运行一个 node_exporter，监听 9100 供 Prometheus 抓取
+    nodeRange: {min: 1, max: 100}
+    roles:
+      agent:
+        displayName: 采集节点
+        min: 1
+        max: 100
+        primary: true
+    ports:
+      - {name: metrics, port: 9100, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: collector, title: 采集参数}
+
+health:
+  - id: node-exporter-metrics
+    name: Node Exporter 指标可访问
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.metrics }}/metrics | grep -o 'node_exporter_build_info'"
+      expect: {stdoutContains: "node_exporter_build_info"}

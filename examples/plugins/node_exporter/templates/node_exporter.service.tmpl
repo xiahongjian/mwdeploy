@@ -1,0 +1,18 @@
+# managed-by: mwdeploy
+[Unit]
+Description=Node Exporter ({{ $.cluster.name }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ .params.serviceUser }}
+Group={{ .params.serviceUser }}
+WorkingDirectory={{ $.params.installDir }}
+ExecStart={{ $.params.installDir }}/node_exporter --web.listen-address=0.0.0.0:{{ $.cluster.ports.metrics }} --web.telemetry-path=/metrics{{ if .params.enableTextfileCollector }} --collector.textfile.directory={{ $.params.textfileDir }}{{ end }} --log.level={{ $.params.logLevel }}{{ if .params.extraArgs }} {{ .params.extraArgs }}{{ end }}
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

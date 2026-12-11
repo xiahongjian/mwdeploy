@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: cluster
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 30s
+
+steps:
+  - id: noop-cluster
+    name: Node Exporter 无集群编排
+    alwaysRun: true
+    actions:
+      - type: command
+        name: noop
+        run: "echo 'node_exporter 为独立 Agent，无需集群编排'"
