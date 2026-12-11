@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: baseline
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: prepare-user-dirs
+    name: 创建 prometheus 用户与目录
+    actions:
+      - type: baseline
+        name: 创建 prometheus 用户
+        module: users
+        params:
+          user: "{{ .params.serviceUser }}"
+          shell: /sbin/nologin
+          home: "{{ dir .params.dataDir }}"
+          dirs:
+            - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ dir .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.configDir }}", owner: "root:{{ .params.serviceUser }}", mode: "0750"}
+
+      - type: command
+        name: 修正数据目录属主
+        sudo: true
+        run: "chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ dir .params.dataDir | quote }}"
+
+  - id: open-firewall
+    name: 放行 Prometheus Web 端口
+    actions:
+      - type: baseline
+        name: 放行端口
+        module: firewalld
+        params:
+          state: open-ports
+          ports: "{{ .cluster.ports.web }}/tcp"

@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 90s
+
+steps:
+  - id: verify-version
+    name: 校验 Prometheus 版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: prometheus --version
+        run: "{{ .params.installDir | quote }}/prometheus --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: verify-ready
+    name: 校验 Prometheus 就绪
+    alwaysRun: true
+    actions:
+      - type: command
+        name: /-/ready
+        run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.web }}/-/ready"
+        expect: {stdoutContains: "Prometheus Server is Ready."}
+
+  - id: verify-metrics
+    name: 校验指标端点
+    alwaysRun: true
+    actions:
+      - type: command
+        name: /metrics
+        run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.web }}/metrics | grep -q 'prometheus_build_info'"
+
+  - id: verify-config
+    name: 校验配置
+    alwaysRun: true
+    actions:
+      - type: command
+        name: promtool check config
+        run: "{{ .params.installDir | quote }}/promtool check config {{ .params.configDir | quote }}/prometheus.yml"
+
+  - id: verify-service
+    name: 校验服务状态
+    alwaysRun: true
+    actions:
+      - type: command
+        name: systemctl is-active
+        run: "systemctl is-active prometheus"
+        expect: {stdoutContains: active}

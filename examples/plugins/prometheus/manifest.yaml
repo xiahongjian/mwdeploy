@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=../schema/manifest.schema.json
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: prometheus
+  version: 1.0.0
+  displayName: Prometheus
+  category: other
+  description: 指标采集与时序数据库，提供 Prometheus Server 与基础自监控
+  vendor: Prometheus
+  homepage: https://prometheus.io
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [monitoring, metrics, tsdb]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["7", "8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64]
+  minMemoryMB: 1024
+  minDiskGB: 20
+  requiresPackages: [tar]
+
+software:
+  - version: "3.13.5"
+    default: true
+    source:
+      type: file
+      # 官方地址：https://github.com/prometheus/prometheus/releases/download/v3.13.5/prometheus-3.13.5.linux-amd64.tar.gz
+      url: "https://github.com/prometheus/prometheus/releases/download/v3.13.5/prometheus-3.13.5.linux-amd64.tar.gz"
+      file: "files/prometheus-3.13.5.linux-amd64.tar.gz"
+      sha256: "0388822ace519c5a3a8ef556a541ce1b536e21d872f82deded465bd27a5a0699"
+    install:
+      type: tarball
+      stripComponents: 1
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单个 Prometheus Server，监听 9090 并提供本地 TSDB
+    nodeRange: {min: 1, max: 1}
+    roles:
+      server:
+        displayName: 服务节点
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: web, port: 9090, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: storage, title: 存储与保留}
+    - {key: scrape, title: 采集配置}
+
+health:
+  - id: prometheus-ready
+    name: Prometheus 就绪
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.web }}/-/ready"
+      expect: {stdoutContains: "Prometheus Server is Ready."}

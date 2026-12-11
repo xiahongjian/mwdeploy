@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: render-config
+    name: 渲染 prometheus.yml
+    check:
+      type: command
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir | quote }}/prometheus.yml 2>/dev/null"
+    actions:
+      - type: template
+        name: 生成 prometheus.yml
+        src: templates/prometheus.yml.tmpl
+        dst: "{{ .params.configDir }}/prometheus.yml"
+        mode: "0640"
+        owner: "root:{{ .params.serviceUser }}"
+        backup: true
+        keepBackups: 5
+        skipIfUnchanged: true
+
+  - id: render-service
+    name: 生成 prometheus systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/prometheus.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/prometheus.service"
+    actions:
+      - type: template
+        src: templates/prometheus.service.tmpl
+        dst: "/etc/systemd/system/prometheus.service"
+        mode: "0644"
+        owner: "root:root"
+
+  - id: validate-config
+    name: 校验 Prometheus 配置
+    alwaysRun: true
+    actions:
+      - type: command
+        name: promtool check config
+        run: "{{ .params.installDir | quote }}/promtool check config {{ .params.configDir | quote }}/prometheus.yml"

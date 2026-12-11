@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "dataDir", "configDir"],
+  "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "prometheus",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 10,
+               "help": "该用户不存在时自动创建"}
+    },
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/prometheus",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "dataDir": {
+      "type": "string", "title": "TSDB 数据目录", "default": "/var/opt/prometheus/data",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/prometheus",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path"}
+    },
+    "scrapeInterval": {
+      "type": "string", "title": "默认采集间隔", "default": "15s",
+      "pattern": "^[0-9]+(ms|s|m|h)$",
+      "x-ui": {"group": "scrape", "order": 10}
+    },
+    "evaluationInterval": {
+      "type": "string", "title": "规则计算间隔", "default": "15s",
+      "pattern": "^[0-9]+(ms|s|m|h)$",
+      "x-ui": {"group": "scrape", "order": 20}
+    },
+    "retentionTime": {
+      "type": "string", "title": "数据保留时间", "default": "15d",
+      "pattern": "^[0-9]+(ms|s|m|h|d|w|y)$",
+      "x-ui": {"group": "storage", "order": 10,
+               "help": "例如 15d、30d；由 Prometheus TSDB 管理"}
+    },
+    "retentionSize": {
+      "type": "string", "title": "数据保留大小", "default": "0",
+      "pattern": "^(0|[0-9]+(B|KB|MB|GB|TB))$",
+      "x-ui": {"group": "storage", "order": 20,
+               "help": "0 表示不限制；例如 10GB"}
+    },
+    "webEnableLifecycle": {
+      "type": "boolean", "title": "启用生命周期 API", "default": true,
+      "x-ui": {"group": "basic", "order": 50,
+               "help": "允许 POST /-/reload 重新加载配置"}
+    },
+    "webEnableAdminAPI": {
+      "type": "boolean", "title": "启用管理 API", "default": false,
+      "x-ui": {"group": "basic", "order": 60,
+               "help": "包含删除时序等管理操作，生产环境建议关闭"}
+    },
+    "logLevel": {
+      "type": "string", "title": "日志级别", "default": "info",
+      "enum": ["debug", "info", "warn", "error"],
+      "x-ui": {"group": "basic", "order": 70, "widget": "select"}
+    },
+    "extraScrapeConfigs": {
+      "type": "string", "title": "额外 scrape_configs", "default": "",
+      "x-ui": {"group": "scrape", "order": 50, "widget": "textarea",
+               "help": "可选，直接追加到 scrape_configs 下；请自行保证 YAML 缩进，例如：\n  - job_name: node\n    static_configs:\n      - targets: [\"10.0.0.10:9100\"]"}
+    }
+  }
+}

@@ -1,0 +1,18 @@
+# managed-by: mwdeploy
+# cluster: {{ $.cluster.name }} (#{{ $.cluster.id }})
+# node: {{ $.node.hostname }}
+
+global:
+  scrape_interval: {{ $.params.scrapeInterval }}
+  evaluation_interval: {{ $.params.evaluationInterval }}
+  external_labels:
+    cluster: "{{ $.cluster.name }}"
+    node: "{{ $.node.hostname }}"
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:{{ $.cluster.ports.web }}"]
+{{- if .params.extraScrapeConfigs }}
+{{ .params.extraScrapeConfigs }}
+{{- end }}
