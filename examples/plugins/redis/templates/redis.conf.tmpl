@@ -10,7 +10,7 @@ timeout 0
 tcp-keepalive 300
 
 daemonize no
-supervised systemd
+supervised no
 pidfile /run/redis/redis-server.pid
 loglevel notice
 logfile {{ $.params.logDir }}/redis.log

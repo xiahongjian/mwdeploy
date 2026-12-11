@@ -6,7 +6,7 @@ port {{ $.cluster.ports.sentinel }}
 bind 0.0.0.0
 protected-mode yes
 daemonize no
-supervised systemd
+supervised no
 dir {{ $.params.dataDir }}/sentinel
 pidfile /run/redis/redis-sentinel.pid
 logfile {{ $.params.logDir }}/sentinel.log

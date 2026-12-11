@@ -30,13 +30,13 @@ platform:
   requiresPackages: [tar]
 
 software:
-  - version: "5.0.14"
+  - version: "6.2.6"
     default: true
     source:
       type: file
       # 相对插件根目录的路径；安装包统一放在 files/ 下（参见 docs/02 与 examples/plugins/README.md）
-      file: "files/redis-5.0.14.tar.gz"
-      sha256: "84d7c4e214bd0fcff62d19a66cba81b4d15b134b40cc6e923ced5c3a230ac1e3"
+      file: "files/redis-6.2.6.tar.gz"
+      sha256: "c28bf4dd5905ac6bc6632d785bc6d17c25fa5fc9c00cc43d690f5f09078ce856"
     install:
       type: tarball
       stripComponents: 1

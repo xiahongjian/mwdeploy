@@ -10,7 +10,7 @@ steps:
     name: 渲染 redis.conf
     check:
       type: command
-      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/redis.conf 2>/dev/null && grep -q '^port {{ .cluster.ports.client }}$' {{ .params.configDir }}/redis.conf"
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/redis.conf 2>/dev/null && grep -q '^port {{ .cluster.ports.client }}$' {{ .params.configDir }}/redis.conf && grep -q '^supervised no$' {{ .params.configDir }}/redis.conf"
     actions:
       - type: template
         name: 生成 redis.conf
@@ -31,7 +31,7 @@ steps:
     name: 生成 redis systemd 单元
     check:
       type: command
-      run: "test -f /etc/systemd/system/redis.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/redis.service"
+      run: "test -f /etc/systemd/system/redis.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/redis.service && grep -q '^Type=simple$' /etc/systemd/system/redis.service"
     actions:
       - type: template
         src: templates/redis.service.tmpl
@@ -44,7 +44,7 @@ steps:
     when: "cluster.topology == 'sentinel'"
     check:
       type: command
-      run: "grep -q 'sentinel monitor {{ .cluster.name }}' {{ .params.configDir }}/sentinel.conf 2>/dev/null"
+      run: "grep -q 'sentinel monitor {{ .cluster.name }}' {{ .params.configDir }}/sentinel.conf 2>/dev/null && grep -q '^supervised no$' {{ .params.configDir }}/sentinel.conf"
     actions:
       - type: template
         name: 生成 sentinel.conf
@@ -64,7 +64,7 @@ steps:
     when: "cluster.topology == 'sentinel'"
     check:
       type: command
-      run: "test -f /etc/systemd/system/redis-sentinel.service"
+      run: "test -f /etc/systemd/system/redis-sentinel.service && grep -q '^Type=simple$' /etc/systemd/system/redis-sentinel.service"
     actions:
       - type: template
         src: templates/redis-sentinel.service.tmpl

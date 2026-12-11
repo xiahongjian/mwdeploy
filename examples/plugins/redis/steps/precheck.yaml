@@ -82,3 +82,20 @@ steps:
         sudo: true
         run: "id -u"
         expect: {stdoutContains: "0"}
+
+  - id: check-service-conflict
+    name: 检查同名 redis systemd 服务
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 redis.service
+        run: 'if systemctl cat redis.service >/dev/null 2>&1 && ! systemctl cat redis.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 redis.service，请先停止并移除该服务"; exit 1; fi'
+
+  - id: check-sentinel-service-conflict
+    name: 检查同名 redis-sentinel systemd 服务
+    when: "cluster.topology == 'sentinel'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 redis-sentinel.service
+        run: 'if systemctl cat redis-sentinel.service >/dev/null 2>&1 && ! systemctl cat redis-sentinel.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 redis-sentinel.service，请先停止并移除该服务"; exit 1; fi'
