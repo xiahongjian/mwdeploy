@@ -32,11 +32,11 @@ steps:
     timeout: 900s
     check:
       type: command
-      run: "test -f /tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz"
+      run: "test -f /tmp/mwdeploy/{{ .software.fileName }}"
     actions:
       - type: upload
-        src: "artifacts://elasticsearch/{{ .software.version }}/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz"
-        dst: "/tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz"
+        src: "{{ .software.artifactPath }}"
+        dst: "/tmp/mwdeploy/{{ .software.fileName }}"
         mode: "0644"
         checksum: "sha256:{{ .software.sha256 }}"
 
@@ -45,14 +45,58 @@ steps:
     timeout: 300s
     check:
       type: command
-      run: "test -x {{ .params.installDir }}/bin/elasticsearch"
+      run: "test -x {{ .params.installDir }}/bin/elasticsearch && {{ .params.installDir }}/bin/elasticsearch --version 2>&1 | grep -q '{{ .software.version }}'"
     actions:
       - type: command
         name: 解压并授权
         sudo: true
-        run: "tar -xzf /tmp/mwdeploy/elasticsearch-{{ .software.version }}-linux-x86_64.tar.gz -C {{ .params.installDir }} --strip-components=1 && chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ .params.installDir }} && chmod -R a+rX {{ .params.installDir }}"
+        run: "tar -xzf /tmp/mwdeploy/{{ .software.fileName }} -C {{ .params.installDir }} --strip-components=1 && chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ .params.installDir }} && chmod -R a+rX {{ .params.installDir }}"
     verify:
       - type: command
         name: 校验版本
-        run: "{{ .params.installDir }}/bin/elasticsearch --version 2>/dev/null | head -2"
+        run: "{{ .params.installDir }}/bin/elasticsearch --version 2>&1"
         expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: install-plugins
+    name: 安装 IK 分词器与 ingest-attachment
+    when: "software.version == '6.8.12'"
+    timeout: 600s
+    check:
+      type: command
+      sudo: true
+      run: "sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin list 2>/dev/null | grep -qx 'analysis-ik' && sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin list 2>/dev/null | grep -qx 'ingest-attachment'"
+    actions:
+      - type: upload
+        name: 分发 IK 分词器
+        src: "files/elasticsearch-analysis-ik-6.8.12.zip"
+        dst: "/tmp/mwdeploy/es-plugins/elasticsearch-analysis-ik-6.8.12.zip"
+        mode: "0644"
+        owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
+        checksum: "sha256:9aa55848e544df13a5bfbb46f6cd7562ef1dce1073a902ddfa40c486c67e486d"
+        createDirs: true
+        sudo: true
+
+      - type: upload
+        name: 分发 ingest-attachment
+        src: "files/ingest-attachment-6.8.12.zip"
+        dst: "/tmp/mwdeploy/es-plugins/ingest-attachment-6.8.12.zip"
+        mode: "0644"
+        owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
+        checksum: "sha256:8f531cd7e080d4429217196067c2621f7ae4a1509a7667985c89c1a638dea4f3"
+        createDirs: true
+        sudo: true
+
+      - type: command
+        name: 安装 IK 分词器
+        sudo: true
+        run: "if ! sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin list 2>/dev/null | grep -qx 'analysis-ik'; then sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin install --batch file:///tmp/mwdeploy/es-plugins/elasticsearch-analysis-ik-6.8.12.zip; fi"
+
+      - type: command
+        name: 安装 ingest-attachment
+        sudo: true
+        run: "if ! sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin list 2>/dev/null | grep -qx 'ingest-attachment'; then sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin install --batch file:///tmp/mwdeploy/es-plugins/ingest-attachment-6.8.12.zip; fi"
+    verify:
+      - type: command
+        name: 校验插件列表
+        sudo: true
+        run: "sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin list 2>/dev/null | grep -qx 'analysis-ik' && sudo -u {{ .params.serviceUser }} {{ .params.installDir | quote }}/bin/elasticsearch-plugin list 2>/dev/null | grep -qx 'ingest-attachment'"

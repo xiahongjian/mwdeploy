@@ -28,6 +28,17 @@ steps:
         expr: "facts.diskAvailGB['/'] >= 50"
         message: "根分区可用空间不足 50GB"
 
+  - id: check-java-for-es6
+    name: 校验 Java（ES 6.8）
+    description: ES 6.8 包未内置 JDK，目标机需预装 Java 8 或 11
+    when: "software.version == '6.8.12'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 java 可用
+        run: "java -version 2>&1"
+        expect: {stdoutContains: "version"}
+
   - id: check-ports
     name: 校验端口
     alwaysRun: true
@@ -42,15 +53,20 @@ steps:
 
   - id: check-kernel
     name: 校验内核版本
-    description: Elasticsearch 8.x 需要内核 4.x 以上，且 vm.max_map_count >= 262144
+    description: ES 6.8 支持 3.x 内核，ES 8.x 需要 4.x 以上；vm.max_map_count 由 baseline 调整
     alwaysRun: true
     actions:
       - type: command
         name: 读取内核主版本
         run: "uname -r | cut -d. -f1"
       - type: assert
+        when: "software.version == '6.8.12'"
+        expr: "int(result.stdout) >= 3"
+        message: "ES 6.8 需要 3.x 以上内核（当前 {{ .result.stdout }}.x）"
+      - type: assert
+        when: "software.version != '6.8.12'"
         expr: "int(result.stdout) >= 4"
-        message: "内核版本过低（{{ .result.stdout }}.x）"
+        message: "ES 8.x 需要 4.x 以上内核（当前 {{ .result.stdout }}.x）"
       - type: command
         name: 读取 vm.max_map_count（baseline 阶段会调整到 262144）
         run: "sysctl -n vm.max_map_count"
@@ -63,3 +79,14 @@ steps:
         sudo: true
         run: "id -u"
         expect: {stdoutContains: "0"}
+
+  - id: check-service-conflict
+    name: 检查同名 systemd 服务
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 elasticsearch.service
+        run: 'if systemctl cat elasticsearch.service >/dev/null 2>&1 && ! systemctl cat elasticsearch.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 elasticsearch.service，请先停止并移除该服务"; exit 1; fi'
+      - type: command
+        name: 检查旧版 elasticsearch-mwdeploy.service
+        run: 'if systemctl cat elasticsearch-mwdeploy.service >/dev/null 2>&1; then echo "检测到旧服务 elasticsearch-mwdeploy.service，请先执行 systemctl disable --now elasticsearch-mwdeploy && rm -f /etc/systemd/system/elasticsearch-mwdeploy.service"; exit 1; fi'

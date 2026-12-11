@@ -21,8 +21,8 @@ steps:
     verify:
       - type: command
         name: 校验关键配置
-        run: "grep -cE '^(cluster.name|node.name|network.host|discovery.seed_hosts)' {{ .params.configDir }}/elasticsearch.yml"
-        expect: {stdoutMatches: "^4$"}
+        run: "grep -cE '^(cluster.name|node.name|network.host)' {{ .params.configDir }}/elasticsearch.yml"
+        expect: {stdoutMatches: "^3$"}
 
   - id: render-jvm-options
     name: 渲染 jvm.options
@@ -53,11 +53,11 @@ steps:
     name: 生成 systemd 单元
     check:
       type: command
-      run: "test -f /etc/systemd/system/elasticsearch-mwdeploy.service"
+      run: "test -f /etc/systemd/system/elasticsearch.service"
     actions:
       - type: template
         src: templates/elasticsearch.service.tmpl
-        dst: "/etc/systemd/system/elasticsearch-mwdeploy.service"
+        dst: "/etc/systemd/system/elasticsearch.service"
         mode: "0644"
 
   - id: fix-config-owner

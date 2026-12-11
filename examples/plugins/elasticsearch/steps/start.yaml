@@ -12,12 +12,12 @@ steps:
     retry: {times: 2, interval: 10s}
     check:
       type: command
-      run: "systemctl is-active --quiet elasticsearch-mwdeploy"
+      run: "systemctl is-active --quiet elasticsearch"
     actions:
       - type: command
         name: 启动并设置开机自启
         sudo: true
-        run: "systemctl daemon-reload && systemctl enable --now elasticsearch-mwdeploy"
+        run: "systemctl daemon-reload && systemctl enable --now elasticsearch"
       - type: wait
         name: 等待 HTTP 端口
         until: port

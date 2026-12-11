@@ -10,6 +10,19 @@ path.logs: {{ $.params.logDir }}
 
 network.host: 0.0.0.0
 http.port: {{ $.cluster.ports.http }}
+{{- if eq $.software.version "6.8.12" }}
+transport.tcp.port: {{ $.cluster.ports.transport }}
+
+discovery.zen.ping.unicast.hosts:
+{{- range $.nodes }}
+  - "{{ .ip }}:{{ $.cluster.ports.transport }}"
+{{- end }}
+discovery.zen.minimum_master_nodes: {{ ternary "2" "1" (gt (len $.nodes) 1) }}
+
+node.master: {{ contains "master" $.params.nodeRoles }}
+node.data: {{ contains "data" $.params.nodeRoles }}
+node.ingest: {{ contains "ingest" $.params.nodeRoles }}
+{{- else }}
 transport.port: {{ $.cluster.ports.transport }}
 
 discovery.seed_hosts:
@@ -23,9 +36,9 @@ cluster.initial_master_nodes:
 {{- end }}
 
 node.roles: [{{ $.params.nodeRoles }}]
+xpack.security.enrollment.enabled: false
+{{- end }}
 
 bootstrap.memory_lock: {{ $.params.bootstrapMemoryLock }}
 action.destructive_requires_name: true
-
 xpack.security.enabled: {{ $.params.xpackSecurity }}
-xpack.security.enrollment.enabled: false

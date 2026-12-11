@@ -10,5 +10,14 @@
 
 -XX:+HeapDumpOnOutOfMemoryError
 -XX:HeapDumpPath={{ $.params.logDir }}
-
+{{- if eq $.software.version "6.8.12" }}
+## Java 8 GC 日志语法（ES 6.8 包未内置 JDK）
+-XX:+PrintGCDetails
+-XX:+PrintGCDateStamps
+-Xloggc:{{ $.params.logDir }}/gc.log
+-XX:+UseGCLogFileRotation
+-XX:NumberOfGCLogFiles=32
+-XX:GCLogFileSize=64M
+{{- else }}
 -Xlog:gc*,gc+age=trace,safepoint:file={{ $.params.logDir }}/gc.log:utctime,pid,tags:filecount=32,filesize=64m
+{{- end }}
