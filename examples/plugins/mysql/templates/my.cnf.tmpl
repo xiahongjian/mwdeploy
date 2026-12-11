@@ -10,6 +10,7 @@ port={{ $.cluster.ports.mysql }}
 mysqlx_port={{ $.cluster.ports.mysqlx }}
 socket=/run/mysqld/mysqld.sock
 pid-file=/run/mysqld/mysqld.pid
+bind-address=0.0.0.0
 log-error={{ $.params.logDir }}/error.log
 slow_query_log=ON
 slow_query_log_file={{ $.params.logDir }}/slow.log
@@ -17,8 +18,10 @@ long_query_time=2
 skip_name_resolve=ON
 
 server_id={{ add $.params.serverIdBase $.node.index }}
+{{- if eq $.cluster.topology "innodbcluster" }}
 report_host={{ $.node.hostname }}
 report_port={{ $.cluster.ports.mysql }}
+{{- end }}
 
 character-set-server=utf8mb4
 collation-server=utf8mb4_0900_ai_ci
@@ -39,13 +42,14 @@ innodb_io_capacity_max=4000
 
 log_bin=binlog
 binlog_format=ROW
-binlog_expire_logs_seconds=604800
+binlog_expire_logs_seconds=2592000
 max_binlog_size=512M
 sync_binlog=1
 
-{{- if eq $.cluster.topology "innodbcluster" }}
 gtid_mode=ON
 enforce_gtid_consistency=ON
+
+{{- if eq $.cluster.topology "innodbcluster" }}
 log_replica_updates=ON
 binlog_checksum=NONE
 binlog_transaction_dependency_tracking=WRITESET
@@ -57,9 +61,6 @@ group_replication_start_on_boot=OFF
 group_replication_bootstrap_group=OFF
 group_replication_autorejoin_tries=3
 group_replication_exit_state_action=READ_ONLY
-{{- else }}
-gtid_mode=OFF
-enforce_gtid_consistency=OFF
 {{- end }}
 
 [client]

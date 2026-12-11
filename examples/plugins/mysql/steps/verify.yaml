@@ -20,8 +20,7 @@ steps:
         message: "无法连接 MySQL（主机 {{ .node.ip }}）"
 
   - id: verify-gtid
-    name: 校验 GTID 与复制配置
-    when: "cluster.topology == 'innodbcluster'"
+    name: 校验 GTID 已开启
     alwaysRun: true
     actions:
       - type: command

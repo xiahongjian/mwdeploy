@@ -29,11 +29,11 @@ steps:
     name: 生成 mysqld systemd 单元
     check:
       type: command
-      run: "test -f /etc/systemd/system/mysqld-mwdeploy.service"
+      run: "test -f /etc/systemd/system/mysqld.service"
     actions:
       - type: template
         src: templates/mysqld.service.tmpl
-        dst: "/etc/systemd/system/mysqld-mwdeploy.service"
+        dst: "/etc/systemd/system/mysqld.service"
         mode: "0644"
         owner: "root:root"
 
@@ -42,10 +42,10 @@ steps:
     when: "cluster.topology == 'innodbcluster'"
     check:
       type: command
-      run: "test -f /etc/systemd/system/mysqlrouter-mwdeploy.service"
+      run: "test -f /etc/systemd/system/mysqlrouter.service"
     actions:
       - type: template
         src: templates/mysqlrouter.service.tmpl
-        dst: "/etc/systemd/system/mysqlrouter-mwdeploy.service"
+        dst: "/etc/systemd/system/mysqlrouter.service"
         mode: "0644"
         owner: "root:root"

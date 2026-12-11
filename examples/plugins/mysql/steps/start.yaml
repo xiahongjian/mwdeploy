@@ -24,7 +24,7 @@ steps:
       - type: command
         name: 启动并应用最新配置
         sudo: true
-        run: "systemctl enable --now mysqld-mwdeploy >/dev/null 2>&1 || true; systemctl restart mysqld-mwdeploy"
+        run: "systemctl enable --now mysqld >/dev/null 2>&1 || true; systemctl restart mysqld"
       - type: wait
         name: 等待 3306 监听
         until: port
@@ -33,7 +33,7 @@ steps:
         timeout: 180s
     verify:
       - type: command
-        run: "systemctl is-active mysqld-mwdeploy"
+        run: "systemctl is-active mysqld"
         expect: {stdoutContains: active}
 
   - id: init-root-password
@@ -41,13 +41,14 @@ steps:
     timeout: 60s
     check:
       type: command
-      run: "MYSQL_PWD={{ .params.rootPassword | quote }} {{ .params.installDir }}/bin/mysql --socket=/run/mysqld/mysqld.sock -uroot -N -e 'SELECT 1' >/dev/null 2>&1"
+      run: "MYSQL_PWD={{ .params.rootPassword | quote }} {{ .params.installDir }}/bin/mysql --socket=/run/mysqld/mysqld.sock -uroot -N -e \"SELECT COUNT(*) FROM mysql.user WHERE user='root' AND host='%'\" 2>/dev/null | grep -q '^1$'"
     actions:
       - type: command
         name: 设置密码并创建远程管理账号
         stdin: |
           ALTER USER 'root'@'localhost' IDENTIFIED BY '{{ .params.rootPassword }}';
           CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '{{ .params.rootPassword }}';
+          ALTER USER 'root'@'%' IDENTIFIED BY '{{ .params.rootPassword }}';
           GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
           FLUSH PRIVILEGES;
         run: "{{ .params.installDir }}/bin/mysql --socket=/run/mysqld/mysqld.sock -uroot --skip-password"

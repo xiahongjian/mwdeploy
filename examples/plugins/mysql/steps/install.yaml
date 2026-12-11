@@ -32,11 +32,11 @@ steps:
     timeout: 900s
     check:
       type: command
-      run: "test -f /tmp/mwdeploy/mysql-{{ .software.version }}-linux-glibc2.28-x86_64.tar.xz"
+      run: "test -f /tmp/mwdeploy/{{ .software.fileName }}"
     actions:
       - type: upload
-        src: "artifacts://mysql/{{ .software.version }}/mysql-{{ .software.version }}-linux-glibc2.28-x86_64.tar.xz"
-        dst: "/tmp/mwdeploy/mysql-{{ .software.version }}-linux-glibc2.28-x86_64.tar.xz"
+        src: "{{ .software.artifactPath }}"
+        dst: "/tmp/mwdeploy/{{ .software.fileName }}"
         mode: "0644"
         owner: root:root
         checksum: "sha256:{{ .software.sha256 }}"
@@ -51,7 +51,7 @@ steps:
       - type: command
         name: 解压到安装目录
         sudo: true
-        run: "tar -xJf /tmp/mwdeploy/mysql-{{ .software.version }}-linux-glibc2.28-x86_64.tar.xz -C {{ .params.installDir }} --strip-components=1"
+        run: "tar -xJf /tmp/mwdeploy/{{ .software.fileName }} -C {{ .params.installDir }} --strip-components=1"
     verify:
       - type: command
         name: 校验版本

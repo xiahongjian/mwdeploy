@@ -108,11 +108,11 @@ steps:
     retry: {times: 2, interval: 5s}
     check:
       type: command
-      run: "systemctl is-active --quiet mysqlrouter-mwdeploy"
+      run: "systemctl is-active --quiet mysqlrouter"
     actions:
       - type: command
         sudo: true
-        run: "systemctl daemon-reload && systemctl enable --now mysqlrouter-mwdeploy"
+        run: "systemctl daemon-reload && systemctl enable --now mysqlrouter"
       - type: wait
         name: 等待读写端口
         until: port

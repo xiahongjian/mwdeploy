@@ -76,3 +76,26 @@ steps:
         sudo: true
         run: "id -u"
         expect: {stdoutContains: "0"}
+
+  - id: check-service-conflict
+    name: 检查同名 mysqld systemd 服务
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 mysqld.service
+        run: 'if systemctl cat mysqld.service >/dev/null 2>&1 && ! systemctl cat mysqld.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 mysqld.service，请先停止并移除该服务"; exit 1; fi'
+      - type: command
+        name: 检查旧版 mysqld-mwdeploy.service
+        run: 'if systemctl cat mysqld-mwdeploy.service >/dev/null 2>&1; then echo "检测到旧服务 mysqld-mwdeploy.service，请先执行 systemctl disable --now mysqld-mwdeploy && rm -f /etc/systemd/system/mysqld-mwdeploy.service"; exit 1; fi'
+
+  - id: check-router-service-conflict
+    name: 检查同名 MySQL Router systemd 服务
+    when: "cluster.topology == 'innodbcluster'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 mysqlrouter.service
+        run: 'if systemctl cat mysqlrouter.service >/dev/null 2>&1 && ! systemctl cat mysqlrouter.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 mysqlrouter.service，请先停止并移除该服务"; exit 1; fi'
+      - type: command
+        name: 检查旧版 mysqlrouter-mwdeploy.service
+        run: 'if systemctl cat mysqlrouter-mwdeploy.service >/dev/null 2>&1; then echo "检测到旧服务 mysqlrouter-mwdeploy.service，请先执行 systemctl disable --now mysqlrouter-mwdeploy && rm -f /etc/systemd/system/mysqlrouter-mwdeploy.service"; exit 1; fi'

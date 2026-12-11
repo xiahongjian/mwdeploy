@@ -39,9 +39,9 @@
                "help": "error log / slow log 输出目录"}
     },
     "rootPassword": {
-      "type": "string", "title": "root 密码", "minLength": 12, "maxLength": 64,
+      "type": "string", "title": "root 密码", "minLength": 1, "maxLength": 64,
       "x-ui": {"group": "basic", "order": 50, "widget": "password", "secret": true,
-               "help": "要求 12 位以上，含大小写与特殊字符"}
+               "help": "不校验强度，仅要求非空"}
     },
     "bufferPoolSize": {
       "type": "string", "title": "InnoDB Buffer Pool", "default": "1g",
