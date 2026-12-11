@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: cluster
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 60s
+
+steps:
+  - id: noop-cluster
+    name: 无状态运行时无需集群编排
+    alwaysRun: true
+    actions:
+      - type: command
+        name: noop
+        run: "echo 'OpenJDK 是无状态运行时，跳过集群编排'"

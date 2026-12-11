@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 600s
+
+steps:
+  - id: upload-artifact
+    name: 分发 OpenJDK 安装包
+    timeout: 900s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/openjdk/microsoft-jdk-11.0.33.1-linux-x64.tar.gz"
+    actions:
+      - type: upload
+        name: 分发 JDK tarball
+        src: "files/microsoft-jdk-11.0.33.1-linux-x64.tar.gz"
+        dst: "/tmp/mwdeploy/openjdk/microsoft-jdk-11.0.33.1-linux-x64.tar.gz"
+        checksum: "sha256:{{ .software.sha256 }}"
+        mode: "0644"
+        owner: root:root
+        sudo: true
+        createDirs: true
+
+  - id: extract-install
+    name: 解压安装 OpenJDK
+    check:
+      type: command
+      run: "test -x {{ .params.installDir | quote }}/bin/java && {{ .params.installDir | quote }}/bin/java -version 2>&1 | grep -q '11.0.33.1'"
+    actions:
+      - type: command
+        name: 解压到安装目录
+        sudo: true
+        run: "tar -xzf /tmp/mwdeploy/openjdk/microsoft-jdk-11.0.33.1-linux-x64.tar.gz -C {{ .params.installDir | quote }} --strip-components=1 && chown -R root:root {{ .params.installDir | quote }} && chmod -R a+rX {{ .params.installDir | quote }}"
+    verify:
+      - type: command
+        name: 校验可执行文件
+        run: "test -x {{ .params.installDir | quote }}/bin/java && test -x {{ .params.installDir | quote }}/bin/javac"

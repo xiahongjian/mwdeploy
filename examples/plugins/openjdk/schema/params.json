@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "configDir", "linkCommands"],
+  "properties": {
+    "installDir": {
+      "type": "string",
+      "title": "安装目录",
+      "description": "JDK 解压目标目录，JAVA_HOME 指向该目录",
+      "default": "/opt/openjdk",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 10, "widget": "path", "placeholder": "/opt/openjdk"}
+    },
+    "configDir": {
+      "type": "string",
+      "title": "配置目录",
+      "description": "存放 JAVA_HOME 环境脚本 openjdk.sh",
+      "default": "/etc/opt/openjdk",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path", "placeholder": "/etc/opt/openjdk"}
+    },
+    "linkCommands": {
+      "type": "boolean",
+      "title": "创建全局命令软链",
+      "description": "在 /usr/local/bin 创建 java、javac、jar、jps、jstack、jcmd 软链",
+      "default": true,
+      "x-ui": {"group": "runtime", "order": 30}
+    }
+  }
+}

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 120s
+
+steps:
+  - id: render-profile
+    name: 生成 JAVA_HOME 环境脚本
+    check:
+      type: command
+      run: "test -f {{ .params.configDir | quote }}/openjdk.sh && grep -q '^export JAVA_HOME=' {{ .params.configDir | quote }}/openjdk.sh"
+    actions:
+      - type: template
+        name: 生成 openjdk.sh
+        src: templates/openjdk.sh.tmpl
+        dst: "{{ .params.configDir }}/openjdk.sh"
+        mode: "0644"
+        owner: root:root
+        sudo: true
+        skipIfUnchanged: true
+
+  - id: register-profile
+    name: 注册全局环境脚本
+    check:
+      type: command
+      run: "test -f /etc/profile.d/mwdeploy-openjdk.sh && grep -q 'mwdeploy-openjdk' /etc/profile.d/mwdeploy-openjdk.sh"
+    actions:
+      - type: command
+        name: 链接到 /etc/profile.d
+        sudo: true
+        run: "ln -sfn {{ .params.configDir | quote }}/openjdk.sh /etc/profile.d/mwdeploy-openjdk.sh"

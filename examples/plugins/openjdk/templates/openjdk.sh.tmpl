@@ -1,0 +1,4 @@
+# managed-by: mwdeploy
+# Microsoft Build of OpenJDK {{ .software.version }}
+export JAVA_HOME={{ .params.installDir | quote }}
+export PATH="$JAVA_HOME/bin:$PATH"

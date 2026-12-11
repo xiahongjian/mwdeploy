@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 60s
+
+steps:
+  - id: check-tar
+    name: 检查解压工具
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 tar 可用
+        run: "command -v tar >/dev/null 2>&1"

@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=../schema/manifest.schema.json
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: openjdk
+  version: 1.0.0
+  displayName: OpenJDK
+  category: other
+  description: Microsoft Build of OpenJDK 11 运行时，解压安装并配置 JAVA_HOME 与全局命令
+  vendor: Microsoft
+  homepage: https://learn.microsoft.com/java/openjdk/
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [java, jdk, runtime]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["7", "8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64]
+  minMemoryMB: 1024
+  minDiskGB: 5
+  requiresPackages: [tar]
+
+software:
+  - version: "11.0.33.1"
+    default: true
+    source:
+      type: file
+      # 官方地址：https://aka.ms/download-jdk/microsoft-jdk-11-linux-x64.tar.gz
+      file: "files/microsoft-jdk-11.0.33.1-linux-x64.tar.gz"
+      sha256: "aadc35414317a23db3827b284a5865fd74ec662f26c1f94f200136d9fc9248e3"
+    install:
+      type: tarball
+      stripComponents: 1
+      build: {enabled: false}
+
+topologies:
+  - name: standalone
+    displayName: 单机 / 多机安装
+    description: 在每台选中主机上安装同一版本 OpenJDK，无守护进程
+    nodeRange: {min: 1, max: 64}
+    roles:
+      server:
+        displayName: JDK 节点
+        min: 1
+        max: 64
+        primary: true
+    ports: []
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: runtime, title: 运行时}
+
+health:
+  - id: java-version
+    name: java -version
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "{{ .params.installDir | quote }}/bin/java -version 2>&1"
+      expect: {stdoutContains: 'openjdk version "11.0.33.1"'}

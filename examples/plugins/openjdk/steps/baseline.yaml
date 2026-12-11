@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: baseline
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 120s
+
+steps:
+  - id: prepare-dirs
+    name: 创建安装与配置目录
+    actions:
+      - type: command
+        name: mkdir
+        sudo: true
+        run: "mkdir -p {{ .params.installDir | quote }} {{ .params.configDir | quote }} && chown root:root {{ .params.installDir | quote }} {{ .params.configDir | quote }} && chmod 0755 {{ .params.installDir | quote }} {{ .params.configDir | quote }}"

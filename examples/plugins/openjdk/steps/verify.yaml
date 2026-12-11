@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 120s
+
+steps:
+  - id: java-version
+    name: 校验 java 版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: java -version
+        run: "{{ .params.installDir | quote }}/bin/java -version 2>&1"
+        expect: {stdoutContains: 'openjdk version "11.0.33.1"'}
+
+  - id: javac-version
+    name: 校验 javac 版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: javac -version
+        run: "{{ .params.installDir | quote }}/bin/javac -version 2>&1"
+        expect: {stdoutContains: "javac 11.0.33.1"}
+
+  - id: profile-load
+    name: 校验环境脚本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 加载 JAVA_HOME
+        run: '. {{ .params.configDir | quote }}/openjdk.sh && test "$JAVA_HOME" = {{ .params.installDir | quote }} && java -version 2>&1 | grep -q "11.0.33.1"'

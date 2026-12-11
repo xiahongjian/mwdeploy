@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: start
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 120s
+
+steps:
+  - id: activate-commands
+    name: 激活 OpenJDK 命令
+    when: "params.linkCommands"
+    check:
+      type: command
+      run: "test -x {{ .params.installDir | quote }}/bin/java && readlink -f /usr/local/bin/java 2>/dev/null | grep -q '{{ .params.installDir }}/bin/java'"
+    actions:
+      - type: command
+        name: 创建全局命令软链
+        sudo: true
+        run: "for p in java javac jar jps jstack jcmd; do ln -sfn {{ .params.installDir | quote }}/bin/$p /usr/local/bin/$p; done"
+    verify:
+      - type: command
+        name: 校验全局 java
+        run: "command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -q '11.0.33.1'"
