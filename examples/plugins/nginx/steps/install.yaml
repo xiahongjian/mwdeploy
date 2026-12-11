@@ -66,6 +66,17 @@ steps:
         run: "{{ .params.installDir }}/sbin/nginx -V 2>&1"
         expect: {stdoutContains: "--with-stream"}
 
+  - id: link-command
+    name: 创建 nginx 全局命令软链
+    check:
+      type: command
+      run: "test -L /usr/local/bin/nginx"
+    actions:
+      - type: command
+        name: 链接 nginx
+        sudo: true
+        run: "ln -sfn {{ .params.installDir | quote }}/sbin/nginx /usr/local/bin/nginx"
+
   - id: install-keepalived
     name: 安装 Keepalived
     when: "cluster.topology == 'ha'"

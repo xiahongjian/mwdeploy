@@ -24,6 +24,18 @@ steps:
         run: "{{ .params.installDir }}/sbin/nginx -t -c {{ .params.configDir }}/nginx.conf 2>&1"
         expect: {stdoutContains: "syntax is ok"}
 
+  - id: link-default-config
+    name: 链接 Nginx 默认配置路径
+    description: 让 nginx -s reload / nginx -t 与 systemd 使用同一份配置
+    check:
+      type: command
+      run: "test -L {{ .params.installDir | quote }}/conf/nginx.conf && test \"$(readlink -f {{ .params.installDir | quote }}/conf/nginx.conf)\" = \"$(readlink -f {{ .params.configDir | quote }}/nginx.conf)\""
+    actions:
+      - type: command
+        name: 创建默认配置软链
+        sudo: true
+        run: "mkdir -p {{ .params.installDir | quote }}/conf && rm -f {{ .params.installDir | quote }}/conf/nginx.conf && ln -sfn {{ .params.configDir | quote }}/nginx.conf {{ .params.installDir | quote }}/conf/nginx.conf"
+
   - id: render-nginx-service
     name: 生成 nginx systemd 单元
     check:
