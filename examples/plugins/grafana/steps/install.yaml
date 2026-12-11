@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 600s
+
+steps:
+  - id: upload-artifact
+    name: 分发 Grafana 安装包
+    timeout: 600s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/grafana_12.4.17_47432725128_linux_amd64.tar.gz"
+    actions:
+      - type: upload
+        name: 分发 Grafana tarball
+        src: "files/grafana_12.4.17_47432725128_linux_amd64.tar.gz"
+        dst: "/tmp/mwdeploy/grafana_12.4.17_47432725128_linux_amd64.tar.gz"
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:{{ .software.sha256 }}"
+        sudo: true
+        createDirs: true
+
+  - id: extract-install
+    name: 解压安装 Grafana
+    timeout: 300s
+    check:
+      type: command
+      run: "test -x {{ .params.installDir | quote }}/bin/grafana-server && {{ .params.installDir | quote }}/bin/grafana-server --version 2>&1 | grep -q '{{ .software.version }}'"
+    actions:
+      - type: command
+        name: 解压到安装目录
+        sudo: true
+        run: "tar -xzf /tmp/mwdeploy/grafana_12.4.17_47432725128_linux_amd64.tar.gz -C {{ .params.installDir | quote }} --strip-components=1 && chown -R root:root {{ .params.installDir | quote }} && chmod -R a+rX {{ .params.installDir | quote }}"
+    verify:
+      - type: command
+        name: 校验版本
+        run: "{{ .params.installDir | quote }}/bin/grafana-server --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: link-command
+    name: 创建全局命令软链
+    check:
+      type: command
+      run: "test -L /usr/local/bin/grafana-server && test -L /usr/local/bin/grafana-cli"
+    actions:
+      - type: command
+        name: 链接 grafana-server 与 grafana-cli
+        sudo: true
+        run: "ln -sfn {{ .params.installDir | quote }}/bin/grafana-server /usr/local/bin/grafana-server && ln -sfn {{ .params.installDir | quote }}/bin/grafana-cli /usr/local/bin/grafana-cli"

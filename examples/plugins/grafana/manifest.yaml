@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=../schema/manifest.schema.json
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: grafana
+  version: 1.0.0
+  displayName: Grafana
+  category: other
+  description: 可视化与监控面板，默认使用本地 SQLite 存储并监听 3000
+  vendor: Grafana Labs
+  homepage: https://grafana.com
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [monitoring, dashboard, visualization]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["7", "8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64]
+  minMemoryMB: 512
+  minDiskGB: 5
+  requiresPackages: [tar]
+
+software:
+  - version: "12.4.17"
+    default: true
+    source:
+      type: file
+      # 官方下载地址：https://dl.grafana.com/oss/release/grafana-12.4.17.linux-amd64.tar.gz
+      url: "https://dl.grafana.com/oss/release/grafana-12.4.17.linux-amd64.tar.gz"
+      file: "files/grafana_12.4.17_47432725128_linux_amd64.tar.gz"
+      sha256: "8458be87589576a24fbeacc34d54da262b47a5981c7b02ca164f8a43a202456d"
+    install:
+      type: tarball
+      stripComponents: 1
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单个 Grafana Server，使用本地 SQLite 数据库
+    nodeRange: {min: 1, max: 1}
+    roles:
+      server:
+        displayName: 服务节点
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: web, port: 3000, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: access, title: 访问控制}
+    - {key: runtime, title: 运行参数}
+
+health:
+  - id: grafana-health
+    name: Grafana 健康检查
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.web }}/api/health | tr -d ' ' | grep -q '\"database\":\"ok\"'"
+      expect: {exitCode: 0}

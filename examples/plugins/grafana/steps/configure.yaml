@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: render-config
+    name: 渲染 grafana.ini
+    check:
+      type: command
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir | quote }}/grafana.ini 2>/dev/null"
+    actions:
+      - type: template
+        name: 生成 grafana.ini
+        src: templates/grafana.ini.tmpl
+        dst: "{{ .params.configDir }}/grafana.ini"
+        mode: "0640"
+        owner: "root:{{ .params.serviceUser }}"
+        backup: true
+        keepBackups: 5
+        skipIfUnchanged: true
+
+  - id: render-service
+    name: 生成 grafana systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/grafana-server.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/grafana-server.service"
+    actions:
+      - type: template
+        src: templates/grafana-server.service.tmpl
+        dst: "/etc/systemd/system/grafana-server.service"
+        mode: "0644"
+        owner: "root:root"
+
+  - id: validate-version
+    name: 校验 Grafana 二进制
+    alwaysRun: true
+    actions:
+      - type: command
+        name: grafana-server --version
+        run: "{{ .params.installDir | quote }}/bin/grafana-server --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}

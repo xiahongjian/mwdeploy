@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "dataDir", "configDir", "adminPassword"],
+  "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "grafana",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 10,
+               "help": "该用户不存在时自动创建"}
+    },
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/grafana",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "dataDir": {
+      "type": "string", "title": "数据目录", "default": "/var/opt/grafana",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/grafana",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path"}
+    },
+    "logDir": {
+      "type": "string", "title": "日志目录", "default": "/var/opt/grafana/log",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 50, "widget": "path"}
+    },
+    "pluginDir": {
+      "type": "string", "title": "插件目录", "default": "/var/opt/grafana/plugins",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 60, "widget": "path"}
+    },
+    "provisioningDir": {
+      "type": "string", "title": "Provisioning 目录", "default": "/etc/opt/grafana/provisioning",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 70, "widget": "path"}
+    },
+    "domain": {
+      "type": "string", "title": "访问域名/IP", "default": "localhost",
+      "minLength": 1,
+      "x-ui": {"group": "access", "order": 10,
+               "help": "用于生成 root_url；通过 IP 访问时填写实际 IP 或域名"}
+    },
+    "adminUser": {
+      "type": "string", "title": "管理员用户名", "default": "admin",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{2,31}$",
+      "x-ui": {"group": "access", "order": 20}
+    },
+    "adminPassword": {
+      "type": "string", "title": "管理员密码", "minLength": 8, "maxLength": 128,
+      "x-ui": {"group": "access", "order": 30, "widget": "password", "secret": true}
+    },
+    "anonymousEnabled": {
+      "type": "boolean", "title": "允许匿名访问", "default": false,
+      "x-ui": {"group": "access", "order": 40,
+               "help": "生产环境通常应保持关闭"}
+    },
+    "logLevel": {
+      "type": "string", "title": "日志级别", "default": "info",
+      "enum": ["debug", "info", "warn", "error"],
+      "x-ui": {"group": "runtime", "order": 10, "widget": "select"}
+    }
+  }
+}
