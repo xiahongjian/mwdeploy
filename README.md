@@ -1,10 +1,10 @@
-# MWDeploy · 中间件部署配置平台（设计稿）
+# MWDeploy · 中间件部署配置平台
 
 面向物理机/虚拟机环境的中间件自动化部署平台：浏览器选中间件、选拓扑、选主机、填参数，平台通过 SSH 完成**系统基线 → 安装 → 配置 → 启动 → 集群组建 → 健康校验**的完整链路。
 
 平台不硬编码任何中间件逻辑，**所有中间件能力由声明式部署包（插件）提供**：新增一个中间件 = 新增一个目录，平台代码零改动。
 
-> **当前状态**：M1–M4 已实现并通过端到端验证（Go 后端 + React 控制台 + 单二进制内嵌前端）：插件热加载与校验、七阶段编排、幂等与续跑、实时日志、RBAC、凭据加密、Prometheus 指标；**六个插件随发布包分发**（五个中间件 + 一个系统基线，二进制 + `plugins/` 目录），并在假执行器下全部跑通完整部署（含失败注入回归：重试、onFailure、断点续跑）。M5（真实主机打磨与生产化交付细节）仍在推进。
+> **当前状态**：M1–M4 已实现并通过端到端验证（Go 后端 + React 控制台 + 单二进制内嵌前端）：插件热加载与校验、七阶段编排、幂等与续跑、实时日志、RBAC、凭据加密、Prometheus 指标；**11 个插件随发布包分发**（10 个中间件/运行时 + 1 个系统基线，二进制 + `plugins/` 目录），并在假执行器下全部跑通完整部署（含失败注入回归：重试、onFailure、断点续跑）。M5（真实主机打磨与生产化交付细节）仍在推进。
 
 ---
 
@@ -48,9 +48,13 @@ precheck → baseline → install → configure → start → cluster → verify
 
 ```bash
 # 1) 从发布包运行（推荐）
-./build.ps1 -Package              # 或 make web package
-# 解压 dist/mwdeploy-<version>-<os>-<arch>.zip 后：
+# Windows 发布包（zip）
+./build.ps1 -Package
+# Linux 发布包（tar.gz，可在 Windows 上交叉编译）
+./build.ps1 -Target linux-amd64 -Package
+# 解压 dist/mwdeploy-<version>-<os>-<arch>.zip 或 .tar.gz 后：
 ./mwdeploy --config config.example.yaml
+# Windows 可执行文件名为 mwdeploy.exe
 # 浏览器打开 http://localhost:8080
 # 首次启动会打印 admin 初始密码；插件从可执行文件同级的 plugins/ 加载
 
@@ -62,7 +66,7 @@ MWDEPLOY_EXECUTOR_MODE=fake MWDEPLOY_ADMIN_PASSWORD=admin12345 \
   go run ./cmd/mwdeploy --plugins-dir ./examples/plugins --addr :8080
 ```
 
-演示路径：登录 → 「系统设置 / 凭据管理」新建凭据 → 「主机」添加 3 台主机（fake 模式下会返回模拟 facts）→ 「中间件目录」直接可见 Redis / MySQL / Nginx / RabbitMQ / Elasticsearch 与「系统基线」六个随包插件 → 选择 Redis 哨兵 → 选择 3 台主机 → 填参数 → 创建实例 → 「开始部署」→ 在任务详情页查看阶段进度、步骤表与实时日志。
+演示路径：登录 → 「系统设置 / 凭据管理」新建凭据 → 「主机」添加 3 台主机（fake 模式下会返回模拟 facts）→ 「中间件目录」直接可见 Redis / MySQL / Nginx / RabbitMQ / Elasticsearch / Logstash / OpenJDK / Prometheus / Node Exporter / Grafana 与「系统基线」共 11 个随包插件 → 选择 Redis 哨兵 → 选择 3 台主机 → 填参数 → 创建实例 → 「开始部署」→ 在任务详情页查看阶段进度、步骤表与实时日志。
 
 > 部署中间件前如需统一处理 SELinux、防火墙、swap、文件句柄、内核参数（含 ES 的 `vm.max_map_count`）与透明大页，可先创建并部署「系统基线」插件实例。
 
@@ -72,8 +76,11 @@ MWDEPLOY_EXECUTOR_MODE=fake MWDEPLOY_ADMIN_PASSWORD=admin12345 \
 # 前端开发模式（热更新，/api 代理到 :8080）
 cd web && npm install && npm run dev
 
-# 一键构建（Windows）
+# 一键构建（Windows 默认 windows-amd64）
 ./build.ps1
+./build.ps1 -Target linux-amd64
+# 仅构建后端（复用已内嵌前端）
+./build.ps1 -SkipWeb
 # 清理构建产物（保留 web/node_modules）
 ./build.ps1 -Clean
 # 一键构建（Linux/macOS）
@@ -121,7 +128,7 @@ deploy/
 │   └── webfs/               # 内嵌前端静态资源
 ├── web/                     # React + TS + AntD 控制台
 ├── docs/                    # 设计文档（1–6）
-├── examples/plugins/        # 6 个插件包（打包时复制为发布包的 plugins/）
+├── examples/plugins/        # 11 个插件包（打包时复制为发布包的 plugins/）
 ├── config.example.yaml
 ├── Makefile / build.ps1
 └── README.md
@@ -207,11 +214,17 @@ topologies:
 | --- | --- | --- | --- |
 | `redis` | ✅ | 主从 + 哨兵（3–9 节点） | 共置角色、编译安装、配置模板、复制与哨兵仲裁校验 |
 | `mysql` | ✅ | InnoDB Cluster（3–9 节点） | Group Replication、mysqlsh 编排、密码 stdin 传递、Router bootstrap |
-| `nginx` | ✅ | Keepalived VIP 双机 | VIP 校验、`rolling` 发布、系统包安装分支 |
-| `rabbitmq` | ✅ | 集群（3–5 节点） | Erlang Cookie 分发、集群加入幂等、分区检测 |
+| `nginx` | ✅ | Keepalived VIP 双机 | VIP 校验、`rolling` 发布、命令软链、默认配置软链 |
+| `rabbitmq` | ✅ | 集群（3–5 节点） | Erlang Cookie 分发、插件启用、STOMP、CLI locale 处理、分区检测 |
 | `elasticsearch` | ✅ | 集群（3–9 节点） | 内核参数强依赖、bootstrap checks、堆配置、分片校验 |
+| `logstash` | ✅ | 多实例批量（1–10 节点） | 管道配置、JVM 调优、批量部署 |
+| `openjdk` | ✅ | –（可多机安装） | 解压安装 JDK、`JAVA_HOME`、全局命令软链 |
+| `prometheus` | ✅ | – | TSDB、自监控、`promtool` 配置校验、可追加 scrape_configs |
+| `node-exporter` | ✅ | –（1–100 台批量） | 主机指标采集、可配置端口、textfile collector |
+| `grafana` | ✅ | – | SQLite 后端、管理员初始化、`/api/health` 校验 |
+| `os-baseline` | ✅ | –（主机基线，1–100 台批量） | SELinux/防火墙/swap/ulimit/sysctl/THP/chrony |
 
-> 示例中 `software[].source.sha256` 为占位符，使用前必须替换为官方摘要。`checksums.txt` 已生成，修改文件后需重新生成。
+> 安装包不入库，插件清单中的 `software[].source` 同时记录官方 URL、本地 `files/` 路径和 SHA256；`checksums.txt` 覆盖插件文本文件，修改插件文件后需重新生成。`examples/plugins/download-packages.ps1` 可按清单批量下载安装包。
 
 ---
 
@@ -224,7 +237,7 @@ topologies:
 
 | 方式 | 操作 | 适用场景 |
 | --- | --- | --- |
-| **随发布包分发** | 放到 `examples/plugins/` 后执行 `./build.ps1 -Package`（或 `make web package`），插件随包提供 | 发行版、离线交付、开箱即用 |
+| **随发布包分发** | 放到 `examples/plugins/` 后执行 `./build.ps1 -Package` 或 `./build.ps1 -Target linux-amd64 -Package`（或 `make web package`），插件随包提供 | 发行版、离线交付、开箱即用 |
 | **现场投放** | 直接把目录复制到 `plugins.dir`（默认 `./data/plugins`），500ms 内热加载，无需重启 | 现场修补、私有插件、灰度验证 |
 
 自定义目录中**同名同版本**的插件会覆盖随包版本，便于快速替换；删除自定义目录后自动回落到随包版本。
@@ -255,7 +268,7 @@ topologies:
 | M1 | 骨架：配置/DB/鉴权/主机/凭据/插件加载 + `plugin validate` CLI |
 | M2 | 引擎：Planner + Runner + SSH 执行器 + 实时日志（redis 单机闭环） |
 | M3 | 高可用闭环：角色分配、集群阶段、续跑、快照、健康校验 |
-| M4 | 五类中间件单机/高可用全覆盖 + 失败注入测试 |
-| M5 | 生产就绪：审计、指标、打包、运维手册 |
+| M4 | 十类中间件/运行时与系统基线插件全覆盖 + 失败注入测试 |
+| M5 | 生产就绪：审计、指标、打包、Linux 交叉编译、运维手册 |
 
 详见 [docs/06-roadmap-risk.md](docs/06-roadmap-risk.md)。
