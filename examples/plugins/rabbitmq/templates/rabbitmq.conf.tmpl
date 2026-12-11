@@ -3,6 +3,7 @@
 # node: {{ $.node.hostname }} / role={{ $.node.role }}
 
 listeners.tcp.default = 0.0.0.0:{{ $.cluster.ports.amqp }}
+stomp.listeners.tcp.1 = {{ $.cluster.ports.stomp }}
 management.tcp.port = {{ $.cluster.ports.management }}
 management.tcp.ip = 0.0.0.0
 prometheus.tcp.port = {{ $.cluster.ports.prometheus }}
@@ -20,4 +21,3 @@ log.console = false
 log.file = {{ $.params.logDir }}/rabbitmq.log
 
 cluster_partition_handling = pause_minority
-queue_master_locator = min-masters

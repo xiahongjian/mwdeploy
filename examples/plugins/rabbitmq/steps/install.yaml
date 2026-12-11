@@ -28,24 +28,33 @@ steps:
             - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0755"}
 
   - id: install-erlang
-    name: 安装 Erlang 运行时
+    name: 安装 Erlang 27 运行时
     timeout: 900s
     check:
       type: command
-      run: "command -v erl >/dev/null 2>&1 && erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().' | awk '{exit ($1 < 23)}'"
+      run: "command -v erl >/dev/null 2>&1 && erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().' | awk '{exit ($1 < 27)}'"
     actions:
+      - type: upload
+        name: 分发 Erlang RPM
+        src: files/erlang-27.3.4.11-1.el7.x86_64.rpm
+        dst: /tmp/mwdeploy/erlang-27.3.4.11-1.el7.x86_64.rpm
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:598514aba44f023b4e0d8bcf6803cd05b07da40901f6680354f21b63be91c76a"
+        sudo: true
+        createDirs: true
       - type: command
-        name: 通过包管理器安装 Erlang
+        name: 安装 Erlang RPM
         sudo: true
         timeout: 840s
-        run: "if command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get update -qq && apt-get install -y erlang-nox; else (dnf install -y erlang || (dnf install -y epel-release && dnf install -y erlang)); fi"
+        run: "set -e; PKG=/tmp/mwdeploy/erlang-27.3.4.11-1.el7.x86_64.rpm; if command -v dnf >/dev/null 2>&1; then dnf install -y --nogpgcheck \"$PKG\"; else yum localinstall -y --nogpgcheck \"$PKG\"; fi"
     verify:
       - type: command
         name: 校验 OTP 版本
         run: "erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().'"
       - type: assert
-        expr: "int(result.stdout) >= 23"
-        message: "RabbitMQ 3.9 需要 Erlang/OTP 23+，当前 {{ .result.stdout }}"
+        expr: "int(result.stdout) >= 27"
+        message: "RabbitMQ 4.2 需要 Erlang/OTP 27+，当前 {{ .result.stdout }}"
 
   - id: upload-artifact
     name: 分发 RabbitMQ 安装包
@@ -55,17 +64,20 @@ steps:
       run: "test -f /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz"
     actions:
       - type: upload
-        src: "artifacts://rabbitmq/{{ .software.version }}/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz"
+        src: "files/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz"
         dst: "/tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz"
         mode: "0644"
+        owner: root:root
         checksum: "sha256:{{ .software.sha256 }}"
+        sudo: true
+        createDirs: true
 
   - id: extract-rabbitmq
     name: 解压 RabbitMQ
     timeout: 300s
     check:
       type: command
-      run: "test -x {{ .params.installDir }}/sbin/rabbitmq-server"
+      run: "test -x {{ .params.installDir }}/sbin/rabbitmq-server && test -d {{ .params.installDir }}/plugins/rabbit-{{ .software.version }}"
     actions:
       - type: command
         name: 解压到安装目录
@@ -73,16 +85,34 @@ steps:
         run: |
           set -e
           D={{ .params.installDir }}
+          rm -rf "$D/plugins" "$D/lib"
           tar -xJf /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz -C "$D" --strip-components=1
-          # generic-unix 包是 plugins/<app>/ebin 布局，启动脚本按 lib/*/ebin 查找，这里建立兼容软链
-          mkdir -p "$D/lib"
-          for p in "$D"/plugins/*/; do ln -sfn "$p" "$D/lib/$(basename "$p")"; done
           chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} "$D"
           chmod -R a+rX "$D"
-          : # 不建 rabbitmqctl 软链，由 wrapper 注入 HOME/ERL_LIBS
           ln -sf "$D"/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server
     verify:
       - type: command
         name: 校验版本
-        run: "{{ .params.installDir }}/sbin/rabbitmqctl version"
+        run: "ELIXIR_ERL_OPTIONS=+fnu {{ .params.installDir }}/sbin/rabbitmqctl version"
         expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: install-delayed-message-exchange
+    name: 安装延迟消息插件
+    timeout: 120s
+    check:
+      type: command
+      run: "test -f {{ .params.installDir }}/plugins/rabbitmq_delayed_message_exchange-4.2.0.ez"
+    actions:
+      - type: upload
+        name: 分发延迟消息插件
+        src: files/rabbitmq_delayed_message_exchange-4.2.0.ez
+        dst: /tmp/mwdeploy/rabbitmq_delayed_message_exchange-4.2.0.ez
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:f168b2c09810cde3726961d31f38e3408e6a7fbff3929908d6f962061d8e70a1"
+        sudo: true
+        createDirs: true
+      - type: command
+        name: 复制到 RabbitMQ plugins 目录
+        sudo: true
+        run: "install -m 0644 -o {{ .params.serviceUser }} -g {{ .params.serviceUser }} /tmp/mwdeploy/rabbitmq_delayed_message_exchange-4.2.0.ez {{ .params.installDir }}/plugins/rabbitmq_delayed_message_exchange-4.2.0.ez"

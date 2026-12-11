@@ -1,0 +1,17 @@
+#!/bin/sh
+# managed-by: mwdeploy
+# 以 rabbitmq 用户身份执行 rabbitmq-plugins，固定配置路径与 UTF-8 locale
+cd {{ dir $.params.dataDir }} 2>/dev/null || cd /tmp
+
+if ! locale charmap 2>/dev/null | grep -qi 'UTF-8'; then
+    for l in en_US.UTF-8 zh_CN.UTF-8 C.UTF-8; do
+        if locale -a 2>/dev/null | grep -qix "${l%.UTF-8}.utf8"; then
+            LANG="$l"
+            LC_ALL="$l"
+            export LANG LC_ALL
+            break
+        fi
+    done
+fi
+
+exec runuser -u {{ .params.serviceUser }} -- env HOME={{ dir $.params.dataDir }} LANG="${LANG:-C}" LC_ALL="${LC_ALL:-}" RABBITMQ_ENABLED_PLUGINS_FILE={{ $.params.configDir }}/enabled_plugins RABBITMQ_CONFIG_FILE={{ $.params.configDir }}/rabbitmq ELIXIR_ERL_OPTIONS=+fnu {{ $.params.installDir }}/sbin/rabbitmq-plugins "$@"

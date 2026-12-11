@@ -19,29 +19,25 @@ platform:
   compat: ">=0.1.0 <1.0.0"
   os:
     - family: rhel
-      versions: ["8", "9"]
+      versions: ["7"]
       idLike: [rocky, almalinux, centos]
-    - family: debian
-      versions: ["20.04", "22.04"]
-      idLike: [ubuntu]
-  arch: [amd64, arm64]
+  arch: [amd64]
   minMemoryMB: 2048
   minDiskGB: 20
-  requiresPackages: [tar, xz]
+  requiresPackages: [tar, xz, rpm]
 
 software:
-  - version: "3.9.29"
+  - version: "4.2.9"
     default: true
     source:
       type: file
-      # 官方下载地址（安装包不入库，用 examples/plugins/download-packages.ps1 一键下载）：
-      #   https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.9.29/rabbitmq-server-generic-unix-3.9.29.tar.xz
-      file: "files/rabbitmq-server-generic-unix-3.9.29.tar.xz"
-      # 示例占位符：发布前替换为官方 SHA256
-      sha256: "2a0dabf0fd52d07b341052915b74b06809dca76bc30ba4a8fce5798e86363d73"
+      # 官方下载地址：
+      #   https://github.com/rabbitmq/rabbitmq-server/releases/download/v4.2.9/rabbitmq-server-generic-unix-4.2.9.tar.xz
+      file: "files/rabbitmq-server-generic-unix-4.2.9.tar.xz"
+      sha256: "974df01a83a5c26843925827981603e2f955ba7f38236a7b3f9142e182ad8083"
     install:
       type: tarball
-      stripComponents: 0
+      stripComponents: 1
 
 topologies:
   - name: standalone
@@ -56,6 +52,7 @@ topologies:
         primary: true
     ports:
       - {name: amqp, port: 5672, protocol: tcp, scope: perNode}
+      - {name: stomp, port: 61613, protocol: tcp, scope: perNode}
       - {name: management, port: 15672, protocol: tcp, scope: perNode}
       - {name: prometheus, port: 15692, protocol: tcp, scope: perNode}
     steps:
@@ -78,6 +75,7 @@ topologies:
         primary: true
     ports:
       - {name: amqp, port: 5672, protocol: tcp, scope: perNode}
+      - {name: stomp, port: 61613, protocol: tcp, scope: perNode}
       - {name: management, port: 15672, protocol: tcp, scope: perNode}
       - {name: prometheus, port: 15692, protocol: tcp, scope: perNode}
       - {name: epmd, port: 4369, protocol: tcp, scope: perNode}
@@ -108,7 +106,7 @@ health:
     check:
       type: command
       run: "/usr/local/bin/rabbitmqctl-mw -q node_health_check"
-      expect: {stdoutContains: "Health check passed"}
+      expect: {exitCode: 0}
 
   - id: rabbitmq-cluster
     name: 集群节点数正确

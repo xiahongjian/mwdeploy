@@ -11,8 +11,11 @@ steps:
     alwaysRun: true
     actions:
       - type: assert
-        expr: "facts.os.family in ['rhel', 'debian']"
-        message: "不支持的系统家族 {{ .facts.os.family }}（主机 {{ .node.ip }}）"
+        expr: "facts.os.family == 'rhel'"
+        message: "当前插件仅支持 RHEL/CentOS 7（Erlang RPM 为 el7），不支持 {{ .facts.os.family }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.os.versionId matches '^7'"
+        message: "当前插件仅支持 RHEL/CentOS 7，当前版本 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
 
   - id: check-resources
     name: 校验资源
@@ -32,7 +35,7 @@ steps:
       - type: command
         name: 探测 RabbitMQ 端口
         sudo: true
-        run: "ss -lntp 2>/dev/null | grep -E ':({{ .cluster.ports.amqp }}|{{ .cluster.ports.management }}|{{ .cluster.ports.prometheus }})\\b' | grep -viE 'beam|rabbitmq' || true"
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ .cluster.ports.amqp }}|{{ .cluster.ports.stomp }}|{{ .cluster.ports.management }}|{{ .cluster.ports.prometheus }})\\b' | grep -viE 'beam|rabbitmq' || true"
       - type: assert
         expr: "result.stdout == ''"
         message: "端口已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
@@ -58,3 +61,14 @@ steps:
         sudo: true
         run: "id -u"
         expect: {stdoutContains: "0"}
+
+  - id: check-service-conflict
+    name: 检查同名 systemd 服务
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 rabbitmq-server.service
+        run: 'if systemctl cat rabbitmq-server.service >/dev/null 2>&1 && ! systemctl cat rabbitmq-server.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 rabbitmq-server.service，请先停止并移除该服务"; exit 1; fi'
+      - type: command
+        name: 检查旧版 rabbitmq-mwdeploy.service
+        run: 'if systemctl cat rabbitmq-mwdeploy.service >/dev/null 2>&1; then echo "检测到旧服务 rabbitmq-mwdeploy.service，请先执行 systemctl disable --now rabbitmq-mwdeploy && rm -f /etc/systemd/system/rabbitmq-mwdeploy.service"; exit 1; fi'

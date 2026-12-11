@@ -2,4 +2,17 @@
 # managed-by: mwdeploy
 # 以 rabbitmq 用户身份执行 rabbitmqctl，确保读取到正确的 Erlang Cookie
 cd {{ dir $.params.dataDir }} 2>/dev/null || cd /tmp
-exec runuser -u {{ .params.serviceUser }} -- env HOME={{ dir $.params.dataDir }} {{ $.params.installDir }}/sbin/rabbitmqctl "$@"
+
+# RabbitMQ 4.x 的 Elixir CLI 需要 UTF-8 locale；优先保留已有 UTF-8 设置。
+if ! locale charmap 2>/dev/null | grep -qi 'UTF-8'; then
+    for l in en_US.UTF-8 zh_CN.UTF-8 C.UTF-8; do
+        if locale -a 2>/dev/null | grep -qix "${l%.UTF-8}.utf8"; then
+            LANG="$l"
+            LC_ALL="$l"
+            export LANG LC_ALL
+            break
+        fi
+    done
+fi
+
+exec runuser -u {{ .params.serviceUser }} -- env HOME={{ dir $.params.dataDir }} LANG="${LANG:-C}" LC_ALL="${LC_ALL:-}" ELIXIR_ERL_OPTIONS=+fnu {{ $.params.installDir }}/sbin/rabbitmqctl "$@"

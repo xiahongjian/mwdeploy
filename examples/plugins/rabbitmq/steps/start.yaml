@@ -12,12 +12,12 @@ steps:
     retry: {times: 2, interval: 5s}
     check:
       type: command
-      run: "systemctl is-active --quiet rabbitmq-mwdeploy"
+      run: "systemctl is-active --quiet rabbitmq-server && systemctl show -p WorkingDirectory rabbitmq-server | grep -q 'WorkingDirectory={{ dir .params.dataDir }}'"
     actions:
       - type: command
         name: 启动并设置开机自启
         sudo: true
-        run: "systemctl daemon-reload && systemctl enable --now rabbitmq-mwdeploy"
+        run: "systemctl daemon-reload && systemctl enable --now rabbitmq-server && systemctl restart rabbitmq-server"
       - type: wait
         name: 等待 AMQP 端口
         until: port
@@ -28,22 +28,34 @@ steps:
       - type: command
         name: 节点健康检查
         run: "/usr/local/bin/rabbitmqctl-mw -q node_health_check"
-        expect: {stdoutContains: "Health check passed"}
+        expect: {exitCode: 0}
 
   - id: enable-management
-    name: 确认管理插件已启用
+    name: 启用 RabbitMQ 插件
     check:
       type: command
-      run: "runuser -u {{ .params.serviceUser }} -- env HOME={{ dir .params.dataDir }} {{ .params.installDir }}/sbin/rabbitmq-plugins list -e 2>/dev/null | grep -q rabbitmq_management"
+      run: "for p in rabbitmq_management rabbitmq_prometheus rabbitmq_stomp rabbitmq_consistent_hash_exchange rabbitmq_delayed_message_exchange; do /usr/local/bin/rabbitmq-plugins-mw list -e 2>/dev/null | grep -q \"$p\" || exit 1; done && ss -lntp 2>/dev/null | grep -q ':{{ .cluster.ports.management }}\\b' && ss -lntp 2>/dev/null | grep -q ':{{ .cluster.ports.stomp }}\\b'"
     actions:
       - type: command
-        name: 启用 management 与 prometheus
+        name: 启用插件并重启 RabbitMQ
         sudo: true
-        run: "runuser -u {{ .params.serviceUser }} -- env HOME={{ dir .params.dataDir }} {{ .params.installDir }}/sbin/rabbitmq-plugins enable rabbitmq_management rabbitmq_prometheus"
+        run: "/usr/local/bin/rabbitmq-plugins-mw enable rabbitmq_management rabbitmq_prometheus rabbitmq_stomp rabbitmq_consistent_hash_exchange rabbitmq_delayed_message_exchange && systemctl restart rabbitmq-server"
+      - type: wait
+        name: 等待 AMQP 端口
+        until: port
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.amqp }}"}
+        interval: 3s
+        timeout: 120s
       - type: wait
         name: 等待管理端口
         until: port
         params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.management }}"}
+        interval: 3s
+        timeout: 120s
+      - type: wait
+        name: 等待 STOMP 端口
+        until: port
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.stomp }}"}
         interval: 3s
         timeout: 120s
 

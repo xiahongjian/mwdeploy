@@ -29,6 +29,11 @@ steps:
         name: 关闭 swap
         module: swap
         params: {enabled: false}
+      - type: command
+        name: 修正 RabbitMQ 目录属主
+        sudo: true
+        run: "chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ dir .params.dataDir | quote }} {{ .params.dataDir | quote }} {{ .params.logDir | quote }} {{ .params.configDir | quote }}"
+
       - type: baseline
         name: 文件句柄
         module: ulimit

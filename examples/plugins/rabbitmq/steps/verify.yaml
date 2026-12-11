@@ -13,7 +13,7 @@ steps:
       - type: command
         name: node_health_check
         run: "/usr/local/bin/rabbitmqctl-mw -q node_health_check"
-        expect: {stdoutContains: "Health check passed"}
+        expect: {exitCode: 0}
 
   - id: verify-management
     name: 校验管理插件
@@ -23,6 +23,14 @@ steps:
         name: 访问管理 API
         run: "curl -fsS -u {{ .params.adminUser }}:{{ .params.adminPassword | quote }} -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.management }}/api/overview"
         expect: {stdoutContains: "200"}
+
+  - id: verify-plugins
+    name: 校验插件已启用
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 management/prometheus/stomp/consistent_hash/delayed_message
+        run: "for p in rabbitmq_management rabbitmq_prometheus rabbitmq_stomp rabbitmq_consistent_hash_exchange rabbitmq_delayed_message_exchange; do /usr/local/bin/rabbitmq-plugins-mw list -e 2>/dev/null | grep -q \"$p\" || { echo \"$p 未启用\"; exit 1; }; done"
 
   - id: verify-cluster-size
     name: 校验集群规模

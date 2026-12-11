@@ -48,7 +48,7 @@
       "x-ui": {"group": "access", "order": 10}
     },
     "adminPassword": {
-      "type": "string", "title": "管理员密码", "minLength": 12, "maxLength": 128,
+      "type": "string", "title": "管理员密码", "maxLength": 128,
       "x-ui": {"group": "access", "order": 20, "widget": "password", "secret": true}
     },
     "vmMemoryHighWatermark": {

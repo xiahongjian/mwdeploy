@@ -8,11 +8,14 @@ Wants=network-online.target
 Type=notify
 User={{ .params.serviceUser }}
 Group={{ .params.serviceUser }}
+WorkingDirectory={{ dir $.params.dataDir }}
 Environment=HOME={{ dir $.params.dataDir }}
+Environment=ERL_CRASH_DUMP={{ $.params.logDir }}/erl_crash.dump
 Environment=RABBITMQ_MNESIA_BASE={{ $.params.dataDir }}
 Environment=RABBITMQ_LOG_BASE={{ $.params.logDir }}
 Environment=RABBITMQ_CONFIG_FILE={{ $.params.configDir }}/rabbitmq
 Environment=RABBITMQ_ENABLED_PLUGINS_FILE={{ $.params.configDir }}/enabled_plugins
+Environment=ELIXIR_ERL_OPTIONS=+fnu
 ExecStart={{ $.params.installDir }}/sbin/rabbitmq-server
 ExecStop=/usr/local/bin/rabbitmqctl-mw stop
 TimeoutStartSec=300

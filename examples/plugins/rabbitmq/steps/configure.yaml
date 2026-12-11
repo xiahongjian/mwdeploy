@@ -10,7 +10,7 @@ steps:
     name: 渲染 rabbitmq.conf
     check:
       type: command
-      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/rabbitmq.conf 2>/dev/null"
+      run: "grep -q '^# managed-by: mwdeploy' {{ .params.configDir }}/rabbitmq.conf 2>/dev/null && ! grep -q '^queue_master_locator' {{ .params.configDir }}/rabbitmq.conf 2>/dev/null && grep -q '^stomp.listeners.tcp.1' {{ .params.configDir }}/rabbitmq.conf 2>/dev/null"
     actions:
       - type: template
         src: templates/rabbitmq.conf.tmpl
@@ -23,7 +23,7 @@ steps:
     name: 启用管理插件
     check:
       type: command
-      run: "grep -q 'rabbitmq_management' {{ .params.configDir }}/enabled_plugins 2>/dev/null"
+      run: "grep -q 'rabbitmq_management' {{ .params.configDir }}/enabled_plugins 2>/dev/null && grep -q 'rabbitmq_stomp' {{ .params.configDir }}/enabled_plugins 2>/dev/null && grep -q 'rabbitmq_consistent_hash_exchange' {{ .params.configDir }}/enabled_plugins 2>/dev/null && grep -q 'rabbitmq_delayed_message_exchange' {{ .params.configDir }}/enabled_plugins 2>/dev/null"
     actions:
       - type: template
         src: templates/enabled_plugins.tmpl
@@ -50,7 +50,7 @@ steps:
     description: 统一以 rabbitmq 用户与正确 HOME 执行，避免 Cookie 读取失败
     check:
       type: command
-      run: "test -x /usr/local/bin/rabbitmqctl-mw"
+      run: "test -x /usr/local/bin/rabbitmqctl-mw && grep -q 'locale charmap' /usr/local/bin/rabbitmqctl-mw"
     actions:
       - type: template
         src: templates/rabbitmqctl-wrapper.tmpl
@@ -58,13 +58,26 @@ steps:
         mode: "0755"
         owner: "root:root"
 
+  - id: render-plugins-wrapper
+    name: 生成 rabbitmq-plugins 包装脚本
+    description: 固定 HOME、Cookie、enabled_plugins 路径与 UTF-8 locale
+    check:
+      type: command
+      run: "test -x /usr/local/bin/rabbitmq-plugins-mw && grep -q 'RABBITMQ_ENABLED_PLUGINS_FILE' /usr/local/bin/rabbitmq-plugins-mw && grep -q 'locale charmap' /usr/local/bin/rabbitmq-plugins-mw"
+    actions:
+      - type: template
+        src: templates/rabbitmq-plugins-wrapper.tmpl
+        dst: "/usr/local/bin/rabbitmq-plugins-mw"
+        mode: "0755"
+        owner: "root:root"
+
   - id: render-service
     name: 生成 systemd 单元
     check:
       type: command
-      run: "test -f /etc/systemd/system/rabbitmq-mwdeploy.service"
+      run: "test -f /etc/systemd/system/rabbitmq-server.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/rabbitmq-server.service && grep -q '^WorkingDirectory=' /etc/systemd/system/rabbitmq-server.service && grep -q 'ELIXIR_ERL_OPTIONS=+fnu' /etc/systemd/system/rabbitmq-server.service"
     actions:
       - type: template
         src: templates/rabbitmq.service.tmpl
-        dst: "/etc/systemd/system/rabbitmq-mwdeploy.service"
+        dst: "/etc/systemd/system/rabbitmq-server.service"
         mode: "0644"
