@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: verify-version
+    name: 校验 Logstash 版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: logstash --version
+        run: "{{ .params.installDir | quote }}/bin/logstash --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: verify-api
+    name: 校验 Logstash API
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 读取 API 版本
+        run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.api }}/ | tr -d ' ' | grep -o '\"version\":\"[^\"]*\"'"
+        expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: verify-input-ports
+    name: 校验输入端口监听
+    alwaysRun: true
+    actions:
+      - type: wait
+        name: 等待 MCS 端口
+        until: port
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.mcs }}"}
+        interval: 2s
+        timeout: 60s
+      - type: wait
+        name: 等待 OCS 端口
+        until: port
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.ocs }}"}
+        interval: 2s
+        timeout: 60s
+
+  - id: verify-service
+    name: 校验服务状态
+    alwaysRun: true
+    actions:
+      - type: command
+        name: systemctl is-active
+        run: "systemctl is-active logstash"
+        expect: {stdoutContains: active}

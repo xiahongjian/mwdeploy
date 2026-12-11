@@ -1,0 +1,71 @@
+# managed-by: mwdeploy
+# Elasticsearch hosts: {{ .params.esHosts }}
+input {
+	tcp {
+		mode => "server"
+		host =>"0.0.0.0"
+		port => 5602
+		codec =>  json_lines
+		tcp_keep_alive => true
+    tags => ["mcs"]
+	}
+	tcp {
+		mode => "server"
+		host =>"0.0.0.0"
+		port => 5603
+		codec =>  json_lines
+		tcp_keep_alive => true
+    tags => ["ocs"]
+	}
+}
+
+filter{
+  if "mcs" in [tags] {
+  	ruby {
+      code => "event.set('timestamp', event.get('@timestamp').time.localtime + 8*60*60)"
+  	}
+  	ruby {
+  		code => "event.set('@timestamp',event.get('timestamp'))"
+  	}
+  	mutate {
+  		remove_field => ["timestamp"]
+  	}
+  }
+}
+
+output {
+  if "mcs" in [tags] {
+    #stdout { codec=> rubydebug } 
+    if [logIndex] {
+  	  elasticsearch {
+        document_type => "_doc"
+    		hosts => [{{ range $i, $h := splitList "," $.params.esHosts }}{{ if $i }}, {{ end }}"{{ $h | trim }}"{{ end }}]
+    		action=>"index"  
+    		index =>  "%{logIndex}-%{+YYYYMMww}"
+    		template_name => "%{logIndex}_template"
+    		manage_template => false
+  	  }
+    }
+    
+    if ![logIndex] {
+  	  elasticsearch {
+        document_type => "_doc"
+    		hosts => [{{ range $i, $h := splitList "," $.params.esHosts }}{{ if $i }}, {{ end }}"{{ $h | trim }}"{{ end }}]
+    		action=>"index"  
+    		index =>  "mcs_common_log-%{+YYYYMMww}"
+  	  }
+    }
+  }
+  
+  if [logIndex] and "ocs" in [tags] {
+    #stdout { codec=> rubydebug } 
+	  elasticsearch {
+  		document_type => "_doc"
+  		hosts => [{{ range $i, $h := splitList "," $.params.esHosts }}{{ if $i }}, {{ end }}"{{ $h | trim }}"{{ end }}]
+  		action=>"index"  
+  		index =>  "%{logIndex}-%{+YYYYMMww}"
+  		template_name => "%{logIndex}_template"
+  		manage_template => false
+	  }
+  }
+}

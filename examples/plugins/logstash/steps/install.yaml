@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 900s
+
+steps:
+  - id: upload-artifact
+    name: 分发 Logstash 安装包
+    timeout: 900s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/{{ .software.fileName }}"
+    actions:
+      - type: upload
+        name: 分发 Logstash tarball
+        src: "{{ .software.artifactPath }}"
+        dst: "/tmp/mwdeploy/{{ .software.fileName }}"
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:{{ .software.sha256 }}"
+        sudo: true
+        createDirs: true
+
+  - id: extract-install
+    name: 解压安装 Logstash
+    timeout: 600s
+    check:
+      type: command
+      run: "test -x {{ .params.installDir | quote }}/bin/logstash && {{ .params.installDir | quote }}/bin/logstash --version 2>&1 | grep -q '{{ .software.version }}'"
+    actions:
+      - type: command
+        name: 解压到安装目录
+        sudo: true
+        timeout: 600s
+        run: "PKG=/tmp/mwdeploy/{{ .software.fileName }}; if tar -tzf \"$PKG\" >/dev/null 2>&1; then tar -xzf \"$PKG\" -C {{ .params.installDir | quote }} --strip-components=1; else tar -xf \"$PKG\" -C {{ .params.installDir | quote }} --strip-components=1; fi && chown -R root:root {{ .params.installDir | quote }} && chmod -R a+rX {{ .params.installDir | quote }}"
+    verify:
+      - type: command
+        name: 校验版本
+        run: "{{ .params.installDir | quote }}/bin/logstash --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}
+
+  - id: link-command
+    name: 创建全局命令软链
+    check:
+      type: command
+      run: "test -L /usr/local/bin/logstash && readlink -f /usr/local/bin/logstash | grep -q '{{ .params.installDir }}/bin/logstash'"
+    actions:
+      - type: command
+        name: 链接 logstash
+        sudo: true
+        run: "ln -sfn {{ .params.installDir | quote }}/bin/logstash /usr/local/bin/logstash"

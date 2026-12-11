@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=../schema/manifest.schema.json
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: logstash
+  version: 1.0.0
+  displayName: Logstash
+  category: other
+  description: 日志采集与转发，读取 TCP JSON 日志并写入 Elasticsearch
+  vendor: Elastic
+  homepage: https://www.elastic.co/logstash
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [log, pipeline, elastic]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["7", "8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64]
+  minMemoryMB: 2048
+  minDiskGB: 10
+  requiresPackages: [tar]
+
+software:
+  - version: "6.8.12"
+    default: true
+    source:
+      type: file
+      # 官方地址：https://artifacts.elastic.co/downloads/logstash/logstash-6.8.12.tar.gz
+      url: "https://artifacts.elastic.co/downloads/logstash/logstash-6.8.12.tar.gz"
+      file: "files/logstash-6.8.12.tar.gz"
+      sha256: "04b8ef41ca07ace6f4bcdffdcde3c7f27f5f7fcb36139f1638ccac978a652c2f"
+    install:
+      type: tarball
+      stripComponents: 1
+      build: {enabled: false}
+
+topologies:
+  - name: standalone
+    displayName: 单机 / 多节点
+    description: 每台主机独立运行一个 Logstash 实例，监听 MCS/OCS TCP 输入并写入 Elasticsearch
+    nodeRange: {min: 1, max: 64}
+    roles:
+      server:
+        displayName: 服务节点
+        min: 1
+        max: 64
+        primary: true
+    ports:
+      - {name: mcs, port: 5602, protocol: tcp, scope: perNode}
+      - {name: ocs, port: 5603, protocol: tcp, scope: perNode}
+      - {name: api, port: 9600, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: runtime, title: 运行参数}
+    - {key: pipeline, title: 管道参数}
+
+health:
+  - id: logstash-api
+    name: Logstash API 可访问
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.api }}/ | tr -d ' ' | grep -o '\"version\":\"[^\"]*\"'"
+      expect: {stdoutContains: "6.8.12"}

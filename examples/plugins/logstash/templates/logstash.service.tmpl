@@ -1,0 +1,25 @@
+# managed-by: mwdeploy
+[Unit]
+Description=Logstash ({{ $.cluster.name }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ .params.serviceUser }}
+Group={{ .params.serviceUser }}
+WorkingDirectory={{ $.params.installDir }}
+{{- if .params.javaHome }}
+Environment=JAVA_HOME={{ .params.javaHome }}
+{{- end }}
+Environment=LS_JAVA_OPTS=-Djava.io.tmpdir={{ dir $.params.dataDir }}/tmp
+ExecStart={{ $.params.installDir }}/bin/logstash --path.settings {{ $.params.configDir }}
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=120
+LimitNOFILE=65535
+LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target

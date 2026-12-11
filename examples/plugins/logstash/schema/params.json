@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "dataDir", "configDir", "esHosts"],
+  "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "logstash",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 10,
+               "help": "该用户不存在时自动创建"}
+    },
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/logstash",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "dataDir": {
+      "type": "string", "title": "数据目录", "default": "/var/opt/logstash/data",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path",
+               "help": "持久化队列与运行数据目录"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/logstash",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path"}
+    },
+    "logDir": {
+      "type": "string", "title": "日志目录", "default": "/var/opt/logstash/log",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 50, "widget": "path"}
+    },
+    "esHosts": {
+      "type": "string", "title": "Elasticsearch 地址", "default": "http://127.0.0.1:9200",
+      "minLength": 1,
+      "x-ui": {"group": "basic", "order": 60,
+               "help": "支持多个地址，用英文逗号分隔，例如 http://es1:9200,http://es2:9200"}
+    },
+    "javaHome": {
+      "type": "string", "title": "JAVA_HOME", "default": "",
+      "pattern": "^$|^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "runtime", "order": 10, "widget": "path",
+               "help": "留空则使用系统 PATH 中的 java；Logstash 6.8 需要 Java 8 或 11"}
+    },
+    "heapSize": {
+      "type": "string", "title": "JVM 堆大小", "default": "1g",
+      "pattern": "^[0-9]+[mg]$",
+      "x-ui": {"group": "runtime", "order": 20,
+               "help": "建议不超过物理内存 50%，例如 1g、2g"}
+    },
+    "pipelineWorkers": {
+      "type": "integer", "title": "Pipeline workers", "default": 2,
+      "minimum": 1, "maximum": 64,
+      "x-ui": {"group": "pipeline", "order": 10,
+               "help": "并行执行 filter/output 的 worker 数"}
+    },
+    "pipelineBatchSize": {
+      "type": "integer", "title": "Pipeline batch size", "default": 125,
+      "minimum": 1, "maximum": 10000,
+      "x-ui": {"group": "pipeline", "order": 20}
+    },
+    "queueType": {
+      "type": "string", "title": "队列类型", "default": "persisted",
+      "enum": ["persisted", "memory"],
+      "x-ui": {"group": "pipeline", "order": 30, "widget": "select",
+               "help": "persisted 可在重启时保留未处理事件"}
+    },
+    "logLevel": {
+      "type": "string", "title": "日志级别", "default": "info",
+      "enum": ["info", "debug", "warn", "error"],
+      "x-ui": {"group": "pipeline", "order": 40, "widget": "select"}
+    }
+  }
+}

@@ -1,0 +1,6 @@
+# managed-by: mwdeploy
+- pipeline.id: main
+  path.config: "{{ .params.configDir }}/logstash.conf"
+  pipeline.workers: {{ .params.pipelineWorkers }}
+  pipeline.batch.size: {{ .params.pipelineBatchSize }}
+  queue.type: {{ .params.queueType }}

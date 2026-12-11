@@ -1,0 +1,16 @@
+# managed-by: mwdeploy
+node.name: {{ $.node.hostname }}
+path.data: {{ $.params.dataDir }}
+path.logs: {{ $.params.logDir }}
+config.reload.automatic: false
+pipeline.workers: {{ $.params.pipelineWorkers }}
+pipeline.batch.size: {{ $.params.pipelineBatchSize }}
+pipeline.batch.delay: 50
+queue.type: {{ $.params.queueType }}
+{{- if eq $.params.queueType "persisted" }}
+queue.max_bytes: 1gb
+queue.checkpoint.writes: 1024
+{{- end }}
+http.host: 127.0.0.1
+http.port: {{ $.cluster.ports.api }}
+log.level: {{ $.params.logLevel }}

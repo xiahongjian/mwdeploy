@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: cluster
+
+defaults:
+  scope: {targets: all, order: parallel}
+  timeout: 60s
+
+steps:
+  - id: noop-cluster
+    name: Logstash 节点独立运行
+    alwaysRun: true
+    actions:
+      - type: command
+        name: noop
+        run: "echo 'Logstash 节点独立运行，无集群选主/成员编排'"

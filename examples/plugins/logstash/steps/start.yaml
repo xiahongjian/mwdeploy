@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: start
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 720s
+
+steps:
+  - id: reload-systemd
+    name: 重载 systemd 单元
+    alwaysRun: true
+    actions:
+      - type: command
+        sudo: true
+        run: "systemctl daemon-reload"
+
+  - id: start-logstash
+    name: 启动 Logstash
+    timeout: 720s
+    retry: {times: 2, interval: 10s}
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl enable --now logstash >/dev/null 2>&1 || true; systemctl restart logstash"
+      - type: wait
+        name: 等待 Logstash API
+        until: command
+        params:
+          run: "curl -fsS http://127.0.0.1:{{ .cluster.ports.api }}/ >/dev/null"
+          expect: {exitCode: 0}
+        interval: 3s
+        timeout: 600s
+    verify:
+      - type: command
+        name: 校验服务状态
+        run: "systemctl is-active logstash"
+        expect: {stdoutContains: active}
