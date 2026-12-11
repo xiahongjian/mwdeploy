@@ -72,7 +72,7 @@ params:
 
 ## 内核参数模板（sysctl profile）
 
-`sysctlProfile` 决定写入 `/etc/sysctl.d/99-mwdeploy.conf` 的基础键值；`maxMapCount`、`swappiness` 两个参数会**覆盖**同名的键（不会重复写入）。
+`sysctlProfile` 决定本插件贡献的基础键值；`maxMapCount`、`swappiness` 两个参数会覆盖本插件贡献中的同名键。最终 `/etc/sysctl.d/99-mwdeploy.conf` 由平台合并各插件贡献生成，os-baseline 默认优先级最高（100），不会被普通中间件插件的 profile 覆盖。
 
 ### common（通用）
 
