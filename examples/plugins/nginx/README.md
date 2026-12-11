@@ -11,7 +11,7 @@
 
 ## 实现要点
 
-1. **源码编译**：`--with-http_ssl_module --with-http_v2_module --with-http_stub_status_module`，依赖 `pcre2-devel`、`zlib-devel`、`openssl-devel`。
+1. **源码编译**：`--with-http_ssl_module --with-http_v2_module --with-http_stub_status_module --with-stream`，依赖 `pcre2-devel`、`zlib-devel`、`openssl-devel`。安装后会通过 `nginx -V` 校验 `--with-stream` 已启用。
 2. **健康检查**：`/healthz` 返回 200，供 Keepalived `vrrp_script` 与本平台 `health` 共同使用。
 3. **VIP 校验**：`cluster-ha` 阶段等待主节点持有 VIP（`ip -o addr show`），并确认备节点未持有，随后通过 VIP 发起真实请求。
 4. **防脑裂**：`nopreempt` + `weight -30`，主节点回切需人工介入，避免抖动。

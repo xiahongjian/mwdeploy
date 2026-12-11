@@ -30,7 +30,7 @@ steps:
     actions:
       - type: command
         name: 检查 systemd 状态
-        run: "systemctl is-enabled nginx-mwdeploy && systemctl is-active nginx-mwdeploy"
+        run: "systemctl is-enabled nginx && systemctl is-active nginx"
         expect: {stdoutContains: active}
 
   - id: verify-vip

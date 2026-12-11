@@ -8,8 +8,8 @@ ARTIFACT="$2"
 
 echo "[mwdeploy] install nginx to ${INSTALL_DIR}"
 
-if [[ -x "${INSTALL_DIR}/sbin/nginx" ]]; then
-    echo "[mwdeploy] nginx already present, skip"
+if [[ -x "${INSTALL_DIR}/sbin/nginx" ]] && "${INSTALL_DIR}/sbin/nginx" -V 2>&1 | grep -q -- '--with-stream'; then
+    echo "[mwdeploy] nginx with stream module already present, skip"
     exit 0
 fi
 
@@ -29,6 +29,7 @@ cd "${WORK_DIR}"
     --with-http_realip_module \
     --with-http_stub_status_module \
     --with-http_gzip_static_module \
+    --with-stream \
     --with-threads \
     --with-file-aio
 

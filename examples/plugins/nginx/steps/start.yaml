@@ -11,12 +11,12 @@ steps:
     retry: {times: 2, interval: 3s}
     check:
       type: command
-      run: "systemctl is-active --quiet nginx-mwdeploy"
+      run: "systemctl is-active --quiet nginx"
     actions:
       - type: command
         name: 启动并设置开机自启
         sudo: true
-        run: "systemctl daemon-reload && systemctl enable --now nginx-mwdeploy"
+        run: "systemctl daemon-reload && systemctl enable --now nginx"
       - type: wait
         name: 等待 HTTP 端口
         until: port
@@ -25,7 +25,7 @@ steps:
         timeout: 60s
     verify:
       - type: command
-        run: "systemctl is-active nginx-mwdeploy"
+        run: "systemctl is-active nginx"
         expect: {stdoutContains: active}
 
   - id: start-keepalived

@@ -46,7 +46,7 @@ steps:
     retry: {times: 0}
     check:
       type: command
-      run: "test -x {{ .params.installDir }}/sbin/nginx && {{ .params.installDir }}/sbin/nginx -v 2>&1 | grep -q 'nginx/{{ .software.version }}'"
+      run: "test -x {{ .params.installDir }}/sbin/nginx && {{ .params.installDir }}/sbin/nginx -v 2>&1 | grep -q 'nginx/{{ .software.version }}' && {{ .params.installDir }}/sbin/nginx -V 2>&1 | grep -q -- '--with-stream'"
     actions:
       - type: script
         src: scripts/install-nginx.sh
@@ -61,6 +61,10 @@ steps:
         name: 校验版本
         run: "{{ .params.installDir }}/sbin/nginx -v 2>&1"
         expect: {stdoutContains: "{{ .software.version }}"}
+      - type: command
+        name: 校验 stream 模块
+        run: "{{ .params.installDir }}/sbin/nginx -V 2>&1"
+        expect: {stdoutContains: "--with-stream"}
 
   - id: install-keepalived
     name: 安装 Keepalived

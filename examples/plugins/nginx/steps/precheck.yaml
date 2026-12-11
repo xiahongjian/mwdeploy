@@ -55,3 +55,23 @@ steps:
       - type: assert
         expr: "result.stdout == ''"
         message: "VIP {{ .params.vip }} 已被占用，请更换"
+
+  - id: check-service-conflict
+    name: 检查同名 systemd 服务
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 nginx.service
+        run: 'if systemctl cat nginx.service >/dev/null 2>&1 && ! systemctl cat nginx.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 nginx.service，请先停止并移除该服务"; exit 1; fi'
+      - type: command
+        name: 检查旧版 nginx-mwdeploy.service
+        run: 'if systemctl cat nginx-mwdeploy.service >/dev/null 2>&1; then echo "检测到旧服务 nginx-mwdeploy.service，请先执行 systemctl disable --now nginx-mwdeploy && rm -f /etc/systemd/system/nginx-mwdeploy.service"; exit 1; fi'
+
+  - id: check-keepalived-conflict
+    name: 检查 keepalived 服务占用
+    when: "cluster.topology == 'ha'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 keepalived.service
+        run: 'if systemctl is-active --quiet keepalived 2>/dev/null && { [ ! -f /etc/keepalived/keepalived.conf ] || ! grep -q "managed-by: mwdeploy" /etc/keepalived/keepalived.conf; }; then echo "keepalived 已在运行且配置非 mwdeploy 管理，请先停止并备份现有配置"; exit 1; fi'

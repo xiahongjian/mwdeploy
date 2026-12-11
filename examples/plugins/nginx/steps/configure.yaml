@@ -28,11 +28,11 @@ steps:
     name: 生成 nginx systemd 单元
     check:
       type: command
-      run: "test -f /etc/systemd/system/nginx-mwdeploy.service"
+      run: "test -f /etc/systemd/system/nginx.service"
     actions:
       - type: template
         src: templates/nginx.service.tmpl
-        dst: "/etc/systemd/system/nginx-mwdeploy.service"
+        dst: "/etc/systemd/system/nginx.service"
         mode: "0644"
 
   - id: render-keepalived-conf
