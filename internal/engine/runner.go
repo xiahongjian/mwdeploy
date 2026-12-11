@@ -138,14 +138,23 @@ type resumeSpec struct {
 
 // Run 同步执行任务。
 func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params map[string]any) error {
+	if ctx.Err() != nil {
+		r.finish(ctx, task, store.TaskStatusCanceled, "", "任务已取消")
+		return ctx.Err()
+	}
 	now := time.Now().UTC()
 	task.Status = store.TaskStatusRunning
 	task.StartedAt = &now
 	task.Phase = ""
-	if err := r.store.Tasks.Update(ctx, task); err != nil {
+	pctx, pcancel := persistenceContext(ctx)
+	err := r.store.Tasks.Update(pctx, task)
+	if err == nil {
+		r.sink.TaskChanged(pctx, task)
+	}
+	pcancel()
+	if err != nil {
 		return err
 	}
-	r.sink.TaskChanged(ctx, task)
 
 	var resume *resumeSpec
 	if task.ResumeFromJSON != "" {
@@ -157,7 +166,15 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 
 	execs, err := r.prepareSteps(ctx, task, plan)
 	if err != nil {
-		r.finish(ctx, task, store.TaskStatusFailed, "internal_error", err.Error())
+		status := store.TaskStatusFailed
+		code := "internal_error"
+		message := err.Error()
+		if errors.Is(err, context.Canceled) || ctx.Err() != nil {
+			status = store.TaskStatusCanceled
+			code = ""
+			message = "任务已取消"
+		}
+		r.finish(ctx, task, status, code, message)
 		return err
 	}
 
@@ -232,9 +249,17 @@ func (r *Runner) finish(ctx context.Context, task *store.Task, status, code, mes
 	if status == store.TaskStatusSucceeded {
 		task.Progress = 100
 	}
-	_ = r.store.Tasks.Update(ctx, task)
-	r.sink.TaskChanged(ctx, task)
-	r.syncClusterStatus(ctx, task)
+	// 取消任务时 ctx 已经 canceled，直接写库会失败并导致任务停在 canceling。
+	// 终态落库使用脱离取消信号的短超时上下文。
+	pctx, cancel := persistenceContext(ctx)
+	defer cancel()
+	_ = r.store.Tasks.Update(pctx, task)
+	r.sink.TaskChanged(pctx, task)
+	r.syncClusterStatus(pctx, task)
+}
+
+func persistenceContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 }
 
 // syncClusterStatus 把任务结果回写到实例状态，
@@ -540,7 +565,7 @@ func (r *Runner) runStepOnTarget(ctx context.Context, task *store.Task, plan *Pl
 			r.sink.StepChanged(ctx, rec)
 		}
 
-		lastErr = r.executeAttempt(ctx, env, sp, rec, logf)
+		lastErr = r.executeAttempt(ctx, env, sp, rec, task.Force, logf)
 		if lastErr == nil {
 			break
 		}
@@ -569,17 +594,19 @@ func (r *Runner) runStepOnTarget(ctx context.Context, task *store.Task, plan *Pl
 		rec.ErrorCode = errorCodeOf(lastErr)
 		rec.ErrorMessage = truncate(lastErr.Error(), 1000)
 	}
-	_ = r.store.Tasks.UpdateStep(ctx, rec)
-	r.sink.StepChanged(ctx, rec)
+	pctx, cancel := persistenceContext(ctx)
+	defer cancel()
+	_ = r.store.Tasks.UpdateStep(pctx, rec)
+	r.sink.StepChanged(pctx, rec)
 	return lastErr
 }
 
 func (r *Runner) executeAttempt(ctx context.Context, env *ExecEnvironment, sp StepPlan,
-	rec *store.StepExecution, logf func(level, line string)) error {
+	rec *store.StepExecution, force bool, logf func(level, line string)) error {
 	runner := NewActionRunner(env)
 
 	// 幂等探测
-	if !sp.AlwaysRun && sp.Check != nil {
+	if !force && !sp.AlwaysRun && sp.Check != nil {
 		checkCmd := *sp.Check
 		if err := runner.RunAction(ctx, &checkCmd, true); err == nil {
 			SetResult(env.Vars, executor.Result{ExitCode: 0})
@@ -588,6 +615,9 @@ func (r *Runner) executeAttempt(ctx context.Context, env *ExecEnvironment, sp St
 			logf("info", "检查通过，该步骤已完成，跳过")
 			return nil
 		}
+	}
+	if force && sp.Check != nil && !sp.AlwaysRun {
+		logf("warn", "强制重新部署：忽略幂等检查，重新执行该步骤")
 	}
 
 	logf("info", fmt.Sprintf("开始执行: %s", sp.Name))
@@ -615,8 +645,10 @@ func (r *Runner) failStep(ctx context.Context, rec *store.StepExecution, code, m
 	rec.ErrorCode = code
 	rec.ErrorMessage = truncate(msg, 1000)
 	rec.FinishedAt = &now
-	_ = r.store.Tasks.UpdateStep(ctx, rec)
-	r.sink.StepChanged(ctx, rec)
+	pctx, cancel := persistenceContext(ctx)
+	defer cancel()
+	_ = r.store.Tasks.UpdateStep(pctx, rec)
+	r.sink.StepChanged(pctx, rec)
 	logf("error", msg)
 }
 

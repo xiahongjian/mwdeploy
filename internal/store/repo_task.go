@@ -154,6 +154,20 @@ func (r *TaskRepo) UpdateStep(ctx context.Context, s *StepExecution) error {
 	return r.db.WithContext(ctx).Save(s).Error
 }
 
+// CancelUnfinishedSteps 把任务下未完成的步骤标记为已取消。
+func (r *TaskRepo) CancelUnfinishedSteps(ctx context.Context, taskID uint64) error {
+	now := time.Now().UTC()
+	return r.db.WithContext(ctx).Model(&StepExecution{}).
+		Where("task_id = ? AND status IN ?", taskID,
+			[]string{StepStatusPending, StepStatusRunning, StepStatusRetrying}).
+		Updates(map[string]any{
+			"status":        StepStatusCanceled,
+			"error_code":    "canceled",
+			"error_message": "任务已取消",
+			"finished_at":   &now,
+		}).Error
+}
+
 func (r *TaskRepo) ListSteps(ctx context.Context, taskID uint64) ([]StepExecution, error) {
 	var items []StepExecution
 	err := r.db.WithContext(ctx).Where("task_id = ?", taskID).

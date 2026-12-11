@@ -214,7 +214,7 @@ mysql -h10.0.0.21 -P6447 -uroot -p -e "SELECT @@port, @@read_only"   # 期望 re
 | `Group Replication join failed` + 端口错误 | `grLocal` 端口被占 / 防火墙 | `ss -lntp \| grep 33061`；GR 错误日志 | 放行 33061；确认 `group_replication_local_address` |
 | 节点 `MEMBER_STATE=ERROR` | 网络分区 / 时间不同步 | `performance_schema.replication_group_member_stats` | `cluster.rejoinInstance()`；校准 chrony |
 | 全员重启后集群不存在 | `start_on_boot=OFF` 且未引导 | `cluster status` 报错 | `dba.rebootClusterFromCompleteOutage()`（人工） |
-| Router 启动失败 | `mysqlrouter.conf` 端口占用 / 用户权限 | `journalctl -u mysqlrouter-mwdeploy` | 检查 6446/6447；确认 `/opt/mysqlrouter` 属主 |
+| Router 启动失败 | `mysqlrouter.conf` 端口占用 / 用户权限 | `journalctl -u mysqlrouter` | 检查 6446/6447；确认 `/opt/mysqlrouter` 属主 |
 | `clone` 恢复超时 | 数据量大 / 磁盘不足 | addInstance 输出 `Clone donor` 进度 | 放宽 `timeout`；确保目标盘空间 ≥ 源库 |
 | 应用写入失败 `READ_ONLY` | 主节点切换后 Router 未刷新 | Router 日志 `metadata refresh` | 等 5–10s；检查 Router 到集群连通性 |
 
@@ -222,7 +222,7 @@ mysql -h10.0.0.21 -P6447 -uroot -p -e "SELECT @@port, @@read_only"   # 期望 re
 
 ```bash
 # 1. 停止服务
-systemctl disable --now mysqlrouter-mwdeploy mysqld-mwdeploy
+systemctl disable --now mysqlrouter mysqld
 
 # 2. 解散集群（在存活节点执行）
 mysqlsh --uri root@10.0.0.21:3306 --js -- dba.dropMetadataSchema({force: true})
@@ -249,7 +249,7 @@ ls /etc/opt/mysql/my.cnf.bak.*    # 模板落盘前的备份
 | 防抖 | `nopreempt` + `weight -30`，主节点恢复后不自动抢回，避免 VIP 反复漂移 |
 | 健康脚本 | `vrrp_script` 调 `/healthz`，`fall 3` / `rise 2`，避免瞬时抖动触发切换 |
 | 常见问题 | `virtual_router_id` 冲突导致双主（同网段多套集群必须区分）；`auth_pass` 仅前 8 位有效 |
-| 验证 | `curl http://<vip>/healthz` → 200；`systemctl stop nginx-mwdeploy` 后 5–10s VIP 漂移 |
+| 验证 | `curl http://<vip>/healthz` → 200；`systemctl stop nginx` 后 5–10s VIP 漂移 |
 
 ### 4.2 RabbitMQ 集群
 
@@ -283,7 +283,7 @@ ls /etc/opt/mysql/my.cnf.bak.*    # 模板落盘前的备份
 ```text
 1. 任务详情 → 失败阶段（红色时间线）
 2. 阶段 → 失败步骤 + 失败主机（步骤表按 status 过滤）
-3. 步骤 → 展开行看 exitCode / stderr 尾部 / 尝试次数
+3. 步骤 → 展开行看 stderr 尾部 / 错误信息 / 尝试次数
 4. 仍不明确 → 下载诊断包（plan + facts 摘要 + 全部命令）
 5. 复现 → 用「任务 → 命令清单」找到实际执行的命令，手工在目标机执行
 ```

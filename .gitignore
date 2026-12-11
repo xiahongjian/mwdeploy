@@ -33,3 +33,9 @@ master.key
 # 中间件安装包不入库（体积大，manifest 含 sha256 与下载地址）
 examples/plugins/*/files/*.tar.gz
 examples/plugins/*/files/*.tar.xz
+examples/plugins/*/files/*.rpm
+examples/plugins/*/files/*.zip
+examples/plugins/*/files/*.ez
+examples/plugins/*/files/*.deb
+examples/plugins/*/files/*.jar
+examples/plugins/*/files/*.sha256sum.txt

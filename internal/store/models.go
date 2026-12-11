@@ -135,6 +135,7 @@ type Task struct {
 	Status          string     `gorm:"size:16;index:idx_tasks_status" json:"status"`
 	Phase           string     `gorm:"size:16" json:"phase"`
 	Progress        int        `gorm:"default:0" json:"progress"`
+	Force           bool       `gorm:"default:false" json:"force"`
 	PlanSnapshot    []byte     `gorm:"type:blob" json:"-"`
 	ContextSnapshot []byte     `gorm:"type:blob" json:"-"`
 	ParentTaskID    uint64     `json:"parentTaskId"`

@@ -190,6 +190,7 @@ export interface Task {
   status: TaskStatus
   phase?: string
   progress: number
+  force?: boolean
   errorCode?: string
   errorMessage?: string
   parentTaskId?: number

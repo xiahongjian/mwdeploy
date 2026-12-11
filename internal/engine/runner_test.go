@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/mwdeploy/mwdeploy/internal/config"
 	"github.com/mwdeploy/mwdeploy/internal/executor"
@@ -269,6 +270,95 @@ func TestRunnerIdempotentSecondRun(t *testing.T) {
 	rec := h.findStep(t, second.ID, "install-pkg")
 	if rec.Status != store.StepStatusSkipped || rec.SkipReason != "already_done" {
 		t.Fatalf("二次执行应命中幂等跳过，实际 status=%s reason=%s", rec.Status, rec.SkipReason)
+	}
+}
+
+// TestRunnerForceIgnoresIdempotentCheck 验证 force=true 时不执行 check，直接重新执行步骤。
+func TestRunnerCancelPersistsCanceledState(t *testing.T) {
+	h := newHarness(t)
+	plan := h.plan(PhasePlan{Name: "install", Steps: []StepPlan{{
+		Phase:   "install",
+		StepID:  "slow-step",
+		Name:    "slow-step",
+		Targets: []int{0},
+		Order:   "serial",
+		Check:   &plugin.Action{Type: "command", Run: "test -f /tmp/never"},
+		Actions: []plugin.Action{{Type: "sleep", Duration: "5s"}},
+	}}})
+
+	task := h.newTask(t, "")
+	h.runner.Start(h.ctx, task, plan, nil)
+
+	deadline := time.Now().Add(2 * time.Second)
+	running := false
+	for time.Now().Before(deadline) {
+		current, err := h.st.Tasks.Get(h.ctx, task.ID)
+		if err != nil {
+			t.Fatalf("读取任务失败: %v", err)
+		}
+		steps, err := h.st.Tasks.ListSteps(h.ctx, task.ID)
+		if err != nil {
+			t.Fatalf("读取步骤失败: %v", err)
+		}
+		for _, step := range steps {
+			if step.StepID == "slow-step" && step.Status == store.StepStatusRunning {
+				running = true
+			}
+		}
+		if current.Status == store.TaskStatusRunning && running && h.runner.IsRunning(task.ID) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !running {
+		t.Fatal("任务未进入运行状态")
+	}
+	if !h.runner.Cancel(task.ID) {
+		t.Fatal("取消任务失败")
+	}
+
+	deadline = time.Now().Add(3 * time.Second)
+	var got *store.Task
+	for time.Now().Before(deadline) {
+		var err error
+		got, err = h.st.Tasks.Get(h.ctx, task.ID)
+		if err != nil {
+			t.Fatalf("读取任务失败: %v", err)
+		}
+		if got.Status == store.TaskStatusCanceled {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got == nil || got.Status != store.TaskStatusCanceled {
+		t.Fatalf("任务应落库为 canceled，实际 %v", got)
+	}
+	rec := h.findStep(t, task.ID, "slow-step")
+	if rec.Status != store.StepStatusCanceled {
+		t.Fatalf("步骤应落库为 canceled，实际 %s", rec.Status)
+	}
+}
+
+func TestRunnerForceIgnoresIdempotentCheck(t *testing.T) {
+	h := newHarness(t)
+	plan := h.plan(PhasePlan{Name: "install", Steps: []StepPlan{cmdStep("install", "install-pkg", "install-pkg --now")}})
+
+	first := h.newTask(t, "")
+	if err := h.runner.Run(h.ctx, first, plan, nil); err != nil {
+		t.Fatalf("首次执行失败: %v", err)
+	}
+
+	second := h.newTask(t, "")
+	second.Force = true
+	if err := h.st.Tasks.Update(h.ctx, second); err != nil {
+		t.Fatalf("更新任务失败: %v", err)
+	}
+	if err := h.runner.Run(h.ctx, second, plan, nil); err != nil {
+		t.Fatalf("强制执行失败: %v", err)
+	}
+	rec := h.findStep(t, second.ID, "install-pkg")
+	if rec.Status != store.StepStatusSucceeded {
+		t.Fatalf("force=true 应重新执行并成功，实际 status=%s reason=%s", rec.Status, rec.SkipReason)
 	}
 }
 

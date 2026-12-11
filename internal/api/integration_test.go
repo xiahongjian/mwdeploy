@@ -195,6 +195,7 @@ type deployCase struct {
 	topology         string
 	nodes            int
 	network          string
+	softwareVersion  string
 	params           func() map[string]any
 	verifyIdempotent bool
 }
@@ -279,6 +280,96 @@ var deployCases = []deployCase{
 			}
 		},
 	},
+	{
+		name: "openjdk-standalone", plugin: "openjdk", topology: "standalone", nodes: 2, network: "10.21.10.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":   "/opt/openjdk",
+				"configDir":    "/etc/opt/openjdk",
+				"linkCommands": true,
+			}
+		},
+	},
+	{
+		name: "elasticsearch-6-standalone", plugin: "elasticsearch", topology: "standalone", nodes: 1,
+		network: "10.21.11.", softwareVersion: "6.8.12",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":    "/opt/elasticsearch",
+				"esClusterName": "it-es6-standalone",
+				"heapSize":      "1g",
+				"nodeRoles":     "master,data,ingest",
+			}
+		},
+	},
+	{
+		name: "mysql-8-standalone", plugin: "mysql", topology: "standalone", nodes: 1,
+		network: "10.21.12.", softwareVersion: "8.0.42",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":   "/opt/mysql",
+				"dataDir":      "/var/opt/mysql/data",
+				"rootPassword": "123456",
+			}
+		},
+	},
+	{
+		name: "logstash-standalone", plugin: "logstash", topology: "standalone", nodes: 1,
+		network: "10.21.13.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir": "/opt/logstash",
+				"dataDir":    "/var/opt/logstash/data",
+				"configDir":  "/etc/opt/logstash",
+				"esHosts":    "http://127.0.0.1:9200",
+			}
+		},
+	},
+	{
+		name: "logstash-multi", plugin: "logstash", topology: "standalone", nodes: 2,
+		network: "10.21.14.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir": "/opt/logstash",
+				"dataDir":    "/var/opt/logstash/data",
+				"configDir":  "/etc/opt/logstash",
+				"esHosts":    "http://10.21.1.1:9200,http://10.21.1.2:9200",
+			}
+		},
+	},
+	{
+		name: "prometheus-standalone", plugin: "prometheus", topology: "standalone", nodes: 1,
+		network: "10.21.15.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir": "/opt/prometheus",
+				"dataDir":    "/var/opt/prometheus/data",
+				"configDir":  "/etc/opt/prometheus",
+			}
+		},
+	},
+	{
+		name: "node-exporter-batch", plugin: "node-exporter", topology: "standalone", nodes: 2,
+		network: "10.21.16.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":  "/opt/node_exporter",
+				"textfileDir": "/var/lib/node_exporter/textfile_collector",
+			}
+		},
+	},
+	{
+		name: "grafana-standalone", plugin: "grafana", topology: "standalone", nodes: 1,
+		network: "10.21.17.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":    "/opt/grafana",
+				"dataDir":       "/var/opt/grafana",
+				"configDir":     "/etc/opt/grafana",
+				"adminPassword": "Grafana#2026Pass",
+			}
+		},
+	},
 }
 
 func (a *testApp) createCluster(tc deployCase) uint64 {
@@ -324,7 +415,7 @@ func (a *testApp) createCluster(tc deployCase) uint64 {
 		"pluginName":      tc.plugin,
 		"pluginVersion":   "1.0.0",
 		"topology":        tc.topology,
-		"softwareVersion": "",
+		"softwareVersion": tc.softwareVersion,
 		"hostIds":         hostIDs,
 		"params":          tc.params(),
 	}
@@ -756,8 +847,8 @@ func TestPluginsResponseShape(t *testing.T) {
 	if uerr := json.Unmarshal(body, &raw); uerr != nil {
 		t.Fatalf("解析响应失败: %v", uerr)
 	}
-	if len(raw.Items) != 6 {
-		t.Fatalf("期望 6 个插件，实际 %d", len(raw.Items))
+	if len(raw.Items) != 11 {
+		t.Fatalf("期望 11 个插件，实际 %d", len(raw.Items))
 	}
 
 	fields := []string{"issues", "topologies", "softwareVersions"}
@@ -780,7 +871,7 @@ func TestPluginsResponseShape(t *testing.T) {
 	}
 }
 
-// TestDeployAllPlugins 在假执行器下逐个跑通五个插件的完整部署。
+// TestDeployAllPlugins 在假执行器下逐个跑通全部插件的完整部署。
 func TestDeployAllPlugins(t *testing.T) {
 	app := newTestApp(t)
 	app.login()
@@ -793,8 +884,8 @@ func TestDeployAllPlugins(t *testing.T) {
 	if code := app.do("GET", "/plugins", nil, &pluginsResp); code != http.StatusOK {
 		t.Fatalf("查询插件失败: %d", code)
 	}
-	if len(pluginsResp.Items) != 6 {
-		t.Fatalf("期望加载 5 个插件，实际 %d", len(pluginsResp.Items))
+	if len(pluginsResp.Items) != 11 {
+		t.Fatalf("期望加载 11 个插件，实际 %d", len(pluginsResp.Items))
 	}
 
 	for _, tc := range deployCases {

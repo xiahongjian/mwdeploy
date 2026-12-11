@@ -530,13 +530,15 @@ CREATE TABLE settings (
 
 ```jsonc
 // POST /clusters/12/tasks
-{ "type": "deploy", "confirmDangerous": true, "operatorNote": "首次上线" }
+{ "type": "deploy", "force": true, "confirmDangerous": true, "operatorNote": "强制重新部署" }
 // 202
 { "taskId": 102, "status": "pending", "streamUrl": "/api/v1/tasks/102/stream" }
 
 // POST /tasks/102/retry
-{ "resumeFrom": { "phase": "cluster", "step": "redis-replicaof" }, "onlyFailedNodes": true }
+{ "resumeFrom": { "phase": "cluster", "step": "redis-replicaof" }, "onlyFailedNodes": true, "force": true }
 ```
+
+`force=true` 时任务忽略所有步骤的 `check` 幂等探测，重新执行动作；前端实例详情页的「强制部署」按钮会传该参数。
 
 ### 5.7 系统
 
@@ -700,7 +702,7 @@ export const theme = {
 
 | 区块 | 内容 |
 | --- | --- |
-| KPI 卡片行（4 列） | 中间件实例数、运行中任务、近 24h 失败任务、在线主机数；数字用 Fira Code，副标题为环比 |
+| KPI 卡片行（4 列） | 中间件实例数、运行中任务、失败实例数、在线主机数；失败实例按集群状态统计，续跑成功后会自动减少 |
 | 进行中任务 | 表格：集群、类型、阶段、进度条、开始时间、操作（查看/取消） |
 | 最近失败 | 列表：集群、阶段、步骤、错误摘要、跳转 |
 | 插件健康 | 若有 `invalid/incompatible` 插件，顶部琥珀色警告条，带"查看原因" |
@@ -752,7 +754,7 @@ Tab：`概览`（节点拓扑图、状态、关键参数、最近任务）、`�
 ```
 
 - 阶段时间线：每阶段显示图标、状态、耗时、主机统计（`12/12 成功`）。
-- 步骤表：`步骤` `阶段` `主机` `状态` `尝试` `耗时` `退出码`；行展开显示错误与最近 20 行输出；失败行左侧 4px 红色边框。
+- 步骤表：`步骤` `阶段` `主机` `状态` `尝试` `耗时`；行展开显示错误与最近 20 行输出；失败行左侧 4px 红色边框。
 - 日志面板见 §11。
 - 失败时头部显示错误摘要 + `重试失败节点` 主按钮（需 operator 权限）。
 

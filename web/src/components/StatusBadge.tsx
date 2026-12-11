@@ -57,6 +57,13 @@ const specs: Record<string, Spec> = {
   untrusted: { label: '未受信任', color: brand.danger, bg: '#FEF2F2', Icon: XCircle },
 }
 
+const clusterRunning: Spec = {
+  label: '已完成',
+  color: brand.success,
+  bg: '#F0FDF4',
+  Icon: CheckCircle2,
+}
+
 export function statusLabel(status: string): string {
   return specs[status]?.label ?? status
 }
@@ -65,12 +72,14 @@ export default function StatusBadge({
   status,
   text,
   size = 'small',
+  kind = 'task',
 }: {
   status: string
   text?: string
   size?: 'small' | 'normal'
+  kind?: 'task' | 'cluster'
 }) {
-  const spec = specs[status] ?? specs.unknown
+  const spec = kind === 'cluster' && status === 'running' ? clusterRunning : specs[status] ?? specs.unknown
   const Icon = spec.Icon
   return (
     <span

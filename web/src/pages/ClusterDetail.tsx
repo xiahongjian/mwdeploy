@@ -95,10 +95,10 @@ export default function ClusterDetail() {
     }
   }
 
-  const deploy = async (type: 'deploy' | 'verify') => {
+  const deploy = async (type: 'deploy' | 'verify', force = false) => {
     setBusy(true)
     try {
-      const res = await api.post<{ taskId: number }>(`/clusters/${clusterId}/tasks`, { type })
+      const res = await api.post<{ taskId: number }>(`/clusters/${clusterId}/tasks`, { type, force })
       message.success('任务已创建')
       navigate(`/tasks/${res.data.taskId}`)
     } catch (err) {
@@ -136,7 +136,7 @@ export default function ClusterDetail() {
                 <span className="text-[16px] font-semibold" style={{ color: brand.text }}>
                   {cluster.name}
                 </span>
-                <StatusBadge status={cluster.status} size="normal" />
+                <StatusBadge status={cluster.status} size="normal" kind="cluster" />
               </div>
               <div className="mt-1 text-[12px]" style={{ color: brand.textMuted }}>
                 {cluster.pluginName} · {cluster.topology} · 软件 {cluster.softwareVersion} · {cluster.nodeCount} 节点
@@ -153,6 +153,22 @@ export default function ClusterDetail() {
             >
               开始部署
             </Button>
+            <Popconfirm
+              title="强制重新部署？"
+              description="将忽略所有步骤的幂等检查，重新执行全部动作。"
+              okText="强制部署"
+              cancelText="取消"
+              onConfirm={() => deploy('deploy', true)}
+            >
+              <Button
+                danger
+                icon={<RefreshCw size={14} />}
+                loading={busy}
+                disabled={cluster.status === 'deploying'}
+              >
+                强制部署
+              </Button>
+            </Popconfirm>
             <Button icon={<RefreshCw size={14} />} loading={busy} onClick={() => deploy('verify')}>
               健康校验
             </Button>

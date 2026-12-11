@@ -32,8 +32,9 @@ export default function Dashboard() {
     let alive = true
     const load = async () => {
       try {
-        const [clusters, runningRes, failedRes, hosts, plugins] = await Promise.all([
+        const [clusters, failedClustersRes, runningRes, failedRes, hosts, plugins] = await Promise.all([
           api.get<Page<Cluster>>('/clusters', { params: { pageSize: 1 } }),
+          api.get<Page<Cluster>>('/clusters', { params: { status: 'failed', pageSize: 1 } }),
           api.get<Page<Task>>('/tasks', { params: { status: 'running', pageSize: 5 } }),
           api.get<Page<Task>>('/tasks', { params: { status: 'failed', pageSize: 5 } }),
           api.get<Page<Host>>('/hosts', { params: { status: 'reachable', pageSize: 1 } }),
@@ -69,12 +70,12 @@ export default function Dashboard() {
           },
           {
             key: 'failed',
-            label: '失败任务',
-            value: failedRes.data.total,
-            hint: '需要人工介入',
+            label: '失败实例',
+            value: failedClustersRes.data.total,
+            hint: '需要人工处理',
             color: brand.danger,
             icon: <AlertTriangle size={18} />,
-            to: '/tasks',
+            to: '/clusters?status=failed',
           },
           {
             key: 'hosts',

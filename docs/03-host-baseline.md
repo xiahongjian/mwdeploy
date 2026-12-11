@@ -323,6 +323,8 @@ swapon -a
 | `nproc` | int | 否 | 65535 | 进程数 |
 | `memlock` | string | 否 | `unlimited` | 仅特定中间件需要（如 ES bootstrap） |
 | `applyToSystemd` | bool | 否 | true | 同步写入 systemd 默认限制 |
+| `source` | string | 否 | `<plugin>-<clusterId>` | 贡献来源标识，写入状态目录 |
+| `priority` | int | 否 | os-baseline 100 / 其他 10 | 冲突优先级 |
 
 **落盘**
 
@@ -360,6 +362,8 @@ DefaultLimitNPROC=65535:65535
 | `profile` | string | 否 | `common` | `common` \| `redis` \| `mysql` \| `es` \| `rabbitmq` \| `nginx` |
 | `overrides` | map[string]string | 否 | — | 覆盖/追加 `key: value` |
 | `file` | string | 否 | `/etc/sysctl.d/99-mwdeploy.conf` | — |
+| `source` | string | 否 | `<plugin>-<clusterId>` | 贡献来源标识，写入状态目录 |
+| `priority` | int | 否 | os-baseline 100 / 其他 10 | 冲突优先级 |
 
 **内置 profile**
 
@@ -418,13 +422,54 @@ DefaultLimitNPROC=65535:65535
 | `net.core.somaxconn` | 65535 | 与 `listen backlog` 配合 |
 | `fs.file-max` | 2097152 | 高并发需要足够句柄 |
 
-> `overrides` 采用**覆盖**语义：已存在的键在原位置替换，新键按字典序追加，同一个键不会重复出现。
+> `overrides` 在**本插件贡献内部**覆盖同名键；跨插件的最终取值由 5.6.1 的合并规则决定，不再由最后部署的插件直接覆盖整个文件。
 
 **生效**：`sysctl --system`（RHEL 7+/Ubuntu 16+）；失败回退 `sysctl -p <file>`。
 
 **校验**：逐个 `sysctl -n <key>` 比对期望值，不一致则失败并列出差异。
 
 **注意**：`vm.max_map_count` 在部分内核/容器环境不可写，模块返回明确错误而非静默跳过。
+
+### 5.6.1 多插件基线合并
+
+`ulimit` 与 `sysctl` 不再由每个插件直接覆盖最终文件，而是按来源保存贡献，再统一合并：
+
+```text
+/var/lib/mwdeploy/baseline/
+├── sysctl/<source>.conf
+└── ulimit/<source>.conf
+```
+
+`source` 默认是 `<plugin>-<clusterId>`，例如 `redis-12`、`os-baseline-3`。也可以通过模块参数 `source` 显式指定，通过 `priority` 调整优先级。
+
+**优先级**
+
+| 来源 | 默认优先级 |
+| --- | --- |
+| `os-baseline` | 100 |
+| 旧配置迁移 `legacy` | 50 |
+| 普通中间件插件 | 10 |
+
+**sysctl 合并规则**
+
+- 高优先级来源覆盖低优先级来源。
+- 同优先级下，容量类数值键取最大值：`fs.file-max`、`fs.aio-max-nr`、`net.core.somaxconn`、`net.ipv4.tcp_max_syn_backlog`、`net.ipv4.tcp_max_tw_buckets`、`vm.max_map_count`。
+- 同优先级下，其他键取值不同时**直接报错**，错误信息包含键名、双方来源、优先级与取值，不再静默覆盖。
+- 最终结果按 key 字典序原子写入 `99-mwdeploy.conf`，只有内容变化才执行 `sysctl --system`。
+
+**ulimit 合并规则**
+
+- `nofile`、`nproc` 取所有来源的最大值。
+- `memlock` 出现 `unlimited` 时优先使用 `unlimited`，否则取数值最大者。
+- `applyToSystemd` 只要任一来源为 true 就写入 systemd 默认限制。
+
+**旧配置迁移**
+
+升级后首次执行时，如果 `/var/lib/mwdeploy/baseline` 下还没有贡献文件，模块会把现有 `99-mwdeploy.conf` 导入为 `legacy.conf`（优先级 50），避免已有主机配置丢失。确认旧值不再需要后，可以删除对应的 `legacy.conf`，再重新部署相关插件。
+
+**并发与幂等**
+
+贡献文件和最终文件都使用临时文件 + `cmp` + 原子替换；同一主机上的并行任务不会写出半截文件。相同输入重复执行不会产生变更。
 
 ---
 

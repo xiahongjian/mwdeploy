@@ -36,6 +36,24 @@ func hosts(n int) []store.Host {
 	return out
 }
 
+func TestPortValueOverride(t *testing.T) {
+	cases := []struct {
+		name   string
+		params map[string]any
+		want   int
+	}{
+		{name: "默认", params: nil, want: 9100},
+		{name: "顶层参数", params: map[string]any{"metricsPort": 9200}, want: 9200},
+		{name: "字符串参数", params: map[string]any{"metricsPort": "9300"}, want: 9300},
+		{name: "ports 对象", params: map[string]any{"ports": map[string]any{"metrics": 9400}}, want: 9400},
+	}
+	for _, tc := range cases {
+		if got := portValue(tc.params, "metrics", 9100); got != tc.want {
+			t.Fatalf("%s: 期望 %d，实际 %d", tc.name, tc.want, got)
+		}
+	}
+}
+
 func TestAssignRolesPrimaryFirst(t *testing.T) {
 	nodes, err := assignRoles(redisSentinelTopology(), hosts(3), nil, nil)
 	if err != nil {

@@ -30,6 +30,23 @@ type Planner struct{}
 func NewPlanner() *Planner { return &Planner{} }
 
 // Build 生成计划并返回全部校验问题。
+// portValue 允许用 <name>Port 顶层参数或 ports.<name> 覆盖拓扑默认端口。
+func portValue(params map[string]any, name string, def int) int {
+	if v, ok := params[name+"Port"]; ok {
+		if n, ok := toInt(v); ok {
+			return n
+		}
+	}
+	if raw, ok := params["ports"].(map[string]any); ok {
+		if v, ok := raw[name]; ok {
+			if n, ok := toInt(v); ok {
+				return n
+			}
+		}
+	}
+	return def
+}
+
 func (p *Planner) Build(req PlanRequest) (*Plan, []plugin.Issue, error) {
 	var issues []plugin.Issue
 
@@ -75,8 +92,9 @@ func (p *Planner) Build(req PlanRequest) (*Plan, []plugin.Issue, error) {
 		if scope == "" {
 			scope = "perNode"
 		}
-		portDefs = append(portDefs, PortDef{Name: pc.Name, Port: pc.Port, Protocol: proto, Scope: scope})
-		portsMap[pc.Name] = pc.Port
+		port := portValue(params, pc.Name, pc.Port)
+		portDefs = append(portDefs, PortDef{Name: pc.Name, Port: port, Protocol: proto, Scope: scope})
+		portsMap[pc.Name] = port
 	}
 
 	// 端口占用只做告警：重复部署时端口必然被本集群占用。

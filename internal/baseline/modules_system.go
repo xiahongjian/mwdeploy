@@ -3,7 +3,7 @@ package baseline
 import (
 	"context"
 	"fmt"
-	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -171,48 +171,38 @@ func (m *ulimitModule) Apply(ctx context.Context, bc *Context, params map[string
 	memlock := strParam(params, "memlock", "")
 	applyToSystemd := boolParam(params, "applyToSystemd", true)
 
-	var conf strings.Builder
-	conf.WriteString("# managed-by: mwdeploy\n")
-	fmt.Fprintf(&conf, "*    soft    nofile    %d\n", nofile)
-	fmt.Fprintf(&conf, "*    hard    nofile    %d\n", nofile)
-	fmt.Fprintf(&conf, "*    soft    nproc     %d\n", nproc)
-	fmt.Fprintf(&conf, "*    hard    nproc     %d\n", nproc)
+	source, priority := contributionIdentity(bc, params)
+	values := map[string]string{
+		"nofile":         strconv.Itoa(nofile),
+		"nproc":          strconv.Itoa(nproc),
+		"applyToSystemd": strconv.FormatBool(applyToSystemd),
+	}
 	if memlock != "" {
-		fmt.Fprintf(&conf, "*    soft    memlock   %s\n", memlock)
-		fmt.Fprintf(&conf, "*    hard    memlock   %s\n", memlock)
+		values["memlock"] = memlock
 	}
 
-	script := fmt.Sprintf(`set -e
-install -d -m 0755 /etc/security/limits.d
-TMP=/etc/security/limits.d/99-mwdeploy.conf.tmp
-cat > "$TMP" <<'MWDEPLOY_EOF'
-%s
-MWDEPLOY_EOF
-CHANGED=0
-if cmp -s "$TMP" /etc/security/limits.d/99-mwdeploy.conf; then rm -f "$TMP"; else mv "$TMP" /etc/security/limits.d/99-mwdeploy.conf; CHANGED=1; fi
-`, conf.String())
-
-	if applyToSystemd {
-		systemdConf := fmt.Sprintf("# managed-by: mwdeploy\n[Manager]\nDefaultLimitNOFILE=%d:%d\nDefaultLimitNPROC=%d:%d\n",
-			nofile, nofile, nproc, nproc)
-		script += fmt.Sprintf(`install -d -m 0755 /etc/systemd/system.conf.d
-TMP2=/etc/systemd/system.conf.d/99-mwdeploy.conf.tmp
-cat > "$TMP2" <<'MWDEPLOY_EOF'
-%s
-MWDEPLOY_EOF
-if cmp -s "$TMP2" /etc/systemd/system.conf.d/99-mwdeploy.conf; then rm -f "$TMP2"; else mv "$TMP2" /etc/systemd/system.conf.d/99-mwdeploy.conf; CHANGED=1; fi
-systemctl daemon-reexec >/dev/null 2>&1 || true
-`, systemdConf)
-	}
-	script += "if [ \"$CHANGED\" = \"1\" ]; then echo changed=1; else echo changed=0; fi\n"
-
-	res, err := bc.run(ctx, script, true)
+	contributionChanged, err := writeContribution(ctx, bc, ulimitStateDir, source, priority, values,
+		legacyUlimitScript(ulimitStateDir, limitsTarget, systemdLimitsTarget))
 	if err != nil {
 		return Result{}, err
 	}
+	contribs, err := readContributions(ctx, bc, ulimitStateDir)
+	if err != nil {
+		return Result{}, err
+	}
+	if len(contribs) == 0 {
+		contribs = []baselineContribution{{Source: source, Priority: priority, Values: values}}
+	}
+	merged := mergeUlimitContributions(contribs)
+	targetChanged, err := writeUlimitTargets(ctx, bc, merged)
+	if err != nil {
+		return Result{}, err
+	}
+
 	return Result{
-		Changed:  changed(res),
-		Messages: []string{fmt.Sprintf("nofile=%d nproc=%d", nofile, nproc)},
+		Changed: contributionChanged || targetChanged,
+		Messages: []string{fmt.Sprintf("nofile=%d nproc=%d memlock=%s source=%s priority=%d",
+			merged.nofile, merged.nproc, merged.memlock, source, priority)},
 	}, nil
 }
 
@@ -262,52 +252,39 @@ var sysctlProfiles = map[string][]string{
 	},
 }
 
-// buildSysctlConf 把 profile 与 overrides 合并成配置文件内容。
+// buildSysctlValues 把 profile 与 overrides 合并成键值集合。
 //
-// overrides 采用「覆盖」语义：profile 中已存在的键在原位置替换取值，
-// 新键按字典序追加，保证同一个键只出现一次且多次执行产物稳定。
-func buildSysctlConf(profile string, overrides map[string]string) (string, error) {
+// overrides 采用「覆盖」语义：profile 中已存在的键替换取值，
+// 新键直接加入；最终渲染时统一按字典序输出，保证产物稳定。
+func buildSysctlValues(profile string, overrides map[string]string) (map[string]string, error) {
 	items, ok := sysctlProfiles[profile]
 	if !ok {
-		return "", fmt.Errorf("未知 sysctl profile: %s", profile)
+		return nil, fmt.Errorf("未知 sysctl profile: %s", profile)
 	}
 
-	order := make([]string, 0, len(items)+len(overrides))
 	values := make(map[string]string, len(items)+len(overrides))
 	for _, line := range items {
 		key, value, ok := splitSysctlLine(line)
 		if !ok {
 			continue
 		}
-		if _, exists := values[key]; !exists {
-			order = append(order, key)
-		}
 		values[key] = value
 	}
-
-	var extra []string
-	for k, v := range overrides {
-		if strings.TrimSpace(v) == "" {
+	for key, value := range overrides {
+		if strings.TrimSpace(value) == "" {
 			continue
 		}
-		if _, exists := values[k]; exists {
-			values[k] = v
-			continue
-		}
-		extra = append(extra, k)
+		values[key] = strings.TrimSpace(value)
 	}
-	sort.Strings(extra)
-	for _, k := range extra {
-		order = append(order, k)
-		values[k] = overrides[k]
-	}
+	return values, nil
+}
 
-	var conf strings.Builder
-	conf.WriteString("# managed-by: mwdeploy\n")
-	for _, k := range order {
-		conf.WriteString(k + " = " + values[k] + "\n")
+func buildSysctlConf(profile string, overrides map[string]string) (string, error) {
+	values, err := buildSysctlValues(profile, overrides)
+	if err != nil {
+		return "", err
 	}
-	return conf.String(), nil
+	return renderSysctl(values), nil
 }
 
 func splitSysctlLine(line string) (string, string, bool) {
@@ -320,7 +297,7 @@ func splitSysctlLine(line string) (string, string, bool) {
 
 func (m *sysctlModule) Apply(ctx context.Context, bc *Context, params map[string]any) (Result, error) {
 	profile := strParam(params, "profile", "common")
-	file := strParam(params, "file", "/etc/sysctl.d/99-mwdeploy.conf")
+	file := strParam(params, "file", sysctlTarget)
 	overrides := map[string]string{}
 	if raw, ok := params["overrides"].(map[string]any); ok {
 		for k, v := range raw {
@@ -330,25 +307,35 @@ func (m *sysctlModule) Apply(ctx context.Context, bc *Context, params map[string
 		overrides = raw
 	}
 
-	confText, err := buildSysctlConf(profile, overrides)
+	values, err := buildSysctlValues(profile, overrides)
 	if err != nil {
 		return Result{}, err
 	}
-	var conf strings.Builder
-	conf.WriteString(confText)
-
-	script := fmt.Sprintf(`set -e
-TMP=%s.tmp
-mkdir -p "$(dirname %s)"
-cat > "$TMP" <<'MWDEPLOY_EOF'
-%s
-MWDEPLOY_EOF
-if cmp -s "$TMP" %s; then rm -f "$TMP"; echo changed=0; else mv "$TMP" %s; sysctl --system >/dev/null 2>&1 || sysctl -p %s >/dev/null 2>&1 || true; echo changed=1; fi
-`, quote(file), quote(file), conf.String(), quote(file), quote(file), quote(file))
-
-	res, err := bc.run(ctx, script, true)
+	source, priority := contributionIdentity(bc, params)
+	contributionChanged, err := writeContribution(ctx, bc, sysctlStateDir, source, priority, values,
+		legacySysctlScript(sysctlStateDir, file))
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Changed: changed(res), Messages: []string{"内核参数 profile=" + profile}}, nil
+	contribs, err := readContributions(ctx, bc, sysctlStateDir)
+	if err != nil {
+		return Result{}, err
+	}
+	if len(contribs) == 0 {
+		contribs = []baselineContribution{{Source: source, Priority: priority, Values: values}}
+	}
+	merged, err := mergeSysctlContributions(contribs)
+	if err != nil {
+		return Result{}, err
+	}
+	targetChanged, err := writeSysctlTarget(ctx, bc, file, merged)
+	if err != nil {
+		return Result{}, err
+	}
+
+	return Result{
+		Changed: contributionChanged || targetChanged,
+		Messages: []string{fmt.Sprintf("内核参数 profile=%s source=%s priority=%d",
+			profile, source, priority)},
+	}, nil
 }

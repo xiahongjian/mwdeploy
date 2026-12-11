@@ -326,12 +326,12 @@ func defaultFakeFacts() Facts {
 	return Facts{
 		OS: OSInfo{
 			Family:     "rhel",
-			ID:         "rocky",
-			VersionID:  "9.3",
-			PrettyName: "Rocky Linux 9.3 (Blue Onyx)",
+			ID:         "centos",
+			VersionID:  "7.9",
+			PrettyName: "CentOS Linux 7.9 (Core)",
 			IDLike:     []string{"rhel", "centos"},
 		},
-		Kernel:      "5.14.0-362.el9.x86_64",
+		Kernel:      "3.10.0-1160.el7.x86_64",
 		Arch:        "amd64",
 		CPUCores:    8,
 		MemTotalMB:  16384,
@@ -342,7 +342,7 @@ func defaultFakeFacts() Facts {
 		Timezone:    "Asia/Shanghai",
 		TimeSynced:  true,
 		InitSystem:  "systemd",
-		PkgManager:  "dnf",
+		PkgManager:  "yum",
 		UsedPorts:   []UsedPort{{Proto: "tcp", Port: 22}},
 	}
 }

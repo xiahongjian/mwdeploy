@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/mwdeploy/mwdeploy/internal/engine"
 	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
@@ -26,6 +27,7 @@ func NewTaskService(st *store.Store, clusters *ClusterService, runner *engine.Ru
 // CreateTaskInput 是创建任务的入参。
 type CreateTaskInput struct {
 	Type             string `json:"type"`
+	Force            bool   `json:"force"`
 	ConfirmDangerous bool   `json:"confirmDangerous"`
 	OperatorNote     string `json:"operatorNote"`
 }
@@ -35,6 +37,7 @@ type RetryInput struct {
 	Phase           string `json:"phase"`
 	Step            string `json:"step"`
 	OnlyFailedNodes bool   `json:"onlyFailedNodes"`
+	Force           bool   `json:"force"`
 }
 
 // Create 创建并启动任务。
@@ -90,6 +93,7 @@ func (s *TaskService) Create(ctx context.Context, clusterID, operatorID uint64, 
 		ClusterID:    cluster.ID,
 		Type:         taskType,
 		Status:       store.TaskStatusPending,
+		Force:        in.Force,
 		PlanSnapshot: snapshot,
 		OperatorID:   operatorID,
 	}
@@ -162,6 +166,7 @@ func (s *TaskService) Retry(ctx context.Context, parentID, operatorID uint64, in
 		ClusterID:      parent.ClusterID,
 		Type:           store.TaskTypeRetry,
 		Status:         store.TaskStatusPending,
+		Force:          in.Force,
 		PlanSnapshot:   parent.PlanSnapshot,
 		ParentTaskID:   parent.ID,
 		ResumeFromJSON: string(resumeJSON),
@@ -206,13 +211,29 @@ func (s *TaskService) Cancel(ctx context.Context, id uint64) error {
 		}
 		return errs.Internal("查询任务失败").Wrap(err)
 	}
-	if task.Status != store.TaskStatusRunning && task.Status != store.TaskStatusPending {
+	switch task.Status {
+	case store.TaskStatusRunning, store.TaskStatusPending, store.TaskStatusCanceling:
+	default:
 		return errs.Conflict("任务已结束，无法取消")
 	}
 	if !s.runner.Cancel(id) {
-		// 任务可能处于 pending 尚未注册到 Runner
+		// Runner 已退出或任务尚未注册：直接把任务与未完成步骤收尾。
+		now := time.Now().UTC()
 		task.Status = store.TaskStatusCanceled
-		return s.store.Tasks.Update(ctx, task)
+		task.ErrorCode = "canceled"
+		task.ErrorMessage = "任务已取消"
+		task.FinishedAt = &now
+		if uerr := s.store.Tasks.Update(ctx, task); uerr != nil {
+			return errs.Internal("更新任务状态失败").Wrap(uerr)
+		}
+		if uerr := s.store.Tasks.CancelUnfinishedSteps(ctx, id); uerr != nil {
+			return errs.Internal("更新步骤状态失败").Wrap(uerr)
+		}
+		return nil
+	}
+	if task.Status == store.TaskStatusCanceling {
+		// Runner 仍在处理取消信号，保持 canceling，避免重复写库。
+		return nil
 	}
 	task.Status = store.TaskStatusCanceling
 	return s.store.Tasks.Update(ctx, task)

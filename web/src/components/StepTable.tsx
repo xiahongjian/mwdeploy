@@ -70,12 +70,6 @@ export default function StepTable({
       render: (ms: number) =>
         ms > 0 ? <span className="mono text-[12px]">{(ms / 1000).toFixed(1)}s</span> : '-',
     },
-    {
-      title: '退出码',
-      dataIndex: 'exitCode',
-      width: 80,
-      render: (c?: number) => (c === undefined ? '-' : <span className="mono text-[12px]">{c}</span>),
-    },
   ]
 
   return (

@@ -79,7 +79,7 @@ export default function Clusters() {
       title: '状态',
       dataIndex: 'status',
       width: 110,
-      render: (s: string) => <StatusBadge status={s} />,
+      render: (s: string) => <StatusBadge status={s} kind="cluster" />,
     },
     {
       title: '创建时间',
@@ -124,7 +124,7 @@ export default function Clusters() {
               options={[
                 { value: 'draft', label: '未部署' },
                 { value: 'deploying', label: '部署中' },
-                { value: 'running', label: '运行中' },
+                { value: 'running', label: '已完成' },
                 { value: 'failed', label: '失败' },
               ]}
             />

@@ -19,15 +19,30 @@ $pkgs = @(
     @{ Plugin='nginx';        File='files/nginx-1.24.0.tar.gz';
        Url='https://nginx.org/download/nginx-1.24.0.tar.gz';
        Sha='77a2541637b92a621e3ee76776c8b7b40cf6d707e69ba53a940283e30ff2f55d' },
-    @{ Plugin='elasticsearch'; File='files/elasticsearch-8.13.4-linux-x86_64.tar.gz';
-       Url='https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-8.13.4-linux-x86_64.tar.gz';
-       Sha='46b62db890b84cf22224838db9d38182941657f7f90a6744e8885f7ab22f900b' },
-    @{ Plugin='rabbitmq';     File='files/rabbitmq-server-generic-unix-3.9.29.tar.xz';
-       Url='https://github.com/rabbitmq/rabbitmq-server/releases/download/v3.9.29/rabbitmq-server-generic-unix-3.9.29.tar.xz';
-       Sha='2a0dabf0fd52d07b341052915b74b06809dca76bc30ba4a8fce5798e86363d73' },
+    @{ Plugin='elasticsearch'; File='files/elasticsearch-6.8.12.tar.gz';
+       Url='https://artifacts.elastic.co/downloads/elasticsearch/elasticsearch-6.8.12.tar.gz';
+       Sha='e7710bff2a2ab867f7538caddd009abaca90e0e33666d30e6e8acb480838d23c' },
+    @{ Plugin='logstash';     File='files/logstash-6.8.12.tar.gz';
+       Url='https://artifacts.elastic.co/downloads/logstash/logstash-6.8.12.tar.gz';
+       Sha='04b8ef41ca07ace6f4bcdffdcde3c7f27f5f7fcb36139f1638ccac978a652c2f' },
+    @{ Plugin='prometheus';   File='files/prometheus-3.13.5.linux-amd64.tar.gz';
+       Url='https://github.com/prometheus/prometheus/releases/download/v3.13.5/prometheus-3.13.5.linux-amd64.tar.gz';
+       Sha='0388822ace519c5a3a8ef556a541ce1b536e21d872f82deded465bd27a5a0699' },
+    @{ Plugin='node_exporter'; File='files/node_exporter-1.13.1.linux-amd64.tar.gz';
+       Url='https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.linux-amd64.tar.gz';
+       Sha='5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477' },
+    @{ Plugin='grafana';      File='files/grafana_12.4.17_47432725128_linux_amd64.tar.gz';
+       Url='https://dl.grafana.com/oss/release/grafana-12.4.17.linux-amd64.tar.gz';
+       Sha='8458be87589576a24fbeacc34d54da262b47a5981c7b02ca164f8a43a202456d' },
+    @{ Plugin='rabbitmq';     File='files/rabbitmq-server-generic-unix-4.2.9.tar.xz';
+       Url='https://github.com/rabbitmq/rabbitmq-server/releases/download/v4.2.9/rabbitmq-server-generic-unix-4.2.9.tar.xz';
+       Sha='974df01a83a5c26843925827981603e2f955ba7f38236a7b3f9142e182ad8083' },
     @{ Plugin='mysql';        File='files/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz';
        Url='https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz';
        Sha='ffd80e375834dd07e25cc3c7f03ae1950668ec606655c9cb2eafdfb7e37d6026' },
+    @{ Plugin='mysql';        File='files/mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz';
+       Url='https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz';
+       Sha='de93b2d48adb33434fe5f6658f99a9f2a8b75345b802cb1951f041ade0668603' },
     @{ Plugin='mysql';        File='files/mysql-shell-8.0.36-linux-glibc2.28-x86_64.tar.gz';
        Url='https://dev.mysql.com/get/Downloads/MySQL-Shell/mysql-shell-8.0.36-linux-glibc2.28-x86_64.tar.gz';
        Sha='' },
