@@ -74,6 +74,8 @@ cd web && npm install && npm run dev
 
 # 一键构建（Windows）
 ./build.ps1
+# 清理构建产物（保留 web/node_modules）
+./build.ps1 -Clean
 # 一键构建（Linux/macOS）
 make build
 
