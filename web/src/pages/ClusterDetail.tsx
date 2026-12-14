@@ -5,8 +5,6 @@ import {
   Card,
   Col,
   Descriptions,
-  Form,
-  Modal,
   Popconfirm,
   Row,
   Space,
@@ -18,8 +16,6 @@ import { ArrowLeft, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react'
 import dayjs from 'dayjs'
 import { api, errorText } from '../api/client'
 import type { ClusterDetail as ClusterDetailType, Page, Task } from '../api/types'
-import SchemaForm from '../components/SchemaForm'
-import type { ParamSchema } from '../components/SchemaForm'
 import StatusBadge from '../components/StatusBadge'
 import EmptyState from '../components/EmptyState'
 import { brand } from '../theme'
@@ -32,9 +28,6 @@ export default function ClusterDetail() {
   const [data, setData] = useState<ClusterDetailType | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [busy, setBusy] = useState(false)
-  const [editOpen, setEditOpen] = useState(false)
-  const [editSchema, setEditSchema] = useState<ParamSchema | null>(null)
-  const [editForm] = Form.useForm()
 
   const load = useCallback(async () => {
     try {
@@ -60,40 +53,6 @@ export default function ClusterDetail() {
     const timer = setInterval(load, 3000)
     return () => clearInterval(timer)
   }, [data, load])
-
-  const openEdit = async () => {
-    if (!data) return
-    try {
-      const res = await api.get<ParamSchema>(
-        `/plugins/${data.cluster.pluginName}/${data.cluster.pluginVersion}/params-schema`,
-      )
-      setEditSchema(res.data)
-      editForm.resetFields()
-      editForm.setFieldsValue(data.params)
-      setEditOpen(true)
-    } catch (err) {
-      message.error(errorText(err))
-    }
-  }
-
-  const saveEdit = async () => {
-    try {
-      await editForm.validateFields()
-    } catch {
-      return
-    }
-    setBusy(true)
-    try {
-      await api.patch(`/clusters/${clusterId}`, { params: editForm.getFieldsValue(true) })
-      message.success('参数已更新，重新部署后生效')
-      setEditOpen(false)
-      load()
-    } catch (err) {
-      message.error(errorText(err))
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const deploy = async (type: 'deploy' | 'verify', force = false) => {
     setBusy(true)
@@ -174,7 +133,7 @@ export default function ClusterDetail() {
             </Button>
             <Button
               icon={<Pencil size={14} />}
-              onClick={openEdit}
+              onClick={() => navigate(`/clusters/${clusterId}/edit`)}
               disabled={cluster.status === 'deploying'}
             >
               修改参数
@@ -310,27 +269,6 @@ export default function ClusterDetail() {
           </Card>
         </Col>
       </Row>
-
-      <Modal
-        title="修改参数"
-        open={editOpen}
-        onCancel={() => setEditOpen(false)}
-        onOk={saveEdit}
-        confirmLoading={busy}
-        okText="保存"
-        width={760}
-        destroyOnClose
-      >
-        <div className="max-h-[60vh] overflow-y-auto pr-1">
-          {editSchema && data && (
-            <SchemaForm
-              schema={editSchema}
-              form={editForm}
-              topology={data.cluster.topology}
-            />
-          )}
-        </div>
-      </Modal>
     </div>
   )
 }

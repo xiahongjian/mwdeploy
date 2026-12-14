@@ -39,7 +39,15 @@ interface Props {
   schema: ParamSchema
   form: FormInstance
   topology: string
+  /**
+   * 编辑已存在实例时启用：敏感字段回传的是掩码占位值，表单里保留该值以便“保持不变”，
+   * 但输入框留空显示，避免点开眼睛看到字面量 ******，也避免用户改动掩码导致密码被改写。
+   */
+  maskSecrets?: boolean
 }
+
+// 后端用该占位值表示“敏感参数保持原值”，与 internal/pkg/redact 的掩码保持一致
+const SECRET_MASK = '******'
 
 function evaluate(expr: string | undefined, values: Record<string, unknown>, topology: string): boolean {
   if (!expr) return true
@@ -100,7 +108,16 @@ function renderControl(key: string, p: ParamProperty) {
   }
 }
 
-export default function SchemaForm({ schema, form, topology }: Props) {
+function secretMaskProps(key: string, p: ParamProperty, maskSecrets?: boolean) {
+  if (!maskSecrets || widgetOf(key, p) !== 'password') return {}
+  return {
+    getValueProps: (value: unknown) => ({
+      value: value === SECRET_MASK ? '' : value,
+    }),
+  }
+}
+
+export default function SchemaForm({ schema, form, topology, maskSecrets }: Props) {
   const values = Form.useWatch([], form) as Record<string, unknown> | undefined
   const current = useMemo(() => values ?? {}, [values])
 
@@ -203,6 +220,7 @@ export default function SchemaForm({ schema, form, topology }: Props) {
                       )
                     }
                     valuePropName={p.type === 'boolean' ? 'checked' : 'value'}
+                    {...secretMaskProps(key, p, maskSecrets)}
                   >
                     {renderControl(key, p)}
                   </Form.Item>
@@ -225,6 +243,7 @@ export default function SchemaForm({ schema, form, topology }: Props) {
                         rules={buildRules(key, p, false)}
                         extra={p['x-ui']?.help}
                         valuePropName={p.type === 'boolean' ? 'checked' : 'value'}
+                        {...secretMaskProps(key, p, maskSecrets)}
                       >
                         {renderControl(key, p)}
                       </Form.Item>

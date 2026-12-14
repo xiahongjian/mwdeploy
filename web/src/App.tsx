@@ -50,6 +50,7 @@ export default function App() {
             <Route path="/catalog" element={<Catalog />} />
             <Route path="/clusters" element={<Clusters />} />
             <Route path="/clusters/new" element={<ClusterCreate />} />
+            <Route path="/clusters/:id/edit" element={<ClusterCreate />} />
             <Route path="/clusters/:id" element={<ClusterDetail />} />
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/tasks/:id" element={<TaskDetail />} />

@@ -43,6 +43,7 @@ const titleMap: Record<string, string> = {
 
 function resolveTitle(pathname: string): string {
   if (titleMap[pathname]) return titleMap[pathname]
+  if (/^\/clusters\/\d+\/edit$/.test(pathname)) return '修改参数'
   if (pathname.startsWith('/clusters/')) return '实例详情'
   if (pathname.startsWith('/tasks/')) return '任务详情'
   return 'MWDeploy'

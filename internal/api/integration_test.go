@@ -800,6 +800,34 @@ func TestClusterUpdateDeleteAndStatus(t *testing.T) {
 		t.Fatalf("参数未更新，实际 %v", updated.Cluster.Params["installDir"])
 	}
 
+	// 1.1 编辑页需要回显已填写的密码：解密接口只返回敏感字段
+	var revealed struct {
+		Params map[string]any `json:"params"`
+	}
+	if code := app.do("GET", fmt.Sprintf("/clusters/%d/params/reveal", clusterID), nil, &revealed); code != http.StatusOK {
+		t.Fatalf("解密敏感参数失败: %d", code)
+	}
+	if revealed.Params["password"] != "Redis#2026Pass" {
+		t.Fatalf("敏感参数回显异常，实际 %v", revealed.Params["password"])
+	}
+	if _, leaked := revealed.Params["installDir"]; leaked {
+		t.Fatal("解密接口不应返回非敏感参数")
+	}
+
+	// 1.2 未改动密码时前端回传掩码，应沿用已保存的密码
+	if code := app.do("PATCH", fmt.Sprintf("/clusters/%d", clusterID), map[string]any{
+		"params": map[string]any{"installDir": "/opt/redis3", "password": "******"},
+	}, &updated); code != http.StatusOK {
+		t.Fatalf("按掩码修改参数失败: %d", code)
+	}
+	revealed.Params = nil
+	if code := app.do("GET", fmt.Sprintf("/clusters/%d/params/reveal", clusterID), nil, &revealed); code != http.StatusOK {
+		t.Fatalf("解密敏感参数失败: %d", code)
+	}
+	if revealed.Params["password"] != "Redis#2026Pass" {
+		t.Fatalf("掩码提交后密码被改写，实际 %v", revealed.Params["password"])
+	}
+
 	// 2. 部署失败后实例状态应为 failed，进度不应是 100
 	app.exec.FakeRegistry().AddFault(executor.FaultRule{Match: "enable --now redis", Times: 999})
 	taskID := app.deploy(clusterID, false)

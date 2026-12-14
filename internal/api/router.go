@@ -135,6 +135,8 @@ func NewRouter(d Deps) *gin.Engine {
 	writeGroup := authed.Group("", RequireRole(store.RoleAdmin, store.RoleOperator))
 	writeGroup.POST("/clusters", clusterH.Create)
 	writeGroup.PATCH("/clusters/:id", clusterH.Update)
+	// 敏感参数解密回显：只给能改参数的写角色，避免只读账号拿到明文密码
+	writeGroup.GET("/clusters/:id/params/reveal", clusterH.RevealSecrets)
 	writeGroup.POST("/clusters/check-name", clusterH.CheckName)
 	writeGroup.DELETE("/clusters/:id", clusterH.Delete)
 	writeGroup.POST("/clusters/:id/tasks", taskH.CreateForCluster)

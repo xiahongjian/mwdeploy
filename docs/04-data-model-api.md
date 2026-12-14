@@ -478,7 +478,9 @@ CREATE TABLE settings (
 | --- | --- | --- |
 | GET | `/clusters` | 列表（`status`、`pluginName`、`keyword`） |
 | POST | `/clusters` | 创建（`dryRun=true` 仅校验，不落库） |
+| PATCH | `/clusters/{id}` | 修改参数（仅参数可变；`dryRun=true` 仅校验；参数传 `******` 表示保留原敏感值） |
 | GET | `/clusters/{id}` | 详情（含节点、最近任务、健康快照） |
+| GET | `/clusters/{id}/params/reveal` | 编辑页回显：解密已保存的敏感参数，仅返回 `secret` 字段（需 admin/operator） |
 | DELETE | `/clusters/{id}` | 删除（有运行中任务 409） |
 | GET | `/clusters/{id}/plan` | 预览执行计划（阶段 → 步骤 → 主机，含将执行的命令摘要） |
 | GET | `/clusters/{id}/nodes` | 节点与角色 |
@@ -687,6 +689,7 @@ export const theme = {
 /clusters                部署实例列表
 /clusters/new            创建部署向导
 /clusters/:id            实例详情（概览 / 节点 / 任务 / 配置 / 健康）
+/clusters/:id/edit       修改参数（复用创建向导，回填原配置与参数）
 /tasks                   任务列表
 /tasks/:id               任务详情（时间线 + 步骤 + 日志）
 /plugins                 插件管理（加载状态、重载、错误详情）
@@ -733,6 +736,8 @@ export const theme = {
 ### 9.4 实例详情 `/clusters/:id`
 
 Tab：`概览`（节点拓扑图、状态、关键参数、最近任务）、`节点`（角色、IP、状态、端口）、`任务`（历史列表）、`配置`（当前参数，敏感项脱敏）、`健康`（最近一次 verify 结果，按检查项列出）。
+
+「修改参数」跳转 `/clusters/:id/edit`，复用创建向导：中间件、插件版本、软件版本、拓扑与主机按实例现状回填并锁定，仅参数可改；已保存的敏感参数（如密码）经 `/clusters/{id}/params/reveal` 解密后填入输入框，点击眼睛可直接查看原密码。
 
 节点拓扑图使用 React Flow，主节点实心，其他节点描边；边表示复制/集群关系；节点状态用边框色 + 角标。
 
@@ -783,7 +788,7 @@ GET /plugins/{name}/{version}/params-schema
 | Schema 特征 | 控件 | 说明 |
 | --- | --- | --- |
 | `type=string` | `Input` | 有 `pattern` 时显示实时提示 |
-| `x-ui.widget=password` 或 `secret` | `Input.Password` | 不回显已保存值，显示"已设置（点击修改）" |
+| `x-ui.widget=password` 或 `secret` | `Input.Password` | 创建时留空；编辑时经 reveal 接口回显原值，点击眼睛可查看；回显失败时留空并提示"已设置则留空表示不修改" |
 | `type=string` + `enum` | `Select` | 可搜索（>8 项） |
 | `type=integer/number` | `InputNumber` | 带 `min/max/step`，右侧显示 `unit` |
 | `type=boolean` | `Switch` | 标签右侧，附 `help` 说明 |

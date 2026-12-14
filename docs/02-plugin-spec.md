@@ -420,7 +420,7 @@ params:
 | `widget` | string | 强制控件：`text`\|`password`\|`number`\|`switch`\|`select`\|`textarea`\|`path`\|`port`\|`ip`\|`kv` |
 | `placeholder` | string | 占位提示 |
 | `help` | string | 字段下方帮助文案（Markdown 简版） |
-| `secret` | bool | 敏感值，日志脱敏 + 不回显原值 |
+| `secret` | bool | 敏感值：日志脱敏；列表/详情接口以 `******` 掩码返回，仅编辑页通过 `/clusters/{id}/params/reveal` 解密回显 |
 | `advanced` | bool | 折叠到高级区 |
 | `visibleWhen` | string | 条件表达式，用于字段联动显隐（语法见 §7.4） |
 | `unit` | string | 单位后缀（MB、秒） |

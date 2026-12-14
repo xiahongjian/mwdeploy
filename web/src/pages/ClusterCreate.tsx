@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App as AntdApp,
@@ -15,10 +15,18 @@ import {
   Tag,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Server } from 'lucide-react'
 import { api, errorText } from '../api/client'
-import type { Host, Page, PlanSummary, PluginGroup, RoleVO, TopologyVO } from '../api/types'
+import type {
+  ClusterDetail as ClusterDetailType,
+  Host,
+  Page,
+  PlanSummary,
+  PluginGroup,
+  RoleVO,
+  TopologyVO,
+} from '../api/types'
 import SchemaForm, { type ParamSchema } from '../components/SchemaForm'
 import PlanPreview from '../components/PlanPreview'
 import StatusBadge from '../components/StatusBadge'
@@ -61,6 +69,10 @@ function computeAssignments(roles: RoleVO[], hosts: Host[]): Assignment[] {
 export default function ClusterCreate() {
   const navigate = useNavigate()
   const [search] = useSearchParams()
+  const { id: editParam } = useParams()
+  const editId = Number(editParam ?? 0)
+  // 修改参数与创建复用同一套向导：/clusters/:id/edit 进入编辑模式
+  const isEdit = Number.isInteger(editId) && editId > 0
   const { message } = AntdApp.useApp()
   const [form] = Form.useForm()
   const [paramForm] = Form.useForm()
@@ -80,13 +92,16 @@ export default function ClusterCreate() {
   const [submitting, setSubmitting] = useState(false)
   // 参数表单在确认页会被卸载，这里保留一份快照用于最终提交
   const [paramsSnapshot, setParamsSnapshot] = useState<Record<string, unknown>>({})
+  // 编辑模式：实例已保存的参数，schema 加载完成后一次性回填到表单
+  const [savedParams, setSavedParams] = useState<Record<string, unknown> | null>(null)
+  const prefilled = useRef(false)
 
   useEffect(() => {
     api
       .get<Page<PluginGroup>>('/plugins')
       .then((res) => {
         setPlugins(res.data.items)
-        if (!pluginName && res.data.items.length > 0) {
+        if (!isEdit && !pluginName && res.data.items.length > 0) {
           const first = res.data.items[0]
           setPluginName(first.name)
           setVersion(first.latestVersion)
@@ -96,9 +111,47 @@ export default function ClusterCreate() {
       .catch((err) => message.error(errorText(err)))
     api
       .get<Page<Host>>('/hosts', { params: { pageSize: 100 } })
-      .then((res) => setHosts(res.data.items.filter((h) => !h.disabled)))
+      // 编辑模式下实例可能在用的主机已下线，仍要展示出来，避免节点数校验误判
+      .then((res) => setHosts(isEdit ? res.data.items : res.data.items.filter((h) => !h.disabled)))
       .catch((err) => message.error(errorText(err)))
-  }, [message, pluginName])
+  }, [message, pluginName, isEdit])
+
+  // 编辑模式先把实例已选好的中间件、拓扑、主机与参数读出来，向导首屏即为原值
+  useEffect(() => {
+    if (!isEdit) return
+    let canceled = false
+    const load = async () => {
+      try {
+        const res = await api.get<ClusterDetailType>(`/clusters/${editId}`)
+        if (canceled) return
+        const { cluster, nodes, params } = res.data
+        let initialParams = params ?? {}
+        try {
+          // 编辑页要能看到已填写的密码：单独解密敏感字段；无权限或解密失败时退回掩码
+          const revealed = await api.get<{ params: Record<string, unknown> }>(
+            `/clusters/${editId}/params/reveal`,
+          )
+          if (canceled) return
+          initialParams = { ...initialParams, ...(revealed.data.params ?? {}) }
+        } catch {
+          /* 保留掩码，输入框按“已设置则留空表示不修改”处理 */
+        }
+        setName(cluster.name)
+        setPluginName(cluster.pluginName)
+        setVersion(cluster.pluginVersion)
+        setTopology(cluster.topology)
+        setSoftware(cluster.softwareVersion)
+        setSelectedHosts([...nodes].sort((a, b) => a.nodeIndex - b.nodeIndex).map((n) => n.hostId))
+        setSavedParams(initialParams)
+      } catch (err) {
+        message.error(errorText(err))
+      }
+    }
+    void load()
+    return () => {
+      canceled = true
+    }
+  }, [editId, isEdit, message])
 
   const plugin = useMemo(() => plugins.find((p) => p.name === pluginName), [plugins, pluginName])
   const pluginVersion = useMemo(
@@ -123,6 +176,13 @@ export default function ClusterCreate() {
       .then((res) => setSchema(res.data))
       .catch((err) => message.error(errorText(err)))
   }, [pluginName, version, message])
+
+  // 参数定义就绪后把实例已保存的参数灌入表单；只回填一次，避免返回上一步时覆盖用户的改动
+  useEffect(() => {
+    if (!isEdit || !schema || !savedParams || prefilled.current) return
+    paramForm.setFieldsValue(savedParams)
+    prefilled.current = true
+  }, [isEdit, schema, savedParams, paramForm])
 
   const chosenHosts = useMemo(
     () => selectedHosts.map((id) => hosts.find((h) => h.id === id)).filter(Boolean) as Host[],
@@ -194,6 +254,12 @@ export default function ClusterCreate() {
     dryRun,
   })
 
+  // 编辑模式只提交参数：中间件、拓扑、软件版本与主机在实例创建后不可变更
+  const buildUpdatePayload = (dryRun: boolean) => ({
+    params: collectParams(),
+    dryRun,
+  })
+
   // 实例名重复校验放在第一步，避免用户走到最后一步才发现重名
   const checkNameAvailable = async (value: string): Promise<boolean> => {
     if (!value) {
@@ -217,20 +283,24 @@ export default function ClusterCreate() {
 
   const goNext = async () => {
     if (step === 0) {
-      if (!name.trim()) {
-        message.warning('请填写实例名称')
-        return
-      }
-      if (!(await checkNameAvailable(name.trim()))) {
-        return
-      }
-      if (!topo) {
-        message.warning('请选择拓扑')
-        return
+      // 编辑模式下这些选项来自已建实例且不可修改，无需再做重名校验
+      if (!isEdit) {
+        if (!name.trim()) {
+          message.warning('请填写实例名称')
+          return
+        }
+        if (!(await checkNameAvailable(name.trim()))) {
+          return
+        }
+        if (!topo) {
+          message.warning('请选择拓扑')
+          return
+        }
       }
     }
     if (step === 1) {
-      if (nodeCountError) {
+      // 编辑模式主机不可变更，节点数是否合法交给服务端校验
+      if (!isEdit && nodeCountError) {
         message.warning(nodeCountError)
         return
       }
@@ -246,8 +316,9 @@ export default function ClusterCreate() {
       setParamsSnapshot(paramForm.getFieldsValue(true) as Record<string, unknown>)
       // 进入确认页前先做一次服务端校验
       try {
-        const payload = buildPayload(true)
-        const res = await api.post('/clusters', payload)
+        const res = isEdit
+          ? await api.patch(`/clusters/${editId}`, buildUpdatePayload(true))
+          : await api.post('/clusters', buildPayload(true))
         setPreview(res.data.plan as PlanSummary)
         setIssues(res.data.issues ?? [])
       } catch (err) {
@@ -259,14 +330,20 @@ export default function ClusterCreate() {
   }
 
   const submit = async () => {
-    const payload = buildPayload(false)
-    if (Object.keys(payload.params).length === 0) {
+    const params = collectParams()
+    if (Object.keys(params).length === 0) {
       message.error('参数未取到，请返回上一步重新填写后再提交')
       return
     }
     setSubmitting(true)
     try {
-      const res = await api.post('/clusters', payload)
+      if (isEdit) {
+        await api.patch(`/clusters/${editId}`, { params, dryRun: false })
+        message.success('参数已更新，重新部署后生效')
+        navigate(`/clusters/${editId}`)
+        return
+      }
+      const res = await api.post('/clusters', buildPayload(false))
       const id = res.data?.cluster?.cluster?.id
       message.success('实例已创建')
       if (id) {
@@ -298,14 +375,25 @@ export default function ClusterCreate() {
 
       {step === 0 && (
         <Card size="small" title="第一步 · 选择中间件与拓扑">
+          {isEdit && (
+            <Alert
+              type="info"
+              showIcon
+              className="mb-4"
+              message="修改实例参数"
+              description="中间件、插件版本、软件版本、拓扑与主机在实例创建后不可变更；已按实例现状回填，请在「配置参数」步骤调整参数。"
+            />
+          )}
           <Form layout="vertical" form={form}>
             <Row gutter={16}>
               <Col xs={24} md={8}>
                 <Form.Item label="实例名称" required>
                   <Input
                     value={name}
+                    disabled={isEdit}
                     onChange={(e) => setName(e.target.value)}
                     onBlur={() => {
+                      if (isEdit) return
                       const v = name.trim()
                       if (v) void checkNameAvailable(v)
                     }}
@@ -317,6 +405,7 @@ export default function ClusterCreate() {
                 <Form.Item label="中间件">
                   <Select
                     value={pluginName}
+                    disabled={isEdit}
                     onChange={(v) => {
                       setPluginName(v)
                       const p = plugins.find((x) => x.name === v)
@@ -332,6 +421,7 @@ export default function ClusterCreate() {
                 <Form.Item label="插件版本">
                   <Select
                     value={version}
+                    disabled={isEdit}
                     onChange={setVersion}
                     options={(plugin?.versions ?? []).map((v) => ({ value: v.version, label: v.version }))}
                   />
@@ -341,6 +431,7 @@ export default function ClusterCreate() {
                 <Form.Item label="软件版本">
                   <Select
                     value={software}
+                    disabled={isEdit}
                     onChange={setSoftware}
                     options={(pluginVersion?.softwareVersions ?? []).map((v) => ({ value: v, label: v }))}
                   />
@@ -355,12 +446,16 @@ export default function ClusterCreate() {
               return (
                 <div
                   key={t.name}
-                  className="cursor-pointer rounded-lg border p-4 transition-colors"
+                  className="rounded-lg border p-4 transition-colors"
                   style={{
+                    cursor: isEdit ? 'not-allowed' : 'pointer',
+                    opacity: isEdit && !active ? 0.6 : 1,
                     borderColor: active ? brand.primary : brand.border,
                     background: active ? '#EFF6FF' : '#fff',
                   }}
-                  onClick={() => setTopology(t.name)}
+                  onClick={() => {
+                    if (!isEdit) setTopology(t.name)
+                  }}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[14px] font-medium" style={{ color: brand.text }}>
@@ -422,6 +517,7 @@ export default function ClusterCreate() {
               rowSelection={{
                 selectedRowKeys: selectedHosts,
                 onChange: (keys) => setSelectedHosts(keys as number[]),
+                getCheckboxProps: () => ({ disabled: isEdit }),
               }}
             />
           )}
@@ -466,7 +562,12 @@ export default function ClusterCreate() {
         <Card size="small" title="第三步 · 配置参数">
           {schema ? (
             <Form form={paramForm} layout="vertical">
-              <SchemaForm schema={schema} form={paramForm} topology={topology} />
+              <SchemaForm
+                schema={schema}
+                form={paramForm}
+                topology={topology}
+                maskSecrets={isEdit}
+              />
             </Form>
           ) : (
             <span className="text-[12px]">正在加载参数定义…</span>
@@ -551,14 +652,14 @@ export default function ClusterCreate() {
             上一步
           </Button>
           <Space>
-            <Button onClick={() => navigate('/catalog')}>取消</Button>
+            <Button onClick={() => navigate(isEdit ? `/clusters/${editId}` : '/catalog')}>取消</Button>
             {step < 3 ? (
-              <Button type="primary" onClick={goNext} disabled={step === 1 && !!nodeCountError}>
+              <Button type="primary" onClick={goNext} disabled={!isEdit && step === 1 && !!nodeCountError}>
                 下一步
               </Button>
             ) : (
               <Button type="primary" loading={submitting} onClick={submit} icon={<Server size={14} />}>
-                创建实例
+                {isEdit ? '保存参数' : '创建实例'}
               </Button>
             )}
           </Space>

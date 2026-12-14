@@ -365,6 +365,32 @@ func (s *ClusterService) Params(ctx context.Context, cluster *store.Cluster) (ma
 	return params, nil
 }
 
+// RevealSecrets 返回解密后的敏感参数，供编辑页回显；其他参数不在此接口暴露。
+func (s *ClusterService) RevealSecrets(ctx context.Context, id uint64) (map[string]any, error) {
+	cluster, err := s.store.Clusters.Get(ctx, id)
+	if err != nil {
+		if store.IsNotFound(err) {
+			return nil, errs.NotFound("实例不存在")
+		}
+		return nil, errs.Internal("查询实例失败").Wrap(err)
+	}
+	params, perr := s.Params(ctx, cluster)
+	if perr != nil {
+		return nil, perr
+	}
+	secrets := map[string]any{}
+	p, ok := s.plugins.Registry().Get(cluster.PluginName, cluster.PluginVersion)
+	if !ok || p.Schema == nil {
+		return secrets, nil
+	}
+	for _, field := range p.Schema.SecretFields() {
+		if v, exists := params[field]; exists {
+			secrets[field] = v
+		}
+	}
+	return secrets, nil
+}
+
 // BuildPlan 为已存在的实例重建计划。
 func (s *ClusterService) BuildPlan(ctx context.Context, cluster *store.Cluster) (*engine.Plan, []plugin.Issue, error) {
 	params, err := s.Params(ctx, cluster)

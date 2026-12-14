@@ -101,6 +101,22 @@ func (h *ClusterHandler) Update(c *gin.Context) {
 	ok(c, gin.H{"cluster": view, "issues": issues})
 }
 
+// RevealSecrets GET /clusters/:id/params/reveal
+// 仅用于编辑页回显已保存的敏感参数（如密码），只返回敏感字段，需要管理员/运维权限。
+func (h *ClusterHandler) RevealSecrets(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	secrets, serr := h.clusters.RevealSecrets(c.Request.Context(), id)
+	if serr != nil {
+		fail(c, serr)
+		return
+	}
+	ok(c, gin.H{"params": secrets})
+}
+
 func (h *ClusterHandler) Create(c *gin.Context) {
 	var in service.CreateClusterInput
 	if err := c.ShouldBindJSON(&in); err != nil {
