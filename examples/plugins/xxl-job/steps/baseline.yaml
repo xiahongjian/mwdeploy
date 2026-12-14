@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: baseline
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 300s
+
+steps:
+  - id: prepare-user-dirs
+    name: 创建 xxl-job 用户与目录
+    actions:
+      - type: baseline
+        name: 创建用户与目录
+        module: users
+        params:
+          user: "{{ .params.serviceUser }}"
+          shell: /sbin/nologin
+          home: "{{ .params.dataDir }}"
+          dirs:
+            - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ .params.configDir }}", owner: "root:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            # 兜底：jar 内置 logback.xml 写死 /var/log/xxl-job，即使启动参数里的
+            # --logging.config 未生效（旧启动脚本/配置缺失），服务也能正常写日志
+            - {path: "/var/log/xxl-job", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "/run/xxl-job", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0755"}
+
+      - type: command
+        name: 修正目录属主
+        sudo: true
+        run: "chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ .params.dataDir | quote }} {{ .params.logDir | quote }} /var/log/xxl-job"
+
+  - id: open-firewall
+    name: 放行 Web 端口
+    actions:
+      - type: baseline
+        name: 放行端口
+        module: firewalld
+        params:
+          state: open-ports
+          ports: "{{ .cluster.ports.web }}/tcp"
+
+  - id: set-ulimit
+    name: 调整文件句柄
+    actions:
+      - type: baseline
+        name: 文件句柄
+        module: ulimit
+        params: {nofile: 65535, nproc: 65535, applyToSystemd: true}

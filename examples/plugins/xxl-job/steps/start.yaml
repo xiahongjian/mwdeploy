@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: start
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 300s
+
+steps:
+  - id: reload-systemd
+    name: 重载 systemd
+    alwaysRun: true
+    actions:
+      - type: command
+        sudo: true
+        run: "systemctl daemon-reload"
+
+  - id: start-xxl-job
+    name: 启动 XXL-JOB Admin
+    timeout: 300s
+    retry: {times: 2, interval: 5s}
+    alwaysRun: true
+    actions:
+      # jar 内置 logback.xml 写死 /var/log/xxl-job；每次启动前兜底创建，
+      # 即使 --logging.config 因启动方式差异未生效，也不会因日志目录缺失而启动失败
+      - type: command
+        name: 确保日志目录可写
+        sudo: true
+        run: "install -d -o {{ .params.serviceUser }} -g {{ .params.serviceUser }} -m 0750 {{ .params.logDir | quote }} /var/log/xxl-job"
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl enable --now xxl-job-admin >/dev/null 2>&1 || true; systemctl restart xxl-job-admin"
+      - type: wait
+        name: 等待 Web 端口
+        until: port
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.web }}"}
+        interval: 3s
+        timeout: 180s
+      - type: wait
+        name: 等待应用就绪
+        until: command
+        params:
+          run: "curl -fsSL -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.web }}{{ .params.contextPath }}/ | grep -q '^200$'"
+          expect: {exitCode: 0}
+        interval: 3s
+        timeout: 180s
+    verify:
+      - type: command
+        name: 校验服务状态
+        run: "systemctl is-active xxl-job-admin"
+        expect: {stdoutContains: active}

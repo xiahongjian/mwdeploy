@@ -13,7 +13,7 @@
 
 1. **Erlang 依赖**：RabbitMQ 4.2.9 需要 Erlang/OTP 27+。`install` 阶段上传并安装本地 `files/erlang-27.3.4.11-1.el7.x86_64.rpm`，并断言 OTP 主版本 ≥ 27。由于 Erlang RPM 为 el7，本插件仅支持 RHEL/CentOS 7。
 2. **Cookie 一致**：`.erlang.cookie` 由参数 `erlangCookie` 统一渲染，`0400` 属主 `rabbitmq`。这是集群组建失败最常见的原因，参数说明中已强调不可随意变更。
-3. **`rabbitmqctl` 包装脚本**：`/usr/local/bin/rabbitmqctl-mw` 以 `runuser -u rabbitmq` 执行并固定 `HOME`，避免 root 读取错误 cookie 路径导致 `unable to connect to node`。同时设置 `ELIXIR_ERL_OPTIONS=+fnu`，避免 RabbitMQ 4.x 的 Elixir CLI 在 latin1 locale 下输出编码警告。所有 `runuser` 调用前都会 `cd` 到 rabbitmq 可访问的数据目录，否则 Erlang 会因当前目录不可读报 `no_dot_erlang.boot eacces`。
+3. **`rabbitmqctl` 包装脚本**：`<installDir>/bin/rabbitmqctl-mw`（`/usr/local/bin/rabbitmqctl-mw` 为软链接）以 `runuser -u rabbitmq` 执行并固定 `HOME`，避免 root 读取错误 cookie 路径导致 `unable to connect to node`。同时设置 `ELIXIR_ERL_OPTIONS=+fnu`，避免 RabbitMQ 4.x 的 Elixir CLI 在 latin1 locale 下输出编码警告。所有 `runuser` 调用前都会 `cd` 到 rabbitmq 可访问的数据目录，否则 Erlang 会因当前目录不可读报 `no_dot_erlang.boot eacces`。
 4. **集群组建**：从节点按 `order: serial` 依次 `stop_app → reset → join_cluster → start_app`；`check` 依据 `rabbit_nodes:all_running()` 数量判断是否已入群，避免重复 `reset` 清空元数据。
 5. **分区处理**：`cluster_partition_handling = pause_minority`，并在 `cluster` 阶段断言 `rabbit_nodes:list_partitions()` 为 0。
 6. **端口**：5672（AMQP）、61613（STOMP）、15672（管理）、15692（Prometheus）、4369（EPMD）、25672（Erlang 分发）。

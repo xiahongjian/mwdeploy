@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: verify-service
+    name: 校验服务状态
+    alwaysRun: true
+    actions:
+      - type: command
+        name: systemctl is-active
+        run: "systemctl is-active nacos"
+        expect: {stdoutContains: active}
+
+  - id: verify-readiness
+    name: 校验服务就绪
+    alwaysRun: true
+    actions:
+      - type: command
+        name: readiness
+        run: "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.http }}/nacos/v1/console/health/readiness | grep -q '^200$'"
+
+  - id: verify-grpc-port
+    name: 校验 gRPC 端口
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 监听 9848
+        run: "ss -lntp 2>/dev/null | grep -q ':{{ .cluster.ports.grpcClient }}\\b'"
+
+  - id: verify-schema
+    name: 校验数据库表
+    when: "params.initSchema"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: config_info
+        env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+        run: "{{ .params.mysqlBin | quote }} -h {{ .params.dbHost | quote }} -P {{ .params.dbPort }} -u {{ .params.dbUser | quote }} -N -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{{ .params.dbName }}' AND table_name='config_info'\" 2>/dev/null | grep -q '^1$'"
+
+  - id: verify-fhs-dirs
+    name: 校验 FHS 目录与软链
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 校验 conf/logs 软链
+        run: "test -d {{ .params.logDir }} && test -L {{ .params.nacosHome }}/conf && test -L {{ .params.nacosHome }}/logs && readlink -f {{ .params.nacosHome }}/conf | grep -qx '{{ .params.configDir }}' && readlink -f {{ .params.nacosHome }}/logs | grep -qx '{{ .params.logDir }}'"
+
+  - id: verify-cluster-conf
+    name: 校验集群成员列表
+    when: "cluster.topology == 'cluster'"
+    alwaysRun: true
+    actions:
+      - type: command
+        name: cluster.conf 行数
+        run: "test $(grep -c ':' {{ .params.configDir }}/cluster.conf) -eq {{ .cluster.nodeCount }}"

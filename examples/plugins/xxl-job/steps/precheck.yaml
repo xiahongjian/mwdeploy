@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: check-os
+    name: 校验操作系统与架构
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ .facts.os.family }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.arch == 'amd64'"
+        message: "当前插件仅支持 x86_64，实际架构 {{ .facts.arch }}"
+
+  - id: check-resources
+    name: 校验资源
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.memTotalMB >= 1024"
+        message: "内存不足 1GB（当前 {{ .facts.memTotalMB }}MB）"
+      - type: assert
+        expr: "facts.diskAvailGB['/'] >= 5"
+        message: "根分区可用空间不足 5GB"
+
+  - id: check-java
+    name: 校验 Java 运行时
+    alwaysRun: true
+    actions:
+      - type: command
+        name: java -version
+        run: "{{ .params.javaBin | quote }} -version 2>&1"
+        expect: {stdoutContains: version}
+
+  - id: check-mysql-client
+    name: 校验 mysql 客户端
+    alwaysRun: true
+    actions:
+      - type: command
+        name: mysql --version
+        run: "{{ .params.mysqlBin | quote }} --version 2>&1"
+        expect: {exitCode: 0}
+
+  - id: check-db-connect
+    name: 校验数据库连接
+    alwaysRun: true
+    actions:
+      - type: command
+        name: SELECT 1
+        env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+        run: "{{ .params.mysqlBin | quote }} -h {{ .params.dbHost | quote }} -P {{ .params.dbPort }} -u {{ .params.dbUser | quote }} -N -e 'SELECT 1' 2>/dev/null | grep -q '^1$'"
+
+  - id: check-port
+    name: 校验 Web 端口
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ .cluster.ports.web }})\\b' | grep -viE 'xxl-job|java' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "端口已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
+
+  - id: check-service-conflict
+    name: 检查 systemd 服务冲突
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 xxl-job-admin.service
+        run: 'if systemctl cat xxl-job-admin.service >/dev/null 2>&1 && ! systemctl cat xxl-job-admin.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 xxl-job-admin.service，请先停止并移除该服务"; exit 1; fi'
+      - type: command
+        name: 检查旧版 xxl-job.service
+        run: 'if systemctl cat xxl-job.service >/dev/null 2>&1; then echo "检测到旧服务 xxl-job.service，请先执行 systemctl disable --now xxl-job && rm -f /etc/systemd/system/xxl-job.service"; exit 1; fi'
+
+  - id: check-sudo
+    name: 校验 sudo 权限
+    alwaysRun: true
+    actions:
+      - type: command
+        name: sudo 探测
+        sudo: true
+        run: "id -u"
+        expect: {stdoutContains: "0"}

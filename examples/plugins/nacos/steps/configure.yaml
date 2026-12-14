@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 300s
+
+steps:
+  - id: render-properties
+    name: 生成 application.properties
+    alwaysRun: true
+    actions:
+      - type: template
+        name: 生成应用配置
+        src: templates/application.properties.tmpl
+        dst: "{{ .params.configDir }}/application.properties"
+        mode: "0640"
+        owner: "root:{{ .params.serviceUser }}"
+        backup: true
+        keepBackups: 5
+        sudo: true
+        skipIfUnchanged: true
+    verify:
+      - type: command
+        name: 校验数据库连接配置
+        run: "grep -q '^spring.sql.init.platform=mysql' {{ .params.configDir }}/application.properties && grep -q 'jdbc:mysql://{{ .params.dbHost }}:{{ .params.dbPort }}/{{ .params.dbName }}' {{ .params.configDir }}/application.properties && grep -q '^nacos.logs.path={{ .params.logDir }}$' {{ .params.configDir }}/application.properties"
+
+  - id: render-cluster-conf
+    name: 生成 cluster.conf
+    when: "cluster.topology == 'cluster'"
+    alwaysRun: true
+    actions:
+      - type: template
+        name: 生成集群成员列表
+        src: templates/cluster.conf.tmpl
+        dst: "{{ .params.configDir }}/cluster.conf"
+        mode: "0640"
+        owner: "root:{{ .params.serviceUser }}"
+        sudo: true
+        skipIfUnchanged: true
+    verify:
+      - type: command
+        name: 校验成员行数
+        run: "test $(grep -c ':' {{ .params.configDir }}/cluster.conf) -eq {{ .cluster.nodeCount }}"
+
+  - id: init-schema
+    name: 初始化数据库表
+    when: "params.initSchema"
+    scope: {targets: primary}
+    timeout: 300s
+    check:
+      type: command
+      env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+      run: "{{ .params.mysqlBin | quote }} -h {{ .params.dbHost | quote }} -P {{ .params.dbPort }} -u {{ .params.dbUser | quote }} -N -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{{ .params.dbName }}' AND table_name='config_info'\" 2>/dev/null | grep -q '^1$'"
+    actions:
+      - type: script
+        name: 导入 mysql-schema.sql
+        src: scripts/init-db.sh
+        interpreter: /bin/bash
+        sudo: true
+        env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+        args:
+          - "{{ .params.mysqlBin }}"
+          - "{{ .params.dbHost }}"
+          - "{{ .params.dbPort | printf \"%v\" }}"
+          - "{{ .params.dbUser }}"
+          - "{{ .params.dbName }}"
+          - "{{ .params.configDir }}/mysql-schema.sql"
+
+  - id: render-launcher
+    name: 生成 nacos 启动命令
+    alwaysRun: true
+    actions:
+      # 脚本放在安装目录内，/usr/local/bin 只放软链接，便于随安装目录整体迁移
+      - type: template
+        name: 生成启动脚本
+        src: templates/nacos-launch.tmpl
+        dst: "{{ .params.installDir }}/bin/nacos"
+        mode: "0755"
+        owner: "root:root"
+        sudo: true
+        skipIfUnchanged: true
+      - type: command
+        name: 建立软链接
+        sudo: true
+        run: "install -d -m 0755 {{ .params.installDir }}/bin && ln -sfn {{ .params.installDir }}/bin/nacos /usr/local/bin/nacos && test -x /usr/local/bin/nacos"
+    verify:
+      - type: command
+        name: 校验启动命令
+        run: "test -L /usr/local/bin/nacos && [ \"$(readlink -f /usr/local/bin/nacos)\" = \"{{ .params.installDir }}/bin/nacos\" ] && grep -q 'nacos.logs.path' {{ .params.installDir }}/bin/nacos"
+
+  - id: render-service
+    name: 生成 systemd 单元
+    alwaysRun: true
+    actions:
+      - type: template
+        src: templates/nacos.service.tmpl
+        dst: "/etc/systemd/system/nacos.service"
+        mode: "0644"
+        owner: "root:root"
+        sudo: true
+        skipIfUnchanged: true
+    verify:
+      - type: command
+        name: 校验 systemd 单元
+        run: "grep -q 'managed-by: mwdeploy' /etc/systemd/system/nacos.service"

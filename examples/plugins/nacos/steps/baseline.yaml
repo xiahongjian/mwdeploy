@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: baseline
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 300s
+
+steps:
+  - id: prepare-user-dirs
+    name: 创建 nacos 用户与目录
+    actions:
+      - type: baseline
+        name: 创建用户与目录
+        module: users
+        params:
+          user: "{{ .params.serviceUser }}"
+          shell: /sbin/nologin
+          home: "{{ .params.nacosHome }}"
+          dirs:
+            - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ .params.configDir }}", owner: "root:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.nacosHome }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.nacosHome }}/data", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.logDir }}/tomcat", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+      - type: command
+        name: 软链 conf 到配置目录
+        sudo: true
+        run: "if [ -e {{ .params.nacosHome }}/conf ] && [ ! -L {{ .params.nacosHome }}/conf ]; then echo '{{ .params.nacosHome }}/conf 已存在且不是软链，请先迁移' >&2; exit 1; fi; ln -sfn {{ .params.configDir }} {{ .params.nacosHome }}/conf"
+      - type: command
+        name: 软链 logs 到日志目录
+        sudo: true
+        run: "if [ -e {{ .params.nacosHome }}/logs ] && [ ! -L {{ .params.nacosHome }}/logs ]; then echo '{{ .params.nacosHome }}/logs 已存在且不是软链，请先迁移' >&2; exit 1; fi; ln -sfn {{ .params.logDir }} {{ .params.nacosHome }}/logs"
+
+  - id: open-firewall
+    name: 放行 Nacos 端口
+    actions:
+      - type: baseline
+        name: 放行端口
+        module: firewalld
+        params:
+          state: open-ports
+          ports:
+            - "{{ .cluster.ports.http }}/tcp"
+            - "{{ .cluster.ports.grpcClient }}/tcp"
+            - "{{ .cluster.ports.grpcServer }}/tcp"
+            - "{{ .cluster.ports.raft }}/tcp"
+
+  - id: set-ulimit
+    name: 调整文件句柄
+    actions:
+      - type: baseline
+        name: 文件句柄
+        module: ulimit
+        params: {nofile: 65535, nproc: 65535, applyToSystemd: true}

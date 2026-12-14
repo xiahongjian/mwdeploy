@@ -1,0 +1,52 @@
+# managed-by: mwdeploy
+# Nacos {{ .software.version }} / topology={{ $.cluster.topology }}
+# 参考官方 conf/application.properties，数据库与鉴权项由 mwdeploy 参数渲染
+
+#*************** Spring Boot ***************#
+server.servlet.contextPath=/nacos
+server.error.include-message=ALWAYS
+server.port={{ .cluster.ports.http }}
+
+#*************** 数据源 ***************#
+spring.sql.init.platform=mysql
+db.num=1
+db.url.0=jdbc:mysql://{{ .params.dbHost }}:{{ .params.dbPort }}/{{ .params.dbName }}?{{ .params.dbUrlParams }}
+db.user.0={{ .params.dbUser }}
+db.password.0={{ .params.dbPassword }}
+
+db.pool.config.connectionTimeout=30000
+db.pool.config.validationTimeout=10000
+db.pool.config.maximumPoolSize={{ .params.dbPoolMax }}
+db.pool.config.minimumIdle={{ .params.dbPoolMinIdle }}
+
+#*************** 配置推送 ***************#
+nacos.config.push.maxRetryTime=50
+
+#*************** 日志 ***************#
+# Nacos 2.3 内置 logback 读取 nacos.logs.path，默认值为 ${user.home}/nacos/logs
+nacos.logs.path={{ .params.logDir }}
+
+#*************** 鉴权 ***************#
+nacos.core.auth.system.type=nacos
+nacos.core.auth.enabled={{ .params.authEnabled }}
+nacos.core.auth.caching.enabled=true
+nacos.core.auth.enable.userAgentAuthWhite=false
+nacos.core.auth.server.identity.key={{ .params.authIdentityKey }}
+nacos.core.auth.server.identity.value={{ .params.authIdentityValue }}
+nacos.core.auth.plugin.nacos.token.secret.key={{ .params.authTokenSecretKey }}
+nacos.core.auth.plugin.nacos.token.expire.seconds=18000
+nacos.security.ignore.urls=/,/error,/**/*.css,/**/*.js,/**/*.html,/**/*.map,/**/*.svg,/**/*.png,/**/*.ico,/console-ui/public/**,/v1/auth/**,/v1/console/health/**,/actuator/**,/v1/console/server/**
+
+#*************** 控制台与访问日志 ***************#
+nacos.console.ui.enabled=true
+server.tomcat.mbeanregistry.enabled=true
+server.tomcat.accesslog.enabled=true
+server.tomcat.accesslog.rotate=true
+server.tomcat.accesslog.file-date-format=.yyyy-MM-dd-HH
+server.tomcat.accesslog.pattern=%h %l %u %t "%r" %s %b %D %{User-Agent}i %{Request-Source}i
+server.tomcat.basedir=file:{{ .params.logDir }}/tomcat
+
+#*************** 关闭默认启用的外部指标导出 ***************#
+management.metrics.export.elastic.enabled=false
+management.metrics.export.influx.enabled=false
+nacos.istio.mcp.server.enabled=false

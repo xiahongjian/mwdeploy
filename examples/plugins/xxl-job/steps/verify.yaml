@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: verify-service
+    name: 校验服务状态
+    alwaysRun: true
+    actions:
+      - type: command
+        name: systemctl is-active
+        run: "systemctl is-active xxl-job-admin"
+        expect: {stdoutContains: active}
+
+  - id: verify-http
+    name: 校验管理界面
+    alwaysRun: true
+    actions:
+      - type: command
+        name: HTTP 200
+        run: "curl -fsSL -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.web }}{{ .params.contextPath }}/ | grep -q '^200$'"
+
+  - id: verify-schema
+    name: 校验数据库表
+    alwaysRun: true
+    actions:
+      - type: command
+        name: xxl_job_info
+        env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+        run: "{{ .params.mysqlBin | quote }} -h {{ .params.dbHost | quote }} -P {{ .params.dbPort }} -u {{ .params.dbUser | quote }} -N -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{{ .params.dbName }}' AND table_name='xxl_job_info'\" 2>/dev/null | grep -q '^1$'"
+
+  - id: verify-command
+    name: 校验全局命令
+    alwaysRun: true
+    actions:
+      - type: command
+        name: xxl-job-admin
+        run: "test -x /usr/local/bin/xxl-job-admin"

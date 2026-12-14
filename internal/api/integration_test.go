@@ -370,6 +370,23 @@ var deployCases = []deployCase{
 			}
 		},
 	},
+	{
+		name: "xxl-job-cluster", plugin: "xxl-job", topology: "cluster", nodes: 3,
+		network: "10.21.18.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir": "/opt/xxl-job",
+				"configDir":  "/etc/opt/xxl-job",
+				"dataDir":    "/var/opt/xxl-job",
+				"javaBin":    "/opt/openjdk/bin/java",
+				"dbHost":     "10.21.10.10",
+				"dbPort":     3306,
+				"dbName":     "xxl_job",
+				"dbUser":     "xxl_job",
+				"dbPassword": "XxlJob#2026Pass",
+			}
+		},
+	},
 }
 
 func (a *testApp) createCluster(tc deployCase) uint64 {
@@ -847,8 +864,8 @@ func TestPluginsResponseShape(t *testing.T) {
 	if uerr := json.Unmarshal(body, &raw); uerr != nil {
 		t.Fatalf("解析响应失败: %v", uerr)
 	}
-	if len(raw.Items) != 11 {
-		t.Fatalf("期望 11 个插件，实际 %d", len(raw.Items))
+	if len(raw.Items) != 13 {
+		t.Fatalf("期望 13 个插件，实际 %d", len(raw.Items))
 	}
 
 	fields := []string{"issues", "topologies", "softwareVersions"}
@@ -884,8 +901,8 @@ func TestDeployAllPlugins(t *testing.T) {
 	if code := app.do("GET", "/plugins", nil, &pluginsResp); code != http.StatusOK {
 		t.Fatalf("查询插件失败: %d", code)
 	}
-	if len(pluginsResp.Items) != 11 {
-		t.Fatalf("期望加载 11 个插件，实际 %d", len(pluginsResp.Items))
+	if len(pluginsResp.Items) != 13 {
+		t.Fatalf("期望加载 13 个插件，实际 %d", len(pluginsResp.Items))
 	}
 
 	for _, tc := range deployCases {

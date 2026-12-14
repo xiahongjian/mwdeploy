@@ -45,31 +45,55 @@ steps:
         owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}"
         backup: false
 
+  - id: ensure-server-link
+    name: 建立 rabbitmq-server 软链接
+    check:
+      type: command
+      run: "test -L /usr/local/bin/rabbitmq-server && [ \"$(readlink -f /usr/local/bin/rabbitmq-server)\" = \"{{ .params.installDir }}/sbin/rabbitmq-server\" ]"
+    actions:
+      - type: command
+        name: 建立软链接
+        sudo: true
+        run: "ln -sfn {{ .params.installDir }}/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server"
+
   - id: render-ctl-wrapper
     name: 生成 rabbitmqctl 包装脚本
     description: 统一以 rabbitmq 用户与正确 HOME 执行，避免 Cookie 读取失败
     check:
       type: command
-      run: "test -x /usr/local/bin/rabbitmqctl-mw && grep -q 'locale charmap' /usr/local/bin/rabbitmqctl-mw"
+      run: "test -L /usr/local/bin/rabbitmqctl-mw && [ \"$(readlink -f /usr/local/bin/rabbitmqctl-mw)\" = \"{{ .params.installDir }}/bin/rabbitmqctl-mw\" ] && grep -q 'locale charmap' {{ .params.installDir }}/bin/rabbitmqctl-mw"
     actions:
+      # 脚本放在安装目录内，/usr/local/bin 只放软链接，便于随安装目录整体迁移
       - type: template
+        name: 生成包装脚本
         src: templates/rabbitmqctl-wrapper.tmpl
-        dst: "/usr/local/bin/rabbitmqctl-mw"
+        dst: "{{ .params.installDir }}/bin/rabbitmqctl-mw"
         mode: "0755"
         owner: "root:root"
+        sudo: true
+      - type: command
+        name: 建立软链接
+        sudo: true
+        run: "install -d -m 0755 {{ .params.installDir }}/bin && ln -sfn {{ .params.installDir }}/bin/rabbitmqctl-mw /usr/local/bin/rabbitmqctl-mw && test -x /usr/local/bin/rabbitmqctl-mw"
 
   - id: render-plugins-wrapper
     name: 生成 rabbitmq-plugins 包装脚本
     description: 固定 HOME、Cookie、enabled_plugins 路径与 UTF-8 locale
     check:
       type: command
-      run: "test -x /usr/local/bin/rabbitmq-plugins-mw && grep -q 'RABBITMQ_ENABLED_PLUGINS_FILE' /usr/local/bin/rabbitmq-plugins-mw && grep -q 'locale charmap' /usr/local/bin/rabbitmq-plugins-mw"
+      run: "test -L /usr/local/bin/rabbitmq-plugins-mw && [ \"$(readlink -f /usr/local/bin/rabbitmq-plugins-mw)\" = \"{{ .params.installDir }}/bin/rabbitmq-plugins-mw\" ] && grep -q 'RABBITMQ_ENABLED_PLUGINS_FILE' {{ .params.installDir }}/bin/rabbitmq-plugins-mw && grep -q 'locale charmap' {{ .params.installDir }}/bin/rabbitmq-plugins-mw"
     actions:
       - type: template
+        name: 生成包装脚本
         src: templates/rabbitmq-plugins-wrapper.tmpl
-        dst: "/usr/local/bin/rabbitmq-plugins-mw"
+        dst: "{{ .params.installDir }}/bin/rabbitmq-plugins-mw"
         mode: "0755"
         owner: "root:root"
+        sudo: true
+      - type: command
+        name: 建立软链接
+        sudo: true
+        run: "install -d -m 0755 {{ .params.installDir }}/bin && ln -sfn {{ .params.installDir }}/bin/rabbitmq-plugins-mw /usr/local/bin/rabbitmq-plugins-mw && test -x /usr/local/bin/rabbitmq-plugins-mw"
 
   - id: render-service
     name: 生成 systemd 单元

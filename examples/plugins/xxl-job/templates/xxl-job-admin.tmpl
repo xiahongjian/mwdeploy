@@ -1,0 +1,6 @@
+#!/bin/sh
+# managed-by: mwdeploy
+# -Dlogback.configurationFile 让 logback 的首次自动初始化就用我们的配置：
+# jar 内置 logback.xml 会先被加载并写 /var/log/xxl-job，失败状态会让 Spring 认为配置有错而中断启动。
+# --logging.config 作为双保险，确保 Spring 重新初始化时仍指向同一文件。
+exec {{ .params.javaBin | quote }} {{ .params.jvmOpts }} -Dlogback.configurationFile={{ .params.configDir }}/logback.xml -jar {{ .params.installDir | quote }}/xxl-job-admin.jar --spring.config.location=file:{{ .params.configDir }}/application.properties --logging.config=file:{{ .params.configDir }}/logback.xml "$@"

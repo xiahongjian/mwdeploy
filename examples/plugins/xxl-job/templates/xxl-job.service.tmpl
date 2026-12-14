@@ -1,0 +1,18 @@
+# managed-by: mwdeploy
+[Unit]
+Description=XXL-JOB Admin ({{ $.cluster.name }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ .params.serviceUser }}
+Group={{ .params.serviceUser }}
+WorkingDirectory={{ .params.dataDir }}
+ExecStart=/usr/local/bin/xxl-job-admin
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

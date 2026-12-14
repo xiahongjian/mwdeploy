@@ -58,6 +58,24 @@ steps:
         run: "{{ .params.installDir }}/bin/mysqld --version"
         expect: {stdoutContains: "{{ .software.version }}"}
 
+  - id: link-binaries
+    name: 建立命令软链
+    description: 将 MySQL 客户端与服务端命令软链到 /usr/local/bin，便于直接调用 mysql/mysqldump 等
+    timeout: 60s
+    check:
+      type: command
+      run: "for p in mysql mysqladmin mysqldump mysqlbinlog mysqlcheck mysqlimport mysqlpump mysqlshow mysqlslap mysql_upgrade mysql_tzinfo_to_sql mysql_secure_installation mysqld mysqld_safe mysqld_multi myisamchk perror; do test -x /usr/local/bin/$p || exit 1; done"
+    actions:
+      - type: command
+        name: 软链到 /usr/local/bin
+        sudo: true
+        run: "for p in mysql mysqladmin mysqldump mysqlbinlog mysqlcheck mysqlimport mysqlpump mysqlshow mysqlslap mysql_upgrade mysql_tzinfo_to_sql mysql_secure_installation mysqld mysqld_safe mysqld_multi myisamchk perror; do ln -sfn {{ .params.installDir }}/bin/$p /usr/local/bin/$p; done"
+    verify:
+      - type: command
+        name: 校验 mysql 命令
+        run: "mysql --version"
+        expect: {stdoutContains: "{{ .software.version }}"}
+
   - id: init-datadir
     name: 初始化数据目录
     timeout: 300s

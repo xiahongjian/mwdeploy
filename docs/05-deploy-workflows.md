@@ -155,6 +155,7 @@ redis-cli -p 26379 -a "$PASS" --no-auth-warning SENTINEL get-master-addr-by-name
 | baseline | `baseline-os` | hosts/SELinux/swap/ulimit/sysctl(mysql)/THP/chrony/端口 | 模块级幂等 |
 | install | `ensure-user-dirs` | `mysql` 用户、`/opt/mysql`、`/var/opt/mysql/data`、`/etc/opt/mysql`、`/run/mysqld` | `id mysql` + 目录存在 |
 | install | `upload-server` → `extract-server` | 上传 `.tar.xz` 并解压 | `mysqld --version` 匹配 |
+| install | `link-binaries` | `mysql`/`mysqldump`/`mysqld` 等软链到 `/usr/local/bin` | 软链存在且可执行 |
 | install | `init-datadir` | `mysqld --initialize-insecure` | `ibdata1` 存在 |
 | install | `install-shell` | 解压 mysql-shell 并软链 | `mysqlsh --version` |
 | install | `install-router` | 解压 mysql-router 并软链 | `mysqlrouter --version` |

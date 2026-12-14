@@ -48,7 +48,13 @@ $pkgs = @(
        Sha='' },
     @{ Plugin='mysql';        File='files/mysql-router-8.0.36-linux-glibc2.28-x86_64.tar.xz';
        Url='https://dev.mysql.com/get/Downloads/MySQL-Router/mysql-router-8.0.36-linux-glibc2.28-x86_64.tar.xz';
-       Sha='' }
+       Sha='' },
+    @{ Plugin='nacos';        File='files/nacos-server-2.3.0.gz';
+       Url='https://github.com/alibaba/nacos/releases/download/2.3.0/nacos-server-2.3.0.tar.gz';
+       Sha='b188e4ec43aa77e932b1e362fac6354c6f28d60017db7995fb1064c431c285b4' },
+    @{ Plugin='xxl-job';      File='files/xxl-job-admin-2.4.0.jar';
+       Url='https://github.com/xuxueli/xxl-job/releases/download/v2.4.0/xxl-job-admin-2.4.0.jar';
+       Sha='8e7b89965209ff2b7249cd66334eeda2ba60f71dc07127f2ca4e9a527f691e08' }
 )
 
 $failed = @()

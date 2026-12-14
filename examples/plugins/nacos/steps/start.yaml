@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: start
+
+defaults:
+  scope: {targets: all, order: rolling, concurrency: 1}
+  timeout: 300s
+
+steps:
+  - id: reload-systemd
+    name: 重载 systemd
+    alwaysRun: true
+    actions:
+      - type: command
+        sudo: true
+        run: "systemctl daemon-reload"
+
+  - id: start-nacos
+    name: 启动 Nacos
+    timeout: 300s
+    retry: {times: 2, interval: 5s}
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 启动并设置开机自启
+        sudo: true
+        run: "systemctl enable --now nacos >/dev/null 2>&1 || true; systemctl restart nacos"
+      - type: wait
+        name: 等待 HTTP 端口
+        until: port
+        params: {host: "{{ .node.ip }}", port: "{{ .cluster.ports.http }}"}
+        interval: 3s
+        timeout: 180s
+      - type: wait
+        name: 等待服务就绪
+        until: command
+        params:
+          run: "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.http }}/nacos/v1/console/health/readiness | grep -q '^200$'"
+          expect: {exitCode: 0}
+        interval: 5s
+        timeout: 180s
+    verify:
+      - type: command
+        name: 校验服务状态
+        run: "systemctl is-active nacos"
+        expect: {stdoutContains: active}

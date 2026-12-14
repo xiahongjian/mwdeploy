@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "javaBin", "dbHost", "dbPort", "dbName", "dbUser", "dbPassword"],
+  "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "nacos",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 10,
+               "help": "该用户不存在时自动创建"}
+    },
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/nacos",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path",
+               "help": "仅存放 bin 与 target；配置、数据、日志分别位于 configDir、nacosHome/data、logDir"}
+    },
+    "nacosHome": {
+      "type": "string", "title": "Nacos Home", "default": "/var/opt/nacos",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 25, "widget": "path",
+               "help": "运行时 nacos.home；其下 data 为数据目录，conf/logs 为指向 configDir/logDir 的软链"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/nacos",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path",
+               "help": "application.properties、cluster.conf、mysql-schema.sql 等"}
+    },
+    "logDir": {
+      "type": "string", "title": "日志目录", "default": "/var/opt/nacos/log",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 35, "widget": "path",
+               "help": "nacos.log 与各模块日志；nacosHome/logs 会软链到该目录"}
+    },
+    "javaBin": {
+      "type": "string", "title": "Java 可执行文件路径", "default": "/opt/openjdk/bin/java",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "runtime", "order": 10,
+               "help": "Nacos 2.3 要求 JDK 8 及以上；可先部署 OpenJDK 插件，或改为系统 Java 绝对路径"}
+    },
+    "jvmOpts": {
+      "type": "string", "title": "JVM 参数", "default": "-Xms512m -Xmx512m -Xmn256m -Duser.timezone=Asia/Shanghai",
+      "x-ui": {"group": "runtime", "order": 20,
+               "help": "集群模式建议按 2GB 堆调整，如 -Xms2g -Xmx2g -Xmn1g"}
+    },
+    "mysqlBin": {
+      "type": "string", "title": "mysql 客户端路径", "default": "mysql",
+      "pattern": "^[/a-zA-Z0-9._-]+$",
+      "x-ui": {"group": "database", "order": 10,
+               "help": "用于连通性检查与导入 conf/mysql-schema.sql"}
+    },
+    "dbHost": {
+      "type": "string", "title": "数据库主机",
+      "pattern": "^[A-Za-z0-9._-]+$", "minLength": 1, "maxLength": 255,
+      "x-ui": {"group": "database", "order": 20}
+    },
+    "dbPort": {
+      "type": "integer", "title": "数据库端口", "default": 3306,
+      "minimum": 1, "maximum": 65535,
+      "x-ui": {"group": "database", "order": 30}
+    },
+    "dbName": {
+      "type": "string", "title": "数据库名", "default": "nacos",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "maxLength": 64,
+      "x-ui": {"group": "database", "order": 40}
+    },
+    "dbUser": {
+      "type": "string", "title": "数据库用户",
+      "pattern": "^[A-Za-z0-9_@.-]{1,128}$",
+      "x-ui": {"group": "database", "order": 50}
+    },
+    "dbPassword": {
+      "type": "string", "title": "数据库密码", "minLength": 1, "maxLength": 128,
+      "x-ui": {"group": "database", "order": 60, "widget": "password", "secret": true,
+               "help": "初始化需要 CREATE DATABASE/CREATE TABLE/INSERT 权限；请避免反斜杠与换行"}
+    },
+    "dbUrlParams": {
+      "type": "string", "title": "JDBC URL 参数",
+      "default": "characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useUnicode=true&useSSL=false&serverTimezone=UTC",
+      "x-ui": {"group": "database", "order": 70}
+    },
+    "dbPoolMax": {
+      "type": "integer", "title": "连接池最大连接数", "default": 20,
+      "minimum": 1, "maximum": 1000,
+      "x-ui": {"group": "database", "order": 80}
+    },
+    "dbPoolMinIdle": {
+      "type": "integer", "title": "连接池最小空闲连接", "default": 2,
+      "minimum": 0, "maximum": 1000,
+      "x-ui": {"group": "database", "order": 90}
+    },
+    "initSchema": {
+      "type": "boolean", "title": "初始化数据库表", "default": true,
+      "x-ui": {"group": "database", "order": 100,
+               "help": "检测 config_info 表不存在时导入安装包自带的 conf/mysql-schema.sql"}
+    },
+    "authEnabled": {
+      "type": "boolean", "title": "启用鉴权", "default": false,
+      "x-ui": {"group": "security", "order": 10,
+               "help": "开启后必须同时填写 token secret key 与 server identity"}
+    },
+    "authTokenSecretKey": {
+      "type": "string", "title": "Token 密钥 (Base64)", "default": "", "maxLength": 512,
+      "x-ui": {"group": "security", "order": 20, "widget": "password", "secret": true,
+               "help": "Base64 编码，解码后至少 32 字节；集群各节点必须一致；开启鉴权时必填"}
+    },
+    "authIdentityKey": {
+      "type": "string", "title": "Server Identity Key", "default": "", "maxLength": 128,
+      "x-ui": {"group": "security", "order": 30,
+               "help": "例如 serverIdentity；开启鉴权时必填"}
+    },
+    "authIdentityValue": {
+      "type": "string", "title": "Server Identity Value", "default": "", "maxLength": 128,
+      "x-ui": {"group": "security", "order": 40, "widget": "password", "secret": true,
+               "help": "开启鉴权时必填，各节点保持一致"}
+    }
+  }
+}

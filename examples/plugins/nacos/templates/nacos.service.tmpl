@@ -1,0 +1,20 @@
+# managed-by: mwdeploy
+[Unit]
+Description=Nacos ({{ $.cluster.name }})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ .params.serviceUser }}
+Group={{ .params.serviceUser }}
+WorkingDirectory={{ .params.nacosHome }}
+Environment=JAVA_HOME={{ dir (dir .params.javaBin) }}
+ExecStart=/usr/local/bin/nacos
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=65535
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

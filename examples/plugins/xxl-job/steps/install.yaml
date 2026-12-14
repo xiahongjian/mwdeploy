@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 600s
+
+steps:
+  - id: upload-jar
+    name: 分发 XXL-JOB Admin JAR
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/xxl-job/xxl-job-admin-{{ .software.version }}.jar"
+    actions:
+      - type: upload
+        name: 分发 JAR
+        src: "files/xxl-job-admin-{{ .software.version }}.jar"
+        dst: "/tmp/mwdeploy/xxl-job/xxl-job-admin-{{ .software.version }}.jar"
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:{{ .software.sha256 }}"
+        sudo: true
+        createDirs: true
+
+  - id: upload-sql
+    name: 分发数据库初始化脚本
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/xxl-job/tables_xxl_job.sql"
+    actions:
+      - type: upload
+        name: 分发 SQL
+        src: "files/tables_xxl_job.sql"
+        dst: "/tmp/mwdeploy/xxl-job/tables_xxl_job.sql"
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:ba50287b544cb4a57e8eb12996c0c2f7dbd3e0a4c536b6a74472a4b087a54196"
+        sudo: true
+        createDirs: true
+
+  - id: install-jar
+    name: 安装 XXL-JOB Admin
+    timeout: 180s
+    check:
+      type: command
+      run: "test -s {{ .params.installDir | quote }}/xxl-job-admin.jar && sha256sum {{ .params.installDir | quote }}/xxl-job-admin.jar | grep -q '{{ .software.sha256 }}'"
+    actions:
+      - type: command
+        name: 复制 JAR 到安装目录
+        sudo: true
+        run: "install -m 0644 -o root -g root /tmp/mwdeploy/xxl-job/xxl-job-admin-{{ .software.version }}.jar {{ .params.installDir | quote }}/xxl-job-admin.jar"
+    verify:
+      - type: command
+        name: 校验文件摘要
+        run: "sha256sum {{ .params.installDir | quote }}/xxl-job-admin.jar | grep -q '{{ .software.sha256 }}'"

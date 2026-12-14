@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 900s
+
+steps:
+  - id: upload-package
+    name: 分发 Nacos 安装包
+    timeout: 900s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/nacos/nacos-server-{{ .software.version }}.tar.gz"
+    actions:
+      - type: upload
+        name: 分发安装包
+        src: "files/nacos-server-{{ .software.version }}.gz"
+        dst: "/tmp/mwdeploy/nacos/nacos-server-{{ .software.version }}.tar.gz"
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:{{ .software.sha256 }}"
+        sudo: true
+        createDirs: true
+
+  - id: extract-install
+    name: 解压安装 Nacos
+    timeout: 300s
+    check:
+      type: command
+      run: "test -f {{ .params.installDir }}/target/nacos-server.jar && test -x {{ .params.installDir }}/bin/startup.sh && test -f {{ .params.configDir }}/mysql-schema.sql && test -L {{ .params.nacosHome }}/conf && test -L {{ .params.nacosHome }}/logs && grep -qx '{{ .software.version }}' {{ .params.installDir }}/.mwdeploy-version"
+    actions:
+      - type: command
+        name: 解压到安装目录
+        sudo: true
+        run: "tar -xzf /tmp/mwdeploy/nacos/nacos-server-{{ .software.version }}.tar.gz -C {{ .params.installDir | quote }} --strip-components=1"
+      - type: command
+        name: 修正属主与权限
+        sudo: true
+        run: "chown -R root:root {{ .params.installDir }}/bin {{ .params.installDir }}/target && chmod -R a+rX {{ .params.installDir }}/bin {{ .params.installDir }}/target && chmod 0750 {{ .params.configDir }} {{ .params.nacosHome }} && chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} {{ .params.nacosHome }}/data {{ .params.logDir }}"
+      - type: command
+        name: 同步默认配置到配置目录
+        sudo: true
+        run: "for f in {{ .params.installDir }}/conf/*; do b=$(basename \"$f\"); case \"$b\" in application.properties|cluster.conf) continue;; esac; cp -a \"$f\" {{ .params.configDir }}/; done"
+      - type: command
+        name: 记录安装版本
+        sudo: true
+        run: "echo '{{ .software.version }}' > {{ .params.installDir }}/.mwdeploy-version"
+    verify:
+      - type: command
+        name: 校验服务端 JAR 与目录
+        run: "test -s {{ .params.installDir }}/target/nacos-server.jar && test -x {{ .params.installDir }}/bin/startup.sh && test -f {{ .params.configDir }}/mysql-schema.sql && test -L {{ .params.nacosHome }}/conf && test -L {{ .params.nacosHome }}/logs"

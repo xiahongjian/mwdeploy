@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 120s
+
+steps:
+  - id: check-os
+    name: 校验操作系统与架构
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ .facts.os.family }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.os.family != 'rhel' || facts.os.versionId matches '^[789]'"
+        message: "RHEL 系要求 7、8 或 9，当前 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.os.family != 'debian' || facts.os.versionId matches '^(20[.]04|22[.]04|24[.]04)'"
+        message: "Debian 系要求 20.04/22.04/24.04，当前 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.arch in ['amd64', 'arm64']"
+        message: "不支持的架构 {{ .facts.arch }}"
+
+  - id: check-resources
+    name: 校验内存与磁盘
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.memTotalMB >= 2048"
+        message: "内存不足 2GB（当前 {{ .facts.memTotalMB }}MB，主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.diskAvailGB['/'] >= 10"
+        message: "根分区可用空间不足 10GB（当前 {{ index .facts.diskAvailGB \"/\" }}GB，主机 {{ .node.ip }}）"
+
+  - id: check-java
+    name: 校验 Java 运行时
+    alwaysRun: true
+    actions:
+      - type: command
+        name: java -version
+        run: "{{ .params.javaBin | quote }} -version 2>&1 | grep -m1 'version' | sed -E 's/.*version \"1\\.8.*/8/; s/.*version \"([0-9]+).*$/\\1/'"
+        expect: {stdoutMatches: "^(8|[1-9][0-9])$"}
+
+  - id: check-mysql-client
+    name: 校验 mysql 客户端
+    alwaysRun: true
+    actions:
+      - type: command
+        name: mysql --version
+        run: "{{ .params.mysqlBin | quote }} --version 2>&1"
+        expect: {exitCode: 0}
+
+  - id: check-db-connect
+    name: 校验数据库连接
+    alwaysRun: true
+    actions:
+      - type: command
+        name: SELECT 1
+        env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+        run: "{{ .params.mysqlBin | quote }} -h {{ .params.dbHost | quote }} -P {{ .params.dbPort }} -u {{ .params.dbUser | quote }} -N -e 'SELECT 1' 2>/dev/null | grep -q '^1$'"
+
+  - id: check-ports
+    name: 校验端口未被占用
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测 HTTP 与 gRPC 端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ .cluster.ports.http }}|{{ .cluster.ports.grpcClient }}|{{ .cluster.ports.grpcServer }}|{{ .cluster.ports.raft }})\\b' | grep -viE 'nacos|java' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "端口已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
+
+  - id: check-auth-config
+    name: 校验鉴权参数
+    when: "params.authEnabled"
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "params.authTokenSecretKey != ''"
+        message: "启用鉴权时必须配置 authTokenSecretKey（Base64，解码后至少 32 字节）"
+      - type: assert
+        expr: "params.authIdentityKey != '' && params.authIdentityValue != ''"
+        message: "启用鉴权时必须配置 authIdentityKey 与 authIdentityValue"
+
+  - id: check-service-conflict
+    name: 检查 systemd 服务冲突
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 nacos.service
+        run: 'if systemctl cat nacos.service >/dev/null 2>&1 && ! systemctl cat nacos.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 nacos.service，请先停止并移除该服务"; exit 1; fi'
+
+  - id: check-sudo
+    name: 校验 sudo 权限
+    alwaysRun: true
+    actions:
+      - type: command
+        name: sudo 探测
+        sudo: true
+        run: "id -u"
+        expect: {stdoutContains: "0"}

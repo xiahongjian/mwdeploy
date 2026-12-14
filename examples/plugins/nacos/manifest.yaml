@@ -1,0 +1,110 @@
+# yaml-language-server: $schema=../schema/manifest.schema.json
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: nacos
+  version: 1.0.0
+  displayName: Nacos
+  category: other
+  description: 服务发现与配置中心，支持单机与多节点集群，元数据存储于外部 MySQL
+  vendor: Alibaba
+  homepage: https://nacos.io
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [registry, config, discovery, java]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["7", "8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64, arm64]
+  minMemoryMB: 2048
+  minDiskGB: 10
+  requiresPackages: [curl, tar, mysql-client]
+
+software:
+  - version: "2.3.0"
+    default: true
+    source:
+      type: file
+      # 官方地址：https://github.com/alibaba/nacos/releases/download/2.3.0/nacos-server-2.3.0.tar.gz
+      url: "https://github.com/alibaba/nacos/releases/download/2.3.0/nacos-server-2.3.0.tar.gz"
+      file: "files/nacos-server-2.3.0.gz"
+      sha256: "b188e4ec43aa77e932b1e362fac6354c6f28d60017db7995fb1064c431c285b4"
+    install:
+      type: tarball
+      stripComponents: 1
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单节点，使用外部 MySQL 存储配置与命名数据
+    nodeRange: {min: 1, max: 1}
+    roles:
+      server:
+        displayName: 服务节点
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: http, port: 8848, protocol: tcp, scope: perNode}
+      - {name: grpcClient, port: 9848, protocol: tcp, scope: perNode}
+      - {name: grpcServer, port: 9849, protocol: tcp, scope: perNode}
+      - {name: raft, port: 7848, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+  - name: cluster
+    displayName: 集群
+    description: 3 节点起，节点通过 cluster.conf 与 Raft 自动组网，共享外部 MySQL
+    nodeRange: {min: 3, max: 9}
+    roles:
+      server:
+        displayName: 集群节点
+        min: 3
+        max: 9
+        primary: true
+    ports:
+      - {name: http, port: 8848, protocol: tcp, scope: perNode}
+      - {name: grpcClient, port: 9848, protocol: tcp, scope: perNode}
+      - {name: grpcServer, port: 9849, protocol: tcp, scope: perNode}
+      - {name: raft, port: 7848, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: runtime, title: 运行时}
+    - {key: database, title: 数据库配置}
+    - {key: security, title: 鉴权配置}
+
+health:
+  - id: nacos-readiness
+    name: Nacos 就绪检查
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.http }}/nacos/v1/console/health/readiness | grep -q '^200$'"

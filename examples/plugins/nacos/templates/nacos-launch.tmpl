@@ -1,0 +1,19 @@
+#!/bin/sh
+# managed-by: mwdeploy
+# Nacos {{ .software.version }} 启动脚本，替代官方 bin/startup.sh（前台运行，供 systemd 托管）
+BASE_DIR='{{ .params.installDir }}'
+NACOS_HOME='{{ .params.nacosHome }}'
+JAVA='{{ .params.javaBin }}'
+
+JAVA_OPT="{{ .params.jvmOpts }}"
+JAVA_OPT="$JAVA_OPT -Dnacos.standalone={{ if eq $.cluster.topology "standalone" }}true{{ else }}false{{ end }}"
+JAVA_OPT="$JAVA_OPT -Dnacos.home=$NACOS_HOME"
+# Nacos 内置 logback（META-INF/logback/nacos.xml）默认写 ${user.home}/nacos/logs，
+# 这里显式指向 FHS 日志目录；nacos.home/logs 也软链到同一位置。
+JAVA_OPT="$JAVA_OPT -Dnacos.logs.path={{ .params.logDir }}"
+# standalone 模式下 Derby 会在 CWD 写 derby.log，统一重定向到日志目录。
+JAVA_OPT="$JAVA_OPT -Dderby.stream.error.file={{ .params.logDir }}/derby.log"
+JAVA_OPT="$JAVA_OPT -Dloader.path=$BASE_DIR/plugins,$BASE_DIR/plugins/health,$BASE_DIR/plugins/cmdb,$BASE_DIR/plugins/selector"
+JAVA_OPT="$JAVA_OPT -Dnacos.member.list="
+
+exec "$JAVA" $JAVA_OPT -jar "$BASE_DIR/target/nacos-server.jar" --spring.config.additional-location=file:{{ .params.configDir }}/ "$@"

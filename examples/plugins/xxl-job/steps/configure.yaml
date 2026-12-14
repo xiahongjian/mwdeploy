@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: configure
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 180s
+
+steps:
+  - id: render-properties
+    name: 生成 application.properties
+    alwaysRun: true
+    actions:
+      - type: template
+        name: 生成应用配置
+        src: templates/application.properties.tmpl
+        dst: "{{ .params.configDir }}/application.properties"
+        mode: "0640"
+        owner: "root:{{ .params.serviceUser }}"
+        backup: true
+        keepBackups: 5
+        skipIfUnchanged: true
+    verify:
+      - type: command
+        name: 校验数据库连接配置
+        run: "grep -q '^spring.datasource.url=jdbc:mysql://{{ .params.dbHost }}:{{ .params.dbPort }}/{{ .params.dbName }}' {{ .params.configDir | quote }}/application.properties"
+      # XxlJobAdminConfig 强依赖 JavaMailSender Bean，缺 spring.mail.host 会启动失败
+      - type: command
+        name: 校验邮件配置存在
+        run: "grep -q '^spring.mail.host=' {{ .params.configDir | quote }}/application.properties"
+
+  - id: render-logback
+    name: 生成 logback 日志配置
+    alwaysRun: true
+    actions:
+      - type: template
+        name: 生成 logback.xml
+        src: templates/logback.xml.tmpl
+        dst: "{{ .params.configDir }}/logback.xml"
+        mode: "0640"
+        owner: "root:{{ .params.serviceUser }}"
+        backup: true
+        keepBackups: 5
+        skipIfUnchanged: true
+
+  - id: init-schema
+    name: 初始化数据库表
+    when: "params.initSchema"
+    scope: {targets: first}
+    timeout: 300s
+    check:
+      type: command
+      env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+      run: "{{ .params.mysqlBin | quote }} -h {{ .params.dbHost | quote }} -P {{ .params.dbPort }} -u {{ .params.dbUser | quote }} -N -e \"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{{ .params.dbName }}' AND table_name='xxl_job_info'\" 2>/dev/null | grep -q '^1$'"
+    actions:
+      - type: script
+        name: 导入 tables_xxl_job.sql
+        src: scripts/init-db.sh
+        interpreter: /bin/bash
+        sudo: true
+        env: {MYSQL_PWD: "{{ .params.dbPassword }}"}
+        args:
+          - "{{ .params.mysqlBin }}"
+          - "{{ .params.dbHost }}"
+          - "{{ .params.dbPort | printf \"%v\" }}"
+          - "{{ .params.dbUser }}"
+          - "{{ .params.dbName }}"
+          - "/tmp/mwdeploy/xxl-job/tables_xxl_job.sql"
+
+  - id: render-command
+    name: 生成 xxl-job-admin 命令
+    check:
+      type: command
+      run: "test -L /usr/local/bin/xxl-job-admin && [ \"$(readlink -f /usr/local/bin/xxl-job-admin)\" = \"{{ .params.installDir }}/bin/xxl-job-admin\" ] && grep -q -- '-Dlogback.configurationFile=' {{ .params.installDir }}/bin/xxl-job-admin"
+    actions:
+      # 脚本放在安装目录内，/usr/local/bin 只放软链接，便于随安装目录整体迁移
+      - type: template
+        name: 生成启动脚本
+        src: templates/xxl-job-admin.tmpl
+        dst: "{{ .params.installDir }}/bin/xxl-job-admin"
+        mode: "0755"
+        owner: "root:root"
+        sudo: true
+        skipIfUnchanged: true
+      - type: command
+        name: 建立软链接
+        sudo: true
+        run: "install -d -m 0755 {{ .params.installDir }}/bin && ln -sfn {{ .params.installDir }}/bin/xxl-job-admin /usr/local/bin/xxl-job-admin && test -x /usr/local/bin/xxl-job-admin"
+
+  - id: render-service
+    name: 生成 systemd 单元
+    check:
+      type: command
+      run: "test -f /etc/systemd/system/xxl-job-admin.service && grep -q 'managed-by: mwdeploy' /etc/systemd/system/xxl-job-admin.service"
+    actions:
+      - type: template
+        src: templates/xxl-job.service.tmpl
+        dst: "/etc/systemd/system/xxl-job-admin.service"
+        mode: "0644"
+        owner: "root:root"

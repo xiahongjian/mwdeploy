@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "configDir", "dataDir", "logDir", "javaBin", "mysqlBin", "dbHost", "dbPort", "dbName", "dbUser", "dbPassword"],
+  "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "xxl-job",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 10,
+               "help": "该用户不存在时自动创建"}
+    },
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/xxl-job",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/xxl-job",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path"}
+    },
+    "dataDir": {
+      "type": "string", "title": "数据目录", "default": "/var/opt/xxl-job",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path"}
+    },
+    "logDir": {
+      "type": "string", "title": "日志目录", "default": "/var/opt/xxl-job/logs",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 50, "widget": "path"}
+    },
+    "webPort": {
+      "type": "integer", "title": "Web 端口", "default": 18080,
+      "minimum": 1, "maximum": 65535,
+      "x-ui": {"group": "network", "order": 10, "help": "覆盖 manifest 中 web 端口声明"}
+    },
+    "contextPath": {
+      "type": "string", "title": "应用 Context Path", "default": "/xxl-job-admin",
+      "pattern": "^/[a-zA-Z0-9._/-]*$",
+      "x-ui": {"group": "network", "order": 20}
+    },
+    "javaBin": {
+      "type": "string", "title": "Java 可执行文件路径", "default": "/opt/openjdk/bin/java",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "runtime", "order": 10,
+               "help": "需先部署 OpenJDK 插件，或改为系统 Java 绝对路径（如 /usr/bin/java）"}
+    },
+    "jvmOpts": {
+      "type": "string", "title": "JVM 参数", "default": "-Xms256m -Xmx512m -Duser.timezone=Asia/Shanghai",
+      "x-ui": {"group": "runtime", "order": 20}
+    },
+    "accessToken": {
+      "type": "string", "title": "调度中心 AccessToken", "default": "", "maxLength": 128,
+      "x-ui": {"group": "runtime", "order": 30, "widget": "password", "secret": true,
+               "help": "执行器需配置相同 token；留空表示不启用"}
+    },
+    "logRetentionDays": {
+      "type": "integer", "title": "日志保留天数", "default": 30,
+      "minimum": -1, "maximum": 3650,
+      "x-ui": {"group": "runtime", "order": 40}
+    },
+    "i18n": {
+      "type": "string", "title": "语言", "default": "zh_CN",
+      "enum": ["zh_CN", "zh_TC", "en"],
+      "x-ui": {"group": "runtime", "order": 50, "widget": "select"}
+    },
+    "mailHost": {
+      "type": "string", "title": "邮件服务器", "default": "127.0.0.1",
+      "pattern": "^[A-Za-z0-9._-]+$", "maxLength": 255,
+      "x-ui": {"group": "runtime", "order": 60,
+               "help": "告警邮件 SMTP 主机；默认本机 25 端口，未部署 MTA 时只会记录发送失败"}
+    },
+    "mailPort": {
+      "type": "integer", "title": "邮件服务器端口", "default": 25,
+      "minimum": 1, "maximum": 65535,
+      "x-ui": {"group": "runtime", "order": 70}
+    },
+    "mailFrom": {
+      "type": "string", "title": "发件人地址", "default": "xxl-job@localhost",
+      "maxLength": 128,
+      "x-ui": {"group": "runtime", "order": 80}
+    },
+    "mailUsername": {
+      "type": "string", "title": "SMTP 用户名", "default": "", "maxLength": 128,
+      "x-ui": {"group": "runtime", "order": 90,
+               "help": "留空表示 SMTP 不认证"}
+    },
+    "mailPassword": {
+      "type": "string", "title": "SMTP 密码", "default": "", "maxLength": 128,
+      "x-ui": {"group": "runtime", "order": 100, "widget": "password", "secret": true,
+               "help": "仅在填写 SMTP 用户名时使用"}
+    },
+    "mailStartTLS": {
+      "type": "boolean", "title": "启用 STARTTLS", "default": false,
+      "x-ui": {"group": "runtime", "order": 110}
+    },
+    "mysqlBin": {
+      "type": "string", "title": "mysql 客户端路径", "default": "mysql",
+      "pattern": "^[/a-zA-Z0-9._-]+$",
+      "x-ui": {"group": "database", "order": 10,
+               "help": "用于连通性检查与初始化 tables_xxl_job.sql"}
+    },
+    "dbHost": {
+      "type": "string", "title": "数据库主机",
+      "pattern": "^[A-Za-z0-9._-]+$", "minLength": 1, "maxLength": 255,
+      "x-ui": {"group": "database", "order": 20}
+    },
+    "dbPort": {
+      "type": "integer", "title": "数据库端口", "default": 3306,
+      "minimum": 1, "maximum": 65535,
+      "x-ui": {"group": "database", "order": 30}
+    },
+    "dbName": {
+      "type": "string", "title": "数据库名", "default": "xxl_job",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "maxLength": 64,
+      "x-ui": {"group": "database", "order": 40}
+    },
+    "dbUser": {
+      "type": "string", "title": "数据库用户",
+      "pattern": "^[A-Za-z0-9_@.-]{1,128}$",
+      "x-ui": {"group": "database", "order": 50}
+    },
+    "dbPassword": {
+      "type": "string", "title": "数据库密码", "minLength": 1, "maxLength": 128,
+      "x-ui": {"group": "database", "order": 60, "widget": "password", "secret": true,
+               "help": "初始化需要 CREATE DATABASE/CREATE TABLE/INSERT 权限；请避免反斜杠与换行"}
+    },
+    "dbUrlParams": {
+      "type": "string", "title": "JDBC URL 参数",
+      "default": "useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai",
+      "x-ui": {"group": "database", "order": 70}
+    },
+    "initSchema": {
+      "type": "boolean", "title": "初始化数据库表", "default": true,
+      "x-ui": {"group": "database", "order": 80,
+               "help": "检测 xxl_job_info 表不存在时导入 files/tables_xxl_job.sql"}
+    }
+  }
+}

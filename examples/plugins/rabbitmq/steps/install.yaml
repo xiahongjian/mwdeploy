@@ -89,7 +89,6 @@ steps:
           tar -xJf /tmp/mwdeploy/rabbitmq-server-generic-unix-{{ .software.version }}.tar.xz -C "$D" --strip-components=1
           chown -R {{ .params.serviceUser }}:{{ .params.serviceUser }} "$D"
           chmod -R a+rX "$D"
-          ln -sf "$D"/sbin/rabbitmq-server /usr/local/bin/rabbitmq-server
     verify:
       - type: command
         name: 校验版本

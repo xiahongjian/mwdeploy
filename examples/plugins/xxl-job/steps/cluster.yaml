@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: cluster
+
+defaults:
+  scope: {targets: first}
+  timeout: 120s
+
+steps:
+  - id: check-cluster-nodes
+    name: 校验集群节点数
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "cluster.nodeCount >= 2"
+        message: "集群拓扑至少需要 2 个节点，当前 {{ .cluster.nodeCount }}"
+
+  - id: check-shared-config
+    name: 校验共享数据库配置
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 数据库配置一致
+        run: "grep -q '^spring.datasource.url=jdbc:mysql://{{ .params.dbHost }}:{{ .params.dbPort }}/{{ .params.dbName }}' {{ .params.configDir | quote }}/application.properties"

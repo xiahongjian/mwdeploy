@@ -22,6 +22,7 @@ Router 为 `assign: colocated` 角色，由 `primary`/`secondary` 的 `alsoRuns`
 7. **Group Replication**：集群模式下 `report_host` 使用主机名（依赖 baseline 写入的 hosts），`group_replication_local_address` 使用节点 IP + `grLocal` 端口；`start_on_boot=OFF` 由 MySQL Shell 接管集群生命周期。
 8. **Router**：`--bootstrap` 从集群读取元数据生成 `mysqlrouter.conf`，随后由独立 systemd 单元托管；`start-router` 使用 `rolling` 顺序，逐个节点确认读写端口可用。
 9. **端口**：3306（MySQL）、33060（X Protocol）、33061（GR 本地地址）、6446/6447（Router 读写/只读）。
+10. **命令软链**：`install` 阶段把 `mysql`、`mysqladmin`、`mysqldump`、`mysqlbinlog`、`mysqlcheck`、`mysqlimport`、`mysqlpump`、`mysqlshow`、`mysqlslap`、`mysql_upgrade`、`mysql_tzinfo_to_sql`、`mysql_secure_installation`、`mysqld`、`mysqld_safe`、`mysqld_multi`、`myisamchk`、`perror` 软链到 `/usr/local/bin`，部署后可直接调用，无需输入完整安装路径。
 
 ## 依赖的 artifacts
 

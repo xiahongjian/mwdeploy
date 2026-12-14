@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../schema/manifest.schema.json
+apiVersion: mwdeploy.io/v1alpha1
+kind: MiddlewarePlugin
+
+metadata:
+  name: xxl-job
+  version: 1.0.0
+  displayName: XXL-JOB Admin
+  category: web
+  description: 分布式任务调度平台管理端，使用外部 MySQL 存储调度元数据
+  vendor: xuxueli
+  homepage: https://www.xuxueli.com/xxl-job/
+  maintainers:
+    - name: MWDeploy Examples
+      email: examples@mwdeploy.local
+  tags: [scheduler, job, java, spring-boot]
+
+platform:
+  compat: ">=0.1.0 <1.0.0"
+  os:
+    - family: rhel
+      versions: ["7", "8", "9"]
+      idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["20.04", "22.04", "24.04"]
+      idLike: [ubuntu]
+  arch: [amd64]
+  minMemoryMB: 1024
+  minDiskGB: 5
+  requiresPackages: [curl, mysql-client]
+
+software:
+  - version: "2.4.0"
+    default: true
+    source:
+      type: file
+      # 官方地址：https://github.com/xuxueli/xxl-job/releases/download/v2.4.0/xxl-job-admin-2.4.0.jar
+      url: "https://github.com/xuxueli/xxl-job/releases/download/v2.4.0/xxl-job-admin-2.4.0.jar"
+      file: "files/xxl-job-admin-2.4.0.jar"
+      sha256: "8e7b89965209ff2b7249cd66334eeda2ba60f71dc07127f2ca4e9a527f691e08"
+    install:
+      type: binary
+
+topologies:
+  - name: standalone
+    displayName: 单机
+    description: 单个 XXL-JOB Admin，连接外部 MySQL
+    nodeRange: {min: 1, max: 1}
+    roles:
+      server:
+        displayName: 调度中心节点
+        min: 1
+        max: 1
+        primary: true
+    ports:
+      - {name: web, port: 18080, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      verify: steps/verify.yaml
+
+  - name: cluster
+    displayName: 多节点集群
+    description: 多个 XXL-JOB Admin 节点共享同一 MySQL，首个节点初始化数据库表
+    nodeRange: {min: 2, max: 10}
+    roles:
+      server:
+        displayName: 调度中心节点
+        min: 2
+        max: 10
+        primary: true
+    ports:
+      - {name: web, port: 18080, protocol: tcp, scope: perNode}
+    steps:
+      precheck: steps/precheck.yaml
+      baseline: steps/baseline.yaml
+      install: steps/install.yaml
+      configure: steps/configure.yaml
+      start: steps/start.yaml
+      cluster: steps/cluster.yaml
+      verify: steps/verify.yaml
+
+params:
+  schema: schema/params.json
+  groups:
+    - {key: basic, title: 基础配置}
+    - {key: network, title: 网络配置}
+    - {key: database, title: 数据库配置}
+    - {key: runtime, title: 运行时}
+
+health:
+  - id: xxl-job-web
+    name: XXL-JOB Admin 健康检查
+    scope: {targets: all}
+    rolling: true
+    timeout: 20s
+    severity: critical
+    check:
+      type: command
+      run: "curl -fsSL -o /dev/null -w '%{http_code}' http://127.0.0.1:{{ .cluster.ports.web }}{{ .params.contextPath }}/ | grep -q '^200$'"
+      expect: {exitCode: 0}
