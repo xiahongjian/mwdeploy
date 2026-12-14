@@ -590,6 +590,8 @@ retry:
   interpreter: /bin/bash
   args: ["{{ .software.version }}", "{{ .params.installDir }}"]
   sudo: true
+  env:
+    MYSQL_PWD: "{{ .params.dbPassword }}"   # 避免密码出现在命令行/进程列表
   timeout: 1800s
   cleanup: true
   remoteDir: /tmp/mwdeploy
@@ -602,6 +604,7 @@ retry:
 | `interpreter` | string | 否 | 按 shebang / `/bin/bash` | 解释器 |
 | `args` | []string | 否 | — | 参数，逐个 `shellQuote` |
 | `sudo` | bool | 否 | false | root 执行 |
+| `env` | map | 否 | — | 追加环境变量（渲染），可配合 `sudo` 使用 |
 | `timeout` | duration | 否 | `600s` | — |
 | `cleanup` | bool | 否 | true | 执行后删除远端临时脚本 |
 | `remoteDir` | string | 否 | `/tmp/mwdeploy` | 落地目录 |

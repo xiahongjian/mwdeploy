@@ -277,9 +277,21 @@ func (r *ActionRunner) runScript(ctx context.Context, a *plugin.Action) error {
 		cmdline += " " + strings.Join(args, " ")
 	}
 
+	// 脚本动作同样支持 env（如 MYSQL_PWD），与 command 动作保持一致：
+	// 之前漏传会让脚本里的客户端拿不到密码，表现为「Access denied ... (using password: NO)」
+	env := map[string]string{}
+	for k, v := range a.Env {
+		rendered, rerr := r.render(v)
+		if rerr != nil {
+			return rerr
+		}
+		env[k] = rendered
+	}
+
 	res, err := r.env.Exec.Run(ctx, executor.Command{
 		Cmd:     cmdline,
 		Sudo:    a.Sudo,
+		Env:     env,
 		Timeout: parseDuration(a.Timeout, 30*time.Minute),
 	})
 	if err != nil {

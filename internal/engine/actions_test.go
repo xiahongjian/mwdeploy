@@ -1,6 +1,9 @@
 package engine
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/mwdeploy/mwdeploy/internal/executor"
@@ -77,5 +80,55 @@ func TestSetResultTrimsTrailingNewline(t *testing.T) {
 	}
 	if res["stderr"] != "warn" {
 		t.Fatalf("stderr 应去掉行尾换行，实际 %q", res["stderr"])
+	}
+}
+
+// captureExec 记录下发的命令，用于断言动作参数是否被正确传递。
+type captureExec struct {
+	commands []executor.Command
+}
+
+func (c *captureExec) Probe(context.Context) (executor.Facts, error) { return executor.Facts{}, nil }
+
+func (c *captureExec) Run(_ context.Context, cmd executor.Command) (executor.Result, error) {
+	c.commands = append(c.commands, cmd)
+	return executor.Result{ExitCode: 0}, nil
+}
+
+func (c *captureExec) Upload(context.Context, executor.UploadRequest) error { return nil }
+
+func (c *captureExec) Download(context.Context, string, int64) ([]byte, error) { return nil, nil }
+
+func (c *captureExec) Close() error { return nil }
+
+// TestRunScriptPassesEnv 保证脚本动作的 env 会传给执行器。
+// xxl-job / nacos 的数据库初始化脚本依赖 MYSQL_PWD，漏传会表现为无密码连接被拒绝。
+func TestRunScriptPassesEnv(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "init-db.sh"), []byte("#!/bin/bash\necho ok\n"), 0o600); err != nil {
+		t.Fatalf("准备脚本失败: %v", err)
+	}
+
+	fake := &captureExec{}
+	r := NewActionRunner(&ExecEnvironment{
+		Exec: fake,
+		Root: root,
+		Vars: map[string]any{"params": map[string]any{"dbPassword": "S3cret#2026"}},
+	})
+	err := r.runScript(context.Background(), &plugin.Action{
+		Type:        "script",
+		Src:         "init-db.sh",
+		Interpreter: "/bin/bash",
+		Sudo:        true,
+		Env:         map[string]string{"MYSQL_PWD": "{{ .params.dbPassword }}"},
+	})
+	if err != nil {
+		t.Fatalf("执行脚本失败: %v", err)
+	}
+	if len(fake.commands) == 0 {
+		t.Fatal("脚本未下发到执行器")
+	}
+	if got := fake.commands[0].Env["MYSQL_PWD"]; got != "S3cret#2026" {
+		t.Fatalf("脚本 env 未正确传递，实际 %q", got)
 	}
 }

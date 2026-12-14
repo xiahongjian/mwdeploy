@@ -20,11 +20,27 @@ func String(s string) string {
 	if s == "" {
 		return s
 	}
-	out := kvPattern.ReplaceAllString(s, "$1$2"+mask)
+	out := kvPattern.ReplaceAllStringFunc(s, func(m string) string {
+		sub := kvPattern.FindStringSubmatch(m)
+		if len(sub) < 4 {
+			return mask
+		}
+		// MySQL 客户端报错里的 "(using password: YES/NO)" 是诊断信息而非敏感值，保留原样
+		if isAuthHint(sub[3]) {
+			return m
+		}
+		return sub[1] + sub[2] + mask
+	})
 	out = urlPattern.ReplaceAllString(out, "$1"+mask+"$3")
 	out = keyPattern.ReplaceAllString(out, "-----BEGIN PRIVATE KEY-----"+mask+"-----END PRIVATE KEY-----")
 	out = flagPattern.ReplaceAllString(out, "$1 "+mask)
 	return out
+}
+
+// isAuthHint 判断是否只是“是否使用了密码”这类提示，而不是密码本身。
+func isAuthHint(v string) bool {
+	v = strings.Trim(v, "()'\" ")
+	return strings.EqualFold(v, "yes") || strings.EqualFold(v, "no")
 }
 
 // Line 对单行做脱敏，超长时截断。
