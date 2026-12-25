@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: precheck
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 20}
+  timeout: 120s
+
+steps:
+  - id: check-os
+    name: 校验操作系统与架构
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.os.family in ['rhel', 'debian']"
+        message: "不支持的系统家族 {{ .facts.os.family }}（主机 {{ .node.ip }}）"
+      - type: assert
+        expr: "facts.arch == 'amd64'"
+        message: "当前插件仅支持 x86_64，实际架构 {{ .facts.arch }}"
+
+  - id: check-resources
+    name: 校验资源
+    alwaysRun: true
+    actions:
+      - type: assert
+        expr: "facts.memTotalMB >= 1024"
+        message: "内存不足 1GB（当前 {{ .facts.memTotalMB }}MB）"
+      - type: assert
+        expr: "facts.diskAvailGB['/'] >= 5"
+        message: "根分区可用空间不足 5GB"
+
+  - id: check-ports
+    name: 校验端口
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 探测 API 与控制台端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ .cluster.ports.api }})\\b' | grep -viE 'minio' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "API 端口已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
+      - type: command
+        name: 探测控制台端口
+        sudo: true
+        run: "ss -lntp 2>/dev/null | grep -E ':({{ .cluster.ports.console }})\\b' | grep -viE 'minio' || true"
+      - type: assert
+        expr: "result.stdout == ''"
+        message: "控制台端口已被占用：{{ .result.stdout }}（主机 {{ .node.ip }}）"
+
+  - id: check-service-conflict
+    name: 检查 systemd 服务冲突
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 检查 minio.service
+        run: 'if systemctl cat minio.service >/dev/null 2>&1 && ! systemctl cat minio.service | grep -q "managed-by: mwdeploy"; then echo "已存在非 mwdeploy 管理的 minio.service，请先停止并移除该服务"; exit 1; fi'
+
+  - id: check-sudo
+    name: 校验 sudo 权限
+    alwaysRun: true
+    actions:
+      - type: command
+        name: sudo 探测
+        sudo: true
+        run: "id -u"
+        expect: {stdoutContains: "0"}

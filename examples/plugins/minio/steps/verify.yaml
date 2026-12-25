@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: verify
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 90s
+
+steps:
+  - id: verify-version
+    name: 校验 minio 与 mc 版本
+    alwaysRun: true
+    actions:
+      - type: command
+        name: minio --version
+        run: "{{ .params.installDir | quote }}/minio --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}
+      - type: command
+        name: mc --version
+        run: "{{ .params.installDir | quote }}/mc --version 2>&1"
+        expect: {stdoutContains: "RELEASE.2025-05-21T01-59-54Z"}
+
+  - id: verify-live
+    name: 校验存活端点
+    alwaysRun: true
+    actions:
+      - type: command
+        name: /minio/health/live
+        run: "curl -fsS -o /dev/null http://127.0.0.1:{{ .cluster.ports.api }}/minio/health/live"
+
+  - id: verify-ready
+    name: 校验就绪端点
+    alwaysRun: true
+    actions:
+      - type: command
+        name: /minio/health/ready
+        run: "curl -fsS -o /dev/null http://127.0.0.1:{{ .cluster.ports.api }}/minio/health/ready"
+
+  - id: verify-console
+    name: 校验控制台入口
+    alwaysRun: true
+    actions:
+      - type: command
+        name: 控制台首页
+        run: "curl -fsSL -o /dev/null http://127.0.0.1:{{ .cluster.ports.console }}/"
+
+  - id: verify-service
+    name: 校验服务状态
+    alwaysRun: true
+    actions:
+      - type: command
+        name: systemctl is-active
+        run: "systemctl is-active minio"
+        expect: {stdoutContains: active}

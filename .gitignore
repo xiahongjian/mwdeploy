@@ -40,3 +40,5 @@ examples/plugins/*/files/*.ez
 examples/plugins/*/files/*.deb
 examples/plugins/*/files/*.jar
 examples/plugins/*/files/*.sha256sum.txt
+examples/plugins/*/files/minio
+examples/plugins/*/files/mc

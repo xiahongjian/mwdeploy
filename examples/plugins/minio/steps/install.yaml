@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=../../schema/steps.schema.json
+phase: install
+
+defaults:
+  scope: {targets: all, order: parallel, concurrency: 10}
+  timeout: 600s
+
+steps:
+  - id: upload-minio
+    name: 分发 MinIO 服务端
+    timeout: 600s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/minio/minio-{{ .software.version }}"
+    actions:
+      - type: upload
+        name: 分发 minio 二进制
+        src: "files/minio"
+        dst: "/tmp/mwdeploy/minio/minio-{{ .software.version }}"
+        mode: "0755"
+        owner: root:root
+        checksum: "sha256:{{ .software.sha256 }}"
+        sudo: true
+        createDirs: true
+
+  - id: upload-mc
+    name: 分发 mc 客户端
+    timeout: 600s
+    check:
+      type: command
+      run: "test -f /tmp/mwdeploy/minio/mc-RELEASE.2025-05-21T01-59-54Z"
+    actions:
+      - type: upload
+        name: 分发 mc 二进制
+        src: "files/mc"
+        dst: "/tmp/mwdeploy/minio/mc-RELEASE.2025-05-21T01-59-54Z"
+        mode: "0755"
+        owner: root:root
+        checksum: "sha256:fb11c542a9d781fb228de1126c267a7933e98bee831654462fb352d5c9e94d24"
+        sudo: true
+        createDirs: true
+
+  - id: install-binaries
+    name: 安装 minio 与 mc
+    timeout: 180s
+    check:
+      type: command
+      run: "test -x {{ .params.installDir | quote }}/minio && test -x {{ .params.installDir | quote }}/mc && sha256sum {{ .params.installDir | quote }}/minio | grep -q '{{ .software.sha256 }}' && sha256sum {{ .params.installDir | quote }}/mc | grep -q 'fb11c542a9d781fb228de1126c267a7933e98bee831654462fb352d5c9e94d24'"
+    actions:
+      - type: command
+        name: 复制二进制到安装目录
+        sudo: true
+        run: "install -m 0755 -o root -g root /tmp/mwdeploy/minio/minio-{{ .software.version }} {{ .params.installDir | quote }}/minio && install -m 0755 -o root -g root /tmp/mwdeploy/minio/mc-RELEASE.2025-05-21T01-59-54Z {{ .params.installDir | quote }}/mc"
+    verify:
+      - type: command
+        name: 校验 minio 版本
+        run: "{{ .params.installDir | quote }}/minio --version 2>&1"
+        expect: {stdoutContains: "{{ .software.version }}"}
+      - type: command
+        name: 校验 mc 版本
+        run: "{{ .params.installDir | quote }}/mc --version 2>&1"
+        expect: {stdoutContains: "RELEASE.2025-05-21T01-59-54Z"}
+
+  - id: link-commands
+    name: 创建全局命令软链
+    check:
+      type: command
+      run: "test -L /usr/local/bin/minio && test -L /usr/local/bin/mc && [ \"$(readlink -f /usr/local/bin/minio)\" = \"{{ .params.installDir }}/minio\" ] && [ \"$(readlink -f /usr/local/bin/mc)\" = \"{{ .params.installDir }}/mc\" ]"
+    actions:
+      - type: command
+        name: 链接 minio 与 mc
+        sudo: true
+        run: "ln -sfn {{ .params.installDir | quote }}/minio /usr/local/bin/minio && ln -sfn {{ .params.installDir | quote }}/mc /usr/local/bin/mc"

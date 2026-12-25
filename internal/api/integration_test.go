@@ -387,6 +387,19 @@ var deployCases = []deployCase{
 			}
 		},
 	},
+	{
+		name: "minio-standalone", plugin: "minio", topology: "standalone", nodes: 1,
+		network: "10.21.19.",
+		params: func() map[string]any {
+			return map[string]any{
+				"installDir":   "/opt/minio",
+				"dataDir":      "/var/opt/minio/data",
+				"configDir":    "/etc/opt/minio",
+				"rootUser":     "minioadmin",
+				"rootPassword": "Minio#2026Pass",
+			}
+		},
+	},
 }
 
 func (a *testApp) createCluster(tc deployCase) uint64 {
@@ -892,8 +905,8 @@ func TestPluginsResponseShape(t *testing.T) {
 	if uerr := json.Unmarshal(body, &raw); uerr != nil {
 		t.Fatalf("解析响应失败: %v", uerr)
 	}
-	if len(raw.Items) != 13 {
-		t.Fatalf("期望 13 个插件，实际 %d", len(raw.Items))
+	if len(raw.Items) != 14 {
+		t.Fatalf("期望 14 个插件，实际 %d", len(raw.Items))
 	}
 
 	fields := []string{"issues", "topologies", "softwareVersions"}
@@ -929,8 +942,8 @@ func TestDeployAllPlugins(t *testing.T) {
 	if code := app.do("GET", "/plugins", nil, &pluginsResp); code != http.StatusOK {
 		t.Fatalf("查询插件失败: %d", code)
 	}
-	if len(pluginsResp.Items) != 13 {
-		t.Fatalf("期望加载 13 个插件，实际 %d", len(pluginsResp.Items))
+	if len(pluginsResp.Items) != 14 {
+		t.Fatalf("期望加载 14 个插件，实际 %d", len(pluginsResp.Items))
 	}
 
 	for _, tc := range deployCases {

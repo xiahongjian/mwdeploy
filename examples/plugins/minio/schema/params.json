@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["installDir", "dataDir", "configDir", "rootUser", "rootPassword"],
+  "properties": {
+    "serviceUser": {
+      "type": "string", "title": "运行服务的用户", "default": "minio",
+      "pattern": "^[a-z_][a-z0-9_-]{0,31}$",
+      "x-ui": {"group": "basic", "order": 10,
+               "help": "该用户不存在时自动创建"}
+    },
+    "installDir": {
+      "type": "string", "title": "安装目录", "default": "/opt/minio",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 20, "widget": "path",
+               "help": "存放 minio 与 mc 二进制，并在 /usr/local/bin 建软链"}
+    },
+    "dataDir": {
+      "type": "string", "title": "数据目录", "default": "/var/opt/minio/data",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 30, "widget": "path",
+               "help": "对象数据与 .minio.sys 元数据落盘目录"}
+    },
+    "configDir": {
+      "type": "string", "title": "配置目录", "default": "/etc/opt/minio",
+      "pattern": "^/[a-zA-Z0-9._/-]+$",
+      "x-ui": {"group": "basic", "order": 40, "widget": "path",
+               "help": "存放 minio.env 与 certs 证书目录"}
+    },
+    "rootUser": {
+      "type": "string", "title": "管理员账号", "default": "minioadmin",
+      "pattern": "^[A-Za-z0-9._-]{3,64}$",
+      "x-ui": {"group": "basic", "order": 50,
+               "help": "MINIO_ROOT_USER，控制台与 mc 登录使用"}
+    },
+    "rootPassword": {
+      "type": "string", "title": "管理员密码", "minLength": 8, "maxLength": 128,
+      "x-ui": {"group": "basic", "order": 60, "widget": "password", "secret": true,
+               "help": "MINIO_ROOT_PASSWORD，至少 8 位；生产环境请勿使用默认值"}
+    },
+    "apiPort": {
+      "type": "integer", "title": "S3 API 端口", "default": 9000,
+      "minimum": 1, "maximum": 65535,
+      "x-ui": {"group": "network", "order": 10,
+               "help": "覆盖 manifest 中 api 端口声明（--address）"}
+    },
+    "consolePort": {
+      "type": "integer", "title": "控制台端口", "default": 9001,
+      "minimum": 1, "maximum": 65535,
+      "x-ui": {"group": "network", "order": 20,
+               "help": "覆盖 manifest 中 console 端口声明（--console-address）"}
+    }
+  }
+}

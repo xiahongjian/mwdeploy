@@ -54,7 +54,13 @@ $pkgs = @(
        Sha='b188e4ec43aa77e932b1e362fac6354c6f28d60017db7995fb1064c431c285b4' },
     @{ Plugin='xxl-job';      File='files/xxl-job-admin-2.4.0.jar';
        Url='https://github.com/xuxueli/xxl-job/releases/download/v2.4.0/xxl-job-admin-2.4.0.jar';
-       Sha='8e7b89965209ff2b7249cd66334eeda2ba60f71dc07127f2ca4e9a527f691e08' }
+       Sha='8e7b89965209ff2b7249cd66334eeda2ba60f71dc07127f2ca4e9a527f691e08' },
+    @{ Plugin='minio';        File='files/minio';
+       Url='https://dl.min.io/server/minio/release/linux-amd64/archive/minio.RELEASE.2025-05-24T17-08-30Z';
+       Sha='fe8b37f38487b6caf758a71d6669a8c42a9a3ec88e7381cc24a39f067b0fa4c9' },
+    @{ Plugin='minio';        File='files/mc';
+       Url='https://dl.min.io/client/mc/release/linux-amd64/archive/mc.RELEASE.2025-05-21T01-59-54Z';
+       Sha='fb11c542a9d781fb228de1126c267a7933e98bee831654462fb352d5c9e94d24' }
 )
 
 $failed = @()
