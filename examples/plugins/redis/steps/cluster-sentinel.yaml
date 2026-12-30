@@ -36,7 +36,7 @@ steps:
         name: 等待已知哨兵数达到法定人数
         until: command
         params:
-          run: "test $(redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} --no-auth-warning -a {{ .params.password | quote }} SENTINEL sentinels {{ .cluster.name }} | grep -c '^name$') -ge {{ .params.sentinelQuorum }}"
+          run: "test $(redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} SENTINEL sentinels {{ .cluster.name }} | grep -c '^name$') -ge {{ .params.sentinelQuorum }}"
           expect: {exitCode: 0}
         interval: 5s
         timeout: 240s
@@ -48,7 +48,7 @@ steps:
     actions:
       - type: command
         name: 获取哨兵记录的主节点
-        run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} --no-auth-warning -a {{ .params.password | quote }} SENTINEL get-master-addr-by-name {{ .cluster.name }} | head -1"
+        run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} SENTINEL get-master-addr-by-name {{ .cluster.name }} | head -1"
       - type: assert
         expr: "result.stdout == cluster.primaryIp"
         message: "哨兵 {{ .node.ip }} 记录的主节点为 {{ .result.stdout }}，期望 {{ .cluster.primaryIp }}"

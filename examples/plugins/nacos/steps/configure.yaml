@@ -46,7 +46,8 @@ steps:
   - id: init-schema
     name: 初始化数据库表
     when: "params.initSchema"
-    scope: {targets: primary}
+    # 集群角色所有节点都声明为 primary 角色，这里只应由首个节点执行一次建库建表
+    scope: {targets: first}
     timeout: 300s
     check:
       type: command

@@ -9,6 +9,8 @@ steps:
   - id: reload-systemd
     name: 重载 systemd
     alwaysRun: true
+    # 仅启动步骤需要按节点滚动并过健康闸门；daemon-reload 可并行执行
+    scope: {targets: all, order: parallel}
     actions:
       - type: command
         sudo: true

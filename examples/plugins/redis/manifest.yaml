@@ -139,7 +139,7 @@ health:
     severity: critical
     check:
       type: command
-      run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} --no-auth-warning -a {{ .params.password | quote }} SENTINEL get-master-addr-by-name {{ .cluster.name }}"
+      run: "redis-cli -h {{ .node.ip }} -p {{ .cluster.ports.sentinel }} SENTINEL get-master-addr-by-name {{ .cluster.name }}"
       expect: {stdoutContains: "{{ .cluster.primaryIp }}"}
 
 reserved: {}
