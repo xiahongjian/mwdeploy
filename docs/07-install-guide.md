@@ -265,3 +265,25 @@ curl -fsS http://127.0.0.1:8080/readyz
 | 部署报 `host_unreachable` | 确认平台到目标机 22 端口、凭据、`sudo -n` 可用 |
 | 日志不刷新 | 反向代理未开启 WebSocket 升级；或前端检测到断线（顶部黄条） |
 | 目标机 `too many authentication failures` | 凭据配置了多把密钥/密码，目标机 `MaxAuthTries` 过小；精简凭据 |
+
+---
+
+## 12. 故障演练
+
+上线前建议在独立的测试环境执行故障演练，验证「前置校验拦截 → 失败现场快照 → 环境恢复后续跑」闭环。
+`test/drill/run-drill.ps1` 基于 Docker 目标容器注入四类故障：
+
+| 场景 | 故障注入 | 预期阶段 | 恢复后 |
+| --- | --- | --- | --- |
+| `port-conflict` | 目标机占用 6379 | `precheck` 失败 | 续跑成功 |
+| `network` | 目标机 `systemctl stop ssh` | `precheck` 失败（`host_unreachable`） | 续跑成功 |
+| `disk-full` | `/opt/redis` 挂载 1MB tmpfs | `install` 失败（`No space left on device`） | 续跑成功 |
+| `interrupted` | 平台进程重启 | 任务标记 `failed(interrupted)` | 续跑成功 |
+
+```powershell
+./test/drill/run-drill.ps1           # 一键起停容器并跑全部场景
+./test/drill/run-drill.ps1 -Reuse    # 复用已启动的 test/docker 环境
+```
+
+结果写入 `test/drill/last-drill-result.txt`。失败现场快照（配置阶段失败后的备份、渲染文件与目录）
+可用 `test/docker/verify-snapshot.ps1` 专项验证。演练仅操作 `test/docker` 临时容器，详见 `test/drill/README.md`。

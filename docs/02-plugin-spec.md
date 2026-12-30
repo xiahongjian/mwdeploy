@@ -32,9 +32,9 @@
 2. 以 `_` 或 `.` 开头的目录不会被当作插件（如 `_backup`），可用于存放备份。
 3. 随包目录由发布包提供，升级时整体替换 `plugins/`；自定义目录不受升级影响。
 4. 开发期 `go run` 时不存在 `<exeDir>/plugins`，需显式指定 `--plugins-dir ./examples/plugins`。
-3. 内置目录每次启动按文件内容比对覆盖，保证与二进制版本一致；外部目录内容不受影响。
-4. `plugins.builtin.enabled: false` 可关闭内置分发，仅使用外部目录。
-5. 新增插件并希望**随二进制分发**时，必须把它加入 `examples/plugins/embed.go` 的 `//go:embed` 列表并重新构建；仅现场投放则只需复制到 `plugins.dir`，无需重新编译。
+5. 内置目录每次启动按文件内容比对覆盖，保证与二进制版本一致；外部目录内容不受影响。
+6. `plugins.builtin.enabled: false` 可关闭内置分发，仅使用外部目录。
+7. 新增插件并希望**随二进制分发**时，必须把它加入 `examples/plugins/embed.go` 的 `//go:embed` 列表并重新构建；仅现场投放则只需复制到 `plugins.dir`，无需重新编译。
 
 ### 1.2 目录规范（FHS）
 
@@ -88,7 +88,7 @@ redis/                              # 目录名 = metadata.name
 ├── scripts/
 │   └── install-nginx.sh
 ├── files/
-│   └── redis-5.0.14.tar.gz         # 可选，file 类型安装包（相对路径引用）
+│   └── redis-6.2.6.tar.gz          # 可选，file 类型安装包（相对路径引用）
 ├── icons/
 │   └── redis.svg
 ├── checksums.txt                   # 必填（发布时生成）
@@ -97,7 +97,9 @@ redis/                              # 目录名 = metadata.name
 
 **路径规则**：所有引用路径必须为**相对插件根目录**的 POSIX 路径，禁止 `..`、绝对路径、反斜杠。平台加载时做 `filepath.Clean` 后校验前缀。
 
-**安装包目录**：`type: file` 的安装包统一放 `files/`，`source.file` 与步骤内 `upload.src` 均写相对路径（如 `files/redis-5.0.14.tar.gz`）；含 `{{ }}` 的路径在加载期跳过存在性校验，由运行时读取报错。
+**安装包目录**：`type: file` 的安装包统一放 `files/`，`source.file` 与步骤内 `upload.src` 均写相对路径（如 `files/redis-6.2.6.tar.gz`）；含 `{{ }}` 的路径在加载期跳过存在性校验，由运行时读取报错。
+
+**基础镜像依赖**：目标机 Bash 脚本引用的命令（如 `ss`、`curl`、`tar`、`xz`、`systemctl`、`getent`）需在基线或镜像中可用；`script` 动作以 `#!/usr/bin/env bash` 开头。跨平台差异（如 Erlang RPM 仅 RHEL7、deb 仅 Ubuntu 22.04）通过 `facts.os.family` 与动作级 `when` 在同一 `install.yaml` 中分支处理，参见 `examples/plugins/rabbitmq/steps/install.yaml`。
 
 ---
 
@@ -1048,3 +1050,39 @@ reserved: {}
 ```
 
 完整可运行示例见 `examples/plugins/`（redis 为最完整参考实现）。
+
+---
+
+## 14. 开发与验证工作流（定稿）
+
+按以下步骤开发一个可交付插件：
+
+```bash
+# 1. 复制骨架并填写 manifest.yaml / schema/params.json / steps/*.yaml / templates/*
+cp -r examples/plugins/redis ./data/plugins/my-plugin
+
+# 2. 静态校验（YAML 结构、字段引用、变量命名空间、安全红线、compat）
+./bin/mwdeploy plugin validate ./data/plugins/my-plugin
+
+# 3. 生成 checksums.txt（发布/随包分发必做）
+cd ./data/plugins/my-plugin
+find . -type f ! -name 'checksums.txt' ! -name 'checksums.txt.sig' -print0 \
+  | sort -z | xargs -0 sha256sum > checksums.txt
+cd -
+
+# 4. 配置 plugins.dir 指向开发目录，启动平台（watch: true 自动热加载）
+MWDEPLOY_PLUGINS_DIR=./data/plugins ./bin/mwdeploy --config config.yaml
+```
+
+**验证清单**（与上表 §12 配合）：
+
+| 阶段 | 验证方式 |
+| --- | --- |
+| 静态 | `plugin validate` 无错误；`checksums.txt` 一致；开启信任时 `plugin sign` 签名通过 |
+| 单机 | 假执行器 `go test ./internal/api -run TestDeployAllPlugins` 通过；真实 Docker 环境 `./test/docker/run.ps1 -Only <plugin>` 通过 |
+| 幂等 | 同一实例二次部署全部 `already_done`，不重复执行破坏性动作 |
+| 续跑 | 注入一次步骤失败 → 检查 `contextSnapshot` → 排除故障 → `POST /tasks/:id/retry` 续跑成功 |
+| 故障演练 | 断网、端口占用、磁盘满与平台重启四类场景见 `test/drill/run-drill.ps1` 与 `docs/07-install-guide.md` §12 |
+
+> 契约版本当前为 `mwdeploy.io/v1alpha1`（已在 M4/M5 阶段稳定）；按 §11 的演进规则，
+> 仅新增动作类型、新增阶段或修改字段语义时才升 `apiVersion`，计划于 v1.0 正式转正为 `mwdeploy.io/v1`。

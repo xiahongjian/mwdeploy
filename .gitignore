@@ -47,3 +47,4 @@ examples/plugins/*/files/mc
 /test/docker/work/
 /test/docker/last-result.txt
 /test/docker/work-build-*.log
+/test/drill/last-drill-result.txt
