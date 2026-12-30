@@ -647,10 +647,13 @@ func (r *ActionRunner) readSource(src string) ([]byte, error) {
 			name = parts[0]
 		}
 		fileName := parts[len(parts)-1]
-		candidates := []string{
-			filepath.Join(r.env.Root, "files", fileName),
-			filepath.Join(r.env.Root, "..", "..", "artifacts", name, fileName),
+		candidates := []string{filepath.Join(r.env.Root, "files", fileName)}
+		if len(parts) > 2 {
+			// 文档约定缓存布局 artifacts/<name>/<version>/<fileName>，优先于旧版扁平布局
+			version := parts[len(parts)-2]
+			candidates = append(candidates, filepath.Join(r.env.Root, "..", "..", "artifacts", name, version, fileName))
 		}
+		candidates = append(candidates, filepath.Join(r.env.Root, "..", "..", "artifacts", name, fileName))
 		for _, c := range candidates {
 			if data, err := os.ReadFile(c); err == nil {
 				return data, nil
