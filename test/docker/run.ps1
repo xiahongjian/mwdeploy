@@ -1,6 +1,6 @@
 param(
     [int]$Nodes = 4,
-    [int]$RhelNodes = 3,
+    [int]$RhelNodes = 0,
     [string]$ApiAddr = '127.0.0.1:18141',
     [string[]]$Only = @(),
     [int]$TimeoutSec = 1800
@@ -95,6 +95,15 @@ for ($i = 1; $i -le $RhelNodes; $i++) {
     $rhelHosts += $h
 }
 
+# 各用例在共享的测试容器上顺序执行，每个插件的 baseline sysctl/ulimit profile 会以
+# 相同优先级写入 /var/lib/mwdeploy/baseline，跨插件同键不同值会触发冲突检测。
+# 用例之间清理测试容器的 baseline 状态，使每个用例独立校验自身基线。
+function Reset-BaselineState {
+    foreach ($n in @($ubuntuHosts + $rhelHosts | ForEach-Object { $_.name })) {
+        docker exec $n sh -c 'rm -f /var/lib/mwdeploy/baseline/sysctl/*.conf /var/lib/mwdeploy/baseline/ulimit/*.conf' *> $null
+    }
+}
+
 $mysqlStandaloneIp = $ubuntuHosts[[Math]::Min(3, $ubuntuHosts.Count - 1)].ip
 $esIp = $ubuntuHosts[0].ip
 $ctx = @{ mysqlIp = $mysqlStandaloneIp; esIp = $esIp }
@@ -116,7 +125,7 @@ $cases = @(
        params = @{ installDir = '/opt/mysql'; dataDir = '/var/opt/mysql/data'; rootPassword = 'Mysql#2026Pass' } },
     @{ name = 'elasticsearch-cluster'; plugin = 'elasticsearch'; topology = 'cluster'; group = 'ubuntu'; nodes = [Math]::Min(3, $ubuntuHosts.Count)
        params = @{ installDir = '/opt/elasticsearch'; esClusterName = 'docker-es'; heapSize = '512m' } },
-    @{ name = 'rabbitmq-cluster'; plugin = 'rabbitmq'; topology = 'cluster'; group = 'rhel'; nodes = [Math]::Min(3, $rhelHosts.Count)
+    @{ name = 'rabbitmq-cluster'; plugin = 'rabbitmq'; topology = 'cluster'; group = 'ubuntu'; nodes = [Math]::Min(3, $ubuntuHosts.Count)
        params = @{ installDir = '/opt/rabbitmq'; erlangCookie = 'RabbitCookie2026'; adminPassword = 'Rabbit#2026Pass' } },
     @{ name = 'nacos-cluster'; plugin = 'nacos'; topology = 'cluster'; group = 'ubuntu'; nodes = [Math]::Min(3, $ubuntuHosts.Count)
        params = @{ installDir = '/opt/nacos'; javaBin = '/opt/openjdk/bin/java'; mysqlBin = 'mysql'; dbHost = '__MYSQL_IP__'; dbPort = 3306; dbName = 'nacos'; dbUser = 'root'; dbPassword = 'Mysql#2026Pass' } },
@@ -147,6 +156,7 @@ foreach ($c in $cases) {
     }
     $targets = if ($null -ne $c.hostIndex) { @($pool[$c.hostIndex]) } else { @($pool[0..($c.nodes - 1)]) }
     $hostIds = @($targets | ForEach-Object { [uint64]$_.id })
+    Reset-BaselineState
 
     try {
         $clusters = Invoke-Api GET '/clusters?pageSize=200'

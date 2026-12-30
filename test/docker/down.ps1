@@ -1,6 +1,6 @@
 param(
     [int]$Nodes = 4,
-    [int]$RhelNodes = 3,
+    [int]$RhelNodes = 0,
     [string]$Network = 'mwdeploy-test',
     [string]$Tag = 'mw-target',
     [string]$RhelTag = 'mw-rhel',

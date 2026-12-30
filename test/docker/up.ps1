@@ -1,6 +1,6 @@
 param(
     [int]$Nodes = 4,
-    [int]$RhelNodes = 3,
+    [int]$RhelNodes = 0,
     [string]$UbuntuImage = 'mwdeploy-target:22.04',
     [string]$RhelImage = 'mwdeploy-target:el7',
     [string]$Network = 'mwdeploy-test',
@@ -40,17 +40,17 @@ if (-not $SkipImage) {
     docker build -t $UbuntuImage -f test/docker/Dockerfile.target test/docker
     if ($LASTEXITCODE -ne 0) { throw 'Ubuntu 目标机镜像构建失败' }
 
-    if (-not $SkipRhel -and (Test-Path 'test/docker/Dockerfile.target.el7')) {
-        Write-Output '==> 构建 EL7 目标机镜像（RabbitMQ 专用）'
+    if (-not $SkipRhel -and $RhelNodes -gt 0 -and (Test-Path 'test/docker/Dockerfile.target.el7')) {
+        Write-Output '==> 构建 EL7 目标机镜像（可选，RabbitMQ RHEL7 兼容参考）'
         docker build -t $RhelImage -f test/docker/Dockerfile.target.el7 test/docker
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning 'EL7 目标机镜像构建失败，后续 RabbitMQ 用例将不可用（可加 -SkipRhel 忽略）'
+            Write-Warning 'EL7 目标机镜像构建失败，跳过 EL7 目标机'
             $SkipRhel = $true
         }
     }
 }
 
-if ($SkipRhel) { $RhelNodes = 0 }
+if ($SkipRhel -or $RhelNodes -le 0) { $SkipRhel = $true; $RhelNodes = 0 }
 
 # 固定网段与 IP，保证重建容器后 IP 不变
 docker network inspect $Network *> $null

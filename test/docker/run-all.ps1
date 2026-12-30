@@ -3,7 +3,7 @@
 #   ./test/docker/run-all.ps1
 param(
     [int]$Nodes = 4,
-    [int]$RhelNodes = 3,
+    [int]$RhelNodes = 0,
     [string]$ResultFile = 'test/docker/last-result.txt'
 )
 

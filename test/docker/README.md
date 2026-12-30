@@ -7,14 +7,13 @@
 ```
 Windows 宿主机 ──HTTP 127.0.0.1:18141──► mw-platform 容器（Ubuntu 22.04 + mwdeploy Linux 二进制）
                                               │  Docker 网络 mwdeploy-test（172.31.0.0/16）
-                    ┌─────────────────────────┼──────────────────────────┐
-             mw-target-1..4（Ubuntu 22.04）                        mw-rhel-1..3（CentOS 7）
-             172.31.0.11..14  systemd+sshd                        172.31.0.21..23（RabbitMQ 专用）
+                    mw-target-1..4（Ubuntu 22.04）
+                    172.31.0.11..14  systemd+sshd
 ```
 
 - 平台与目标容器在同一用户自定义网络：平台用容器 IP 直连 SSH，目标节点之间也能用容器 IP 互访（多节点集群必需）。
 - 平台容器只读挂载 `examples/plugins` → `/opt/mwdeploy/plugins`、`test/docker/work/artifacts` → `/opt/mwdeploy/artifacts`；平台二进制通过 `docker cp` 复制进容器并 `chmod +x`（规避 Windows 挂载无执行位），SQLite 放容器内 `/tmp/app.db`（规避 bind mount 文件锁）。
-- 目标机镜像使用**中科大镜像源**：Ubuntu `http://mirrors.ustc.edu.cn/ubuntu/`，EL7 使用 `centos-vault`。
+- 目标机镜像使用**中科大镜像源** `http://mirrors.ustc.edu.cn/ubuntu/`；另有可选 `Dockerfile.target.el7`（`centos-vault`，EL7 systemd 219 与 WSL2 cgroup v2 不兼容，仅作 RHEL7 参考）。
 
 ## 前置条件
 
@@ -29,7 +28,7 @@ Windows 宿主机 ──HTTP 127.0.0.1:18141──► mw-platform 容器（Ubunt
 ./test/docker/prepare-artifacts.ps1
 
 # 2) 构建 Linux 平台二进制、目标镜像，启动 1 平台 + 4 Ubuntu 目标机 + 3 EL7 目标机
-./test/docker/up.ps1 -Nodes 4 -RhelNodes 3
+./test/docker/up.ps1 -Nodes 4
 
 # 3) 快速冒烟（openjdk 提供 Java，minio 验证模板/健康快照）
 ./test/docker/run.ps1 -Only openjdk,minio
@@ -41,11 +40,12 @@ Windows 宿主机 ──HTTP 127.0.0.1:18141──► mw-platform 容器（Ubunt
 ./test/docker/verify-snapshot.ps1
 
 # 6) 清理容器与网络（-Images 同时清理目标镜像）
-./test/docker/down.ps1 -Nodes 4 -RhelNodes 3
+./test/docker/down.ps1 -Nodes 4
 ```
 
 说明：
 
+- `run.ps1` 在用例之间清理共享目标容器的 `/var/lib/mwdeploy/baseline/{sysctl,ulimit}` profile 状态，避免不同插件在相同优先级下对同一内核参数给出不同值而触发基线冲突；真实部署中不同中间件应使用不同主机或由 `os-baseline` 显式统一参数。
 - `run.ps1` 会为每个用例创建实例并等待部署结束，随后断言：任务 `succeeded`、全部步骤 `succeeded/skipped`、实例详情 `health` 快照非空且 `status=passed`、`summary.failed=0`、`checks>0`（`os-baseline` 无 `manifest.health` 跳过），并检查 verify 阶段确实执行了 `health-*` 步骤。失败时打印末尾日志与失败步骤。
 - `minio` 用例通过后还会触发一次 `verify` 任务，断言健康快照的 `taskId` 被刷新。
 - 内存提示：Docker Desktop 虚拟机内存有限（本机 11GB）时，多个 JVM 插件（Elasticsearch、Nacos、Logstash、MySQL Cluster）同时运行可能拖慢/阻塞平台。按批次用 `-Only` 分段验证，批次间可 `docker exec mw-target-X systemctl stop <svc>` 释放内存。
@@ -61,7 +61,7 @@ Windows 宿主机 ──HTTP 127.0.0.1:18141──► mw-platform 容器（Ubunt
 | mysql-innodbcluster | mysql | innodbcluster 3 台 | 8.0.42 | 本地 8.0.36 包已截断；artifacts: shell 8.0.36 + router 8.0.42 |
 | mysql-standalone | mysql | standalone 1 台（target-4） | 8.0.42 | 作为 nacos/xxl-job 的外部 MySQL |
 | elasticsearch-cluster | elasticsearch | cluster 3 台 | 6.8.12 | 系统 JDK 11；heap 512m；各节点并行启动 |
-| rabbitmq-cluster | rabbitmq | cluster 3 台（EL7） | 4.2.9 | **受限**：EL7 systemd 219 在 WSL2 cgroup v2 下无法完成初始化，见下 |
+| rabbitmq-cluster | rabbitmq | cluster 3 台 | 4.2.9 | Erlang 27.3.4.11 deb 归档（Ubuntu 22.04 源） |
 | nacos-cluster | nacos | cluster 3 台 | 2.3.0 | 外部 MySQL（standalone 节点）；JDK 11 |
 | xxl-job-cluster | xxl-job | cluster 2 台 | 2.4.0 | 外部 MySQL；首个节点初始化库表 |
 | logstash | logstash | standalone 1 台 | 6.8.12 | 系统 JDK 11，指向 ES 节点 |
