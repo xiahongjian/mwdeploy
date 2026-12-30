@@ -31,9 +31,12 @@ export default function LogConsole({ taskId, hosts }: Props) {
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
   const socketRef = useRef<WebSocket | null>(null)
+  const allLogsRef = useRef<TaskLog[]>([])
   const bufferRef = useRef<string[]>([])
   const autoRef = useRef(true)
   const filterRef = useRef<number | undefined>(undefined)
+  const hostsRef = useRef(hosts)
+  hostsRef.current = hosts
 
   const [autoScroll, setAutoScroll] = useState(true)
   const [filterHost, setFilterHost] = useState<number | undefined>(undefined)
@@ -41,15 +44,15 @@ export default function LogConsole({ taskId, hosts }: Props) {
   const [lineCount, setLineCount] = useState(0)
 
   const hostName = useCallback(
-    (id: number) => hosts.find((h) => h.id === id)?.name ?? (id ? `#${id}` : 'platform'),
-    [hosts],
+    (id: number) => hostsRef.current.find((h) => h.id === id)?.name ?? (id ? `#${id}` : 'platform'),
+    [],
   )
 
-  const write = useCallback(
+  // 将单条日志写入终端（不做筛选，筛选由调用方负责）
+  const appendToTerm = useCallback(
     (log: TaskLog) => {
       const term = termRef.current
       if (!term) return
-      if (filterRef.current && log.hostId !== filterRef.current) return
       const ts = dayjs(log.ts).format('HH:mm:ss.SSS')
       const prefix = `\x1b[90m${ts}\x1b[0m \x1b[36m[${hostName(log.hostId)}]\x1b[0m `
       const text = `${prefix}${colorOf(log.level)}${log.line}\x1b[0m`
@@ -61,13 +64,30 @@ export default function LogConsole({ taskId, hosts }: Props) {
     [hostName],
   )
 
+  const write = useCallback(
+    (log: TaskLog) => {
+      allLogsRef.current.push(log)
+      if (filterRef.current && log.hostId !== filterRef.current) return
+      appendToTerm(log)
+    },
+    [appendToTerm],
+  )
+
   useEffect(() => {
     autoRef.current = autoScroll
   }, [autoScroll])
 
+  // 切换主机筛选时，用已缓存的全部日志重绘终端，使历史日志也立即生效
   useEffect(() => {
     filterRef.current = filterHost
-  }, [filterHost])
+    termRef.current?.clear()
+    bufferRef.current = []
+    setLineCount(0)
+    for (const log of allLogsRef.current) {
+      if (filterRef.current && log.hostId !== filterRef.current) continue
+      appendToTerm(log)
+    }
+  }, [filterHost, appendToTerm])
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -118,6 +138,7 @@ export default function LogConsole({ taskId, hosts }: Props) {
 
   useEffect(() => {
     let cancelled = false
+    allLogsRef.current = []
     bufferRef.current = []
     termRef.current?.clear()
     setLineCount(0)
@@ -231,6 +252,7 @@ export default function LogConsole({ taskId, hosts }: Props) {
             icon={<Eraser size={13} />}
             onClick={() => {
               termRef.current?.clear()
+              allLogsRef.current = []
               bufferRef.current = []
               setLineCount(0)
             }}
