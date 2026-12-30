@@ -20,10 +20,13 @@ import { api, errorText } from '../api/client'
 import type { Credential, Page, SystemInfo } from '../api/types'
 import EmptyState from '../components/EmptyState'
 import UsersPanel from './settings/UsersPanel'
+import AuditPanel from './settings/AuditPanel'
+import { useAuth } from '../auth/AuthContext'
 import { brand } from '../theme'
 
 export default function Settings() {
   const { message } = AntdApp.useApp()
+  const { user } = useAuth()
   const [credForm] = Form.useForm()
 
   const [credentials, setCredentials] = useState<Credential[]>([])
@@ -167,6 +170,15 @@ export default function Settings() {
               </Card>
             ),
           },
+          ...(user?.role === 'admin'
+            ? [
+                {
+                  key: 'audit',
+                  label: '审计日志',
+                  children: <AuditPanel />,
+                },
+              ]
+            : []),
           {
             key: 'system',
             label: '系统信息',

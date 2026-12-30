@@ -322,3 +322,37 @@ export interface SystemInfo {
   startedAt: string
   uptime: string
 }
+
+export interface AuditLog {
+  id: number
+  actorId: number
+  actorName: string
+  action: string
+  targetType: string
+  targetId: string
+  detail?: Record<string, unknown>
+  ip: string
+  requestId: string
+  createdAt: string
+}
+
+export interface ObservabilitySummary {
+  windowDays: number
+  total: number
+  succeeded: number
+  failed: number
+  canceled: number
+  successRate: number
+  byStatus: { status: string; count: number }[]
+  slowSteps: {
+    id: number
+    taskId: number
+    phase: string
+    stepId: string
+    stepName: string
+    hostId: number
+    status: string
+    durationMs: number
+    startedAt?: string
+  }[]
+}
