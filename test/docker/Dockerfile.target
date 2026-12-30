@@ -3,15 +3,24 @@
 FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
+
+# 使用中科大镜像源，避免默认 archive.ubuntu.com 在当前网络下更新缓慢/失败
+RUN printf 'deb http://mirrors.ustc.edu.cn/ubuntu/ jammy main restricted universe multiverse\n\
+deb http://mirrors.ustc.edu.cn/ubuntu/ jammy-updates main restricted universe multiverse\n\
+deb http://mirrors.ustc.edu.cn/ubuntu/ jammy-backports main restricted universe multiverse\n\
+deb http://mirrors.ustc.edu.cn/ubuntu/ jammy-security main restricted universe multiverse\n' > /etc/apt/sources.list \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
         openssh-server sudo systemd systemd-sysv dbus \
-        iproute2 procps curl ca-certificates tar gzip xz-utils \
+        iproute2 procps curl ca-certificates tar gzip xz-utils hostname netcat-openbsd \
         gnupg lsb-release apt-transport-https vim-tiny \
         build-essential pkg-config libpcre3-dev libpcre2-dev zlib1g-dev libssl-dev \
         libaio1 libnuma1 numactl python3 \
-        openjdk-21-jre-headless \
-    && rm -rf /var/lib/apt/lists/*
+        openjdk-11-jre-headless \
+        mysql-client keepalived libncurses5 libtinfo5 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /etc/systemd/system/multi-user.target.wants \
+    && ln -sf /lib/systemd/system/ssh.service /etc/systemd/system/multi-user.target.wants/ssh.service
 
 # root 密码登录，供平台以 password 凭据接入
 RUN mkdir -p /run/sshd \
@@ -20,8 +29,6 @@ RUN mkdir -p /run/sshd \
     && sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config \
     && sed -i 's/^#\?UsePAM.*/UsePAM no/' /etc/ssh/sshd_config
 
-# 注意：RabbitMQ 3.13 需要 Erlang/OTP 26+，Ubuntu 22.04 自带版本过旧。
-# Erlang 改在容器启动后由 up.ps1 通过 docker exec 安装（BuildKit 在此环境无法解析该源域名）。
 EXPOSE 22
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]

@@ -1,13 +1,21 @@
 # 校验安装包结构与插件的 stripComponents / 期望路径是否匹配
 # 不依赖 Docker，直接用 Windows 自带 tar（bsdtar）读取包头
 $ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location $root
 
 $targets = @(
-    @{ plugin = 'redis';         file = 'redis-5.0.14.tar.gz';                        strip = 1; expect = 'bin/redis-server';        kind = 'gzip' },
-    @{ plugin = 'nginx';         file = 'nginx-1.24.0.tar.gz';                        strip = 1; expect = 'configure';               kind = 'gzip' },
-    @{ plugin = 'mysql';         file = 'mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz'; strip = 1; expect = 'bin/mysqld';           kind = 'xz' },
-    @{ plugin = 'rabbitmq';      file = 'rabbitmq-server-generic-unix-3.13.3.tar.xz'; strip = 1; expect = 'sbin/rabbitmq-server'; kind = 'xz' },
-    @{ plugin = 'elasticsearch'; file = 'elasticsearch-8.13.4-linux-x86_64.tar.gz';   strip = 1; expect = 'bin/elasticsearch';     kind = 'gzip' }
+    @{ plugin = 'redis';         file = 'redis-6.2.6.tar.gz';                                  strip = 1; expect = 'src/Makefile';        kind = 'gzip' },
+    @{ plugin = 'nginx';         file = 'nginx-1.24.0.tar.gz';                                 strip = 1; expect = 'configure';           kind = 'gzip' },
+    @{ plugin = 'mysql';         file = 'mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz';          strip = 1; expect = 'bin/mysqld';          kind = 'xz' },
+    @{ plugin = 'rabbitmq';      file = 'rabbitmq-server-generic-unix-4.2.9.tar.xz';           strip = 1; expect = 'sbin/rabbitmq-server'; kind = 'xz' },
+    @{ plugin = 'elasticsearch'; file = 'elasticsearch-6.8.12.tar.gz';                         strip = 1; expect = 'bin/elasticsearch';    kind = 'gzip' },
+    @{ plugin = 'logstash';      file = 'logstash-6.8.12.tar.gz';                              strip = 1; expect = 'bin/logstash';        kind = 'gzip' },
+    @{ plugin = 'openjdk';       file = 'microsoft-jdk-11.0.33.1-linux-x64.tar.gz';            strip = 1; expect = 'bin/java';             kind = 'gzip' },
+    @{ plugin = 'prometheus';    file = 'prometheus-3.13.5.linux-amd64.tar.gz';                strip = 1; expect = 'prometheus';           kind = 'gzip' },
+    @{ plugin = 'node_exporter'; file = 'node_exporter-1.13.1.linux-amd64.tar.gz';             strip = 1; expect = 'node_exporter';        kind = 'gzip' },
+    @{ plugin = 'grafana';       file = 'grafana_12.4.17_47432725128_linux_amd64.tar.gz';      strip = 1; expect = 'bin/grafana-server';   kind = 'gzip' },
+    @{ plugin = 'nacos';         file = 'nacos-server-2.3.0.gz';                               strip = 1; expect = 'target/nacos-server.jar'; kind = 'gzip' }
 )
 
 $fail = 0

@@ -42,3 +42,8 @@ examples/plugins/*/files/*.jar
 examples/plugins/*/files/*.sha256sum.txt
 examples/plugins/*/files/minio
 examples/plugins/*/files/mc
+
+# Docker 端到端测试运行时数据与下载的额外 artifacts
+/test/docker/work/
+/test/docker/last-result.txt
+/test/docker/work-build-*.log

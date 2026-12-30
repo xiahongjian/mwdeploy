@@ -2,7 +2,8 @@
 # 用法（在仓库根目录）：
 #   ./test/docker/run-all.ps1
 param(
-    [int]$Nodes = 3,
+    [int]$Nodes = 4,
+    [int]$RhelNodes = 3,
     [string]$ResultFile = 'test/docker/last-result.txt'
 )
 
@@ -12,7 +13,7 @@ Push-Location $root
 try {
     "" | Set-Content $ResultFile -Encoding utf8
     "=== $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') up.ps1 ===" | Tee-Object -FilePath $ResultFile -Append
-    ./test/docker/up.ps1 -Nodes $Nodes *>&1 | Tee-Object -FilePath $ResultFile -Append
+    ./test/docker/up.ps1 -Nodes $Nodes -RhelNodes $RhelNodes *>&1 | Tee-Object -FilePath $ResultFile -Append
 
     "=== run.ps1 ===" | Tee-Object -FilePath $ResultFile -Append
     ./test/docker/run.ps1 -Nodes $Nodes *>&1 | Tee-Object -FilePath $ResultFile -Append

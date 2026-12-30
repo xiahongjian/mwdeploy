@@ -1,0 +1,26 @@
+# MWDeploy 目标机测试镜像：CentOS 7（EL7）+ systemd + sshd
+# RabbitMQ 插件仅支持 RHEL/CentOS 7（依赖 el7 Erlang RPM 与 yum）
+FROM centos:7
+
+ENV container=docker
+
+# CentOS 7 官方源已归档，改用中科大 centos-vault 镜像（7.9.2009）
+RUN rm -f /etc/yum.repos.d/*.repo \
+    && printf '[base]\nname=CentOS-7.9.2009 - Base\nbaseurl=http://mirrors.ustc.edu.cn/centos-vault/7.9.2009/os/$basearch/\ngpgcheck=0\nenabled=1\n\n\
+[updates]\nname=CentOS-7.9.2009 - Updates\nbaseurl=http://mirrors.ustc.edu.cn/centos-vault/7.9.2009/updates/$basearch/\ngpgcheck=0\nenabled=1\n' \
+        > /etc/yum.repos.d/CentOS-Base.repo \
+    && yum install -y openssh-server sudo systemd iproute procps tar xz curl hostname dbus \
+    && yum clean all \
+    && rm -rf /var/cache/yum
+
+# root 密码登录，供平台以 password 凭据接入
+RUN mkdir -p /run/sshd \
+    && echo 'root:mwdeploy123' | chpasswd \
+    && sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config \
+    && sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config \
+    && sed -i 's/^#\?UsePAM.*/UsePAM no/' /etc/ssh/sshd_config \
+    && ln -sf /usr/lib/systemd/system/sshd.service /etc/systemd/system/multi-user.target.wants/sshd.service
+
+EXPOSE 22
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]
