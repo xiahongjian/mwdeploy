@@ -102,9 +102,10 @@ func (t Target) Addr() string {
 
 // Factory 按配置创建执行器。
 type Factory struct {
-	mode string
-	ssh  config.SSHConfig
-	fake *FakeRegistry
+	mode      string
+	ssh       config.SSHConfig
+	fake      *FakeRegistry
+	activeHook func(delta float64)
 }
 
 // NewFactory 创建执行器工厂。
@@ -115,6 +116,9 @@ func NewFactory(cfg *config.Config) *Factory {
 		fake: NewFakeRegistry(cfg.Executor.Fake.Seed, cfg.Executor.Fake.Latency),
 	}
 }
+
+// SetActiveHook 设置活跃 SSH 连接计数回调（+1 建连、-1 关闭），用于指标埋点。
+func (f *Factory) SetActiveHook(fn func(delta float64)) { f.activeHook = fn }
 
 // Mode 返回当前执行器模式。
 func (f *Factory) Mode() string { return f.mode }
@@ -127,7 +131,7 @@ func (f *Factory) New(t Target) (Executor, error) {
 	if t.Address == "" {
 		return nil, fmt.Errorf("目标主机地址为空")
 	}
-	return NewSSH(t, f.ssh), nil
+	return NewSSH(t, f.ssh, f.activeHook), nil
 }
 
 // FakeRegistry 返回假执行器状态表（仅 fake 模式有值）。

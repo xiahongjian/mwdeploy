@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mwdeploy/mwdeploy/internal/engine"
+	"github.com/mwdeploy/mwdeploy/internal/metrics"
 	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
 	"github.com/mwdeploy/mwdeploy/internal/store"
 	"github.com/mwdeploy/mwdeploy/internal/ws"
@@ -17,11 +18,21 @@ type TaskService struct {
 	clusters *ClusterService
 	runner   *engine.Runner
 	bus      *ws.Bus
+	metrics  *metrics.Registry
 }
 
 // NewTaskService 创建任务服务。
 func NewTaskService(st *store.Store, clusters *ClusterService, runner *engine.Runner, bus *ws.Bus) *TaskService {
 	return &TaskService{store: st, clusters: clusters, runner: runner, bus: bus}
+}
+
+// SetMetrics 绑定指标注册表（可选），用于统计任务创建数。
+func (s *TaskService) SetMetrics(m *metrics.Registry) { s.metrics = m }
+
+func (s *TaskService) incTaskCreated(taskType string) {
+	if s.metrics != nil {
+		s.metrics.TaskCreated.WithLabelValues(taskType).Inc()
+	}
 }
 
 // CreateTaskInput 是创建任务的入参。
@@ -100,6 +111,7 @@ func (s *TaskService) Create(ctx context.Context, clusterID, operatorID uint64, 
 	if err := s.store.Tasks.Create(ctx, task); err != nil {
 		return nil, errs.Internal("创建任务失败").Wrap(err)
 	}
+	s.incTaskCreated(task.Type)
 	_ = s.store.Clusters.SetLastTask(ctx, cluster.ID, task.ID, store.ClusterStatusDeploying)
 
 	maxSeq, _ := s.store.Tasks.MaxSeq(ctx, task.ID)
@@ -175,6 +187,7 @@ func (s *TaskService) Retry(ctx context.Context, parentID, operatorID uint64, in
 	if err := s.store.Tasks.Create(ctx, task); err != nil {
 		return nil, errs.Internal("创建续跑任务失败").Wrap(err)
 	}
+	s.incTaskCreated(task.Type)
 	_ = s.store.Clusters.SetLastTask(ctx, cluster.ID, task.ID, store.ClusterStatusDeploying)
 	s.bus.InitSeq(task.ID, 0)
 	s.runner.Start(context.Background(), task, plan, params)

@@ -28,15 +28,20 @@ type SSHExecutor struct {
 	target Target
 	cfg    config.SSHConfig
 
-	mu     sync.Mutex
-	client *ssh.Client
-	stopCh chan struct{}
-	closed bool
+	mu         sync.Mutex
+	client     *ssh.Client
+	stopCh     chan struct{}
+	closed     bool
+	activeHook func(delta float64)
 }
 
 // NewSSH 创建 SSH 执行器（连接延迟建立）。
-func NewSSH(t Target, cfg config.SSHConfig) *SSHExecutor {
-	return &SSHExecutor{target: t, cfg: cfg, stopCh: make(chan struct{})}
+func NewSSH(t Target, cfg config.SSHConfig, activeHook ...func(delta float64)) *SSHExecutor {
+	e := &SSHExecutor{target: t, cfg: cfg, stopCh: make(chan struct{})}
+	if len(activeHook) > 0 {
+		e.activeHook = activeHook[0]
+	}
+	return e
 }
 
 func (e *SSHExecutor) ensureClient(ctx context.Context) (*ssh.Client, error) {
@@ -95,6 +100,9 @@ func (e *SSHExecutor) ensureClient(ctx context.Context) (*ssh.Client, error) {
 		}
 		e.client = res.client
 		e.startKeepalive(res.client)
+		if e.activeHook != nil {
+			e.activeHook(1)
+		}
 		return e.client, nil
 	}
 }
@@ -163,6 +171,9 @@ func (e *SSHExecutor) invalidate(c *ssh.Client) {
 	defer e.mu.Unlock()
 	if e.client == c {
 		e.client = nil
+		if e.activeHook != nil {
+			e.activeHook(-1)
+		}
 	}
 }
 
@@ -261,6 +272,9 @@ func (e *SSHExecutor) Close() error {
 	if e.client != nil {
 		err := e.client.Close()
 		e.client = nil
+		if e.activeHook != nil {
+			e.activeHook(-1)
+		}
 		return err
 	}
 	return nil

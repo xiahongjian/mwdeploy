@@ -205,6 +205,48 @@ func (r *TaskRepo) MaxSeq(ctx context.Context, taskID uint64) (int64, error) {
 	return seq, err
 }
 
+// TaskStatusCount 是某状态的任务计数。
+type TaskStatusCount struct {
+	Status string `json:"status"`
+	Count  int64  `json:"count"`
+}
+
+// TaskStatusCounts 统计各状态任务数量；since 非零时只统计该时间之后创建的任务。
+func (r *TaskRepo) TaskStatusCounts(ctx context.Context, since time.Time) ([]TaskStatusCount, error) {
+	tx := r.db.WithContext(ctx).Model(&Task{}).Select("status, COUNT(*) AS count").Group("status")
+	if !since.IsZero() {
+		tx = tx.Where("created_at >= ?", since)
+	}
+	var out []TaskStatusCount
+	err := tx.Scan(&out).Error
+	return out, err
+}
+
+// SlowStep 是慢步骤 Top N 的一条记录。
+type SlowStep struct {
+	ID         uint64    `json:"id"`
+	TaskID     uint64    `json:"taskId"`
+	Phase      string    `json:"phase"`
+	StepID     string    `json:"stepId"`
+	StepName   string    `json:"stepName"`
+	HostID     uint64    `json:"hostId"`
+	Status     string    `json:"status"`
+	DurationMS int64     `json:"durationMs"`
+	StartedAt  *time.Time `json:"startedAt"`
+}
+
+// SlowSteps 按耗时降序返回前 limit 条步骤执行记录。
+func (r *TaskRepo) SlowSteps(ctx context.Context, limit int) ([]SlowStep, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	var out []SlowStep
+	err := r.db.WithContext(ctx).Model(&StepExecution{}).
+		Select("id, task_id, phase, step_id, step_name, host_id, status, duration_ms, started_at").
+		Where("duration_ms > 0").Order("duration_ms desc").Limit(limit).Scan(&out).Error
+	return out, err
+}
+
 // PurgeLogsBefore 清理过期日志。
 func (r *TaskRepo) PurgeLogsBefore(ctx context.Context, before time.Time) (int64, error) {
 	res := r.db.WithContext(ctx).Where("ts < ?", before).Delete(&TaskLog{})

@@ -72,6 +72,8 @@ func newTestApp(t *testing.T) *testApp {
 	}
 
 	authSvc := service.NewAuthService(st.Users, cfg, keyring)
+	auditSvc := service.NewAuditService(st)
+	service.StartRetentionLoop(ctx, st, cfg.Security, logger)
 	if _, err := authSvc.Bootstrap(ctx); err != nil {
 		t.Fatalf("初始化管理员失败: %v", err)
 	}
@@ -98,11 +100,13 @@ func newTestApp(t *testing.T) *testApp {
 	runner := engine.NewRunner(st, execFactory, hostSvc, bus, 8, logger)
 	clusterSvc := service.NewClusterService(st, pluginSvc, keyring)
 	taskSvc := service.NewTaskService(st, clusterSvc, runner, bus)
+	taskSvc.SetMetrics(m)
 
 	router := api.NewRouter(api.Deps{
 		Config:      cfg,
 		Store:       st,
 		Auth:        authSvc,
+		Audits:      auditSvc,
 		Hosts:       hostSvc,
 		Credentials: credSvc,
 		Plugins:     pluginSvc,

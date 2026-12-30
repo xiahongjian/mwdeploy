@@ -119,6 +119,18 @@ func (h *TaskHandler) Logs(c *gin.Context) {
 	ok(c, gin.H{"items": logs, "maxSeq": maxSeq})
 }
 
+// Summary GET /observability/summary 返回任务成功率与慢步骤 Top N。
+func (h *TaskHandler) Summary(c *gin.Context) {
+	days := int(parseQueryInt(c, "days", 30))
+	topN := int(parseQueryInt(c, "topN", 10))
+	sum, err := h.tasks.Summary(c.Request.Context(), days, topN)
+	if err != nil {
+		fail(c, errs.Internal("查询可观测性汇总失败").Wrap(err))
+		return
+	}
+	ok(c, sum)
+}
+
 // Cancel POST /tasks/:id/cancel
 func (h *TaskHandler) Cancel(c *gin.Context) {
 	id, err := parseID(c)

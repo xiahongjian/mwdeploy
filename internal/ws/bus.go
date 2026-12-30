@@ -223,6 +223,16 @@ func (b *Bus) StepChanged(ctx context.Context, step *store.StepExecution) {
 	if step.ErrorMessage != "" {
 		data["errorMessage"] = step.ErrorMessage
 	}
+	if b.metrics != nil {
+		// 终态且有实际耗时时记录步骤耗时直方图（running 等中间态不重复计入）
+		switch step.Status {
+		case store.StepStatusSucceeded, store.StepStatusFailed, store.StepStatusSkipped, store.StepStatusCanceled:
+			if step.DurationMS > 0 {
+				b.metrics.StepDuration.WithLabelValues(step.Phase, step.Status).
+					Observe(float64(step.DurationMS) / 1000.0)
+			}
+		}
+	}
 	b.Publish(step.TaskID, "step.status", data)
 }
 
