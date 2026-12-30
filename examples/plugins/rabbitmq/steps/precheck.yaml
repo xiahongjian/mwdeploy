@@ -11,11 +11,8 @@ steps:
     alwaysRun: true
     actions:
       - type: assert
-        expr: "facts.os.family == 'rhel'"
-        message: "当前插件仅支持 RHEL/CentOS 7（Erlang RPM 为 el7），不支持 {{ .facts.os.family }}（主机 {{ .node.ip }}）"
-      - type: assert
-        expr: "facts.os.versionId matches '^7'"
-        message: "当前插件仅支持 RHEL/CentOS 7，当前版本 {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
+        expr: "(facts.os.family == 'rhel' && facts.os.versionId matches '^7') || (facts.os.family == 'debian' && facts.os.versionId == '22.04')"
+        message: "当前插件仅支持 RHEL/CentOS 7（Erlang RPM 为 el7）或 Ubuntu 22.04（Erlang deb），当前 {{ .facts.os.family }} {{ .facts.os.versionId }}（主机 {{ .node.ip }}）"
 
   - id: check-resources
     name: 校验资源

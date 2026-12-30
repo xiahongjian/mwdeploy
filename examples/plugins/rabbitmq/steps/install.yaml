@@ -34,8 +34,10 @@ steps:
       type: command
       run: "command -v erl >/dev/null 2>&1 && erl -noshell -eval 'io:format(\"~s\", [erlang:system_info(otp_release)]), halt().' | awk '{exit ($1 < 27)}'"
     actions:
+      # RHEL/CentOS 7：本地 el7 Erlang RPM
       - type: upload
         name: 分发 Erlang RPM
+        when: "facts.os.family == 'rhel'"
         src: files/erlang-27.3.4.11-1.el7.x86_64.rpm
         dst: /tmp/mwdeploy/erlang-27.3.4.11-1.el7.x86_64.rpm
         mode: "0644"
@@ -45,9 +47,27 @@ steps:
         createDirs: true
       - type: command
         name: 安装 Erlang RPM
+        when: "facts.os.family == 'rhel'"
         sudo: true
         timeout: 840s
         run: "set -e; PKG=/tmp/mwdeploy/erlang-27.3.4.11-1.el7.x86_64.rpm; if command -v dnf >/dev/null 2>&1; then dnf install -y --nogpgcheck \"$PKG\"; else yum localinstall -y --nogpgcheck \"$PKG\"; fi"
+      # Ubuntu 22.04：官方 Erlang/OTP 27.3.4.11 deb 包归档（dpkg -i 一次性安装 17 个包）
+      - type: upload
+        name: 分发 Erlang DEB 归档
+        when: "facts.os.family == 'debian'"
+        src: files/erlang-27.3.4.11-1.ubuntu22.04-debs.tar.gz
+        dst: /tmp/mwdeploy/erlang-27.3.4.11-1.ubuntu22.04-debs.tar.gz
+        mode: "0644"
+        owner: root:root
+        checksum: "sha256:ed4c0da360ea742f201de271bc0f8a5b2775b43379c1b332f63326f1f84077b0"
+        sudo: true
+        createDirs: true
+      - type: command
+        name: 安装 Erlang DEB
+        when: "facts.os.family == 'debian'"
+        sudo: true
+        timeout: 840s
+        run: "set -e; D=/tmp/mwdeploy/erlang-debs; rm -rf \"$D\"; mkdir -p \"$D\"; tar -xzf /tmp/mwdeploy/erlang-27.3.4.11-1.ubuntu22.04-debs.tar.gz -C \"$D\"; DEBIAN_FRONTEND=noninteractive dpkg -i \"$D\"/*.deb"
     verify:
       - type: command
         name: 校验 OTP 版本

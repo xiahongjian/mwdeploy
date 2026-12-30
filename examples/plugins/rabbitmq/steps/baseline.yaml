@@ -17,6 +17,20 @@ steps:
   - id: baseline-os
     name: 系统基线初始化
     actions:
+      # 先确保服务用户与目录存在，后续 chown 与 ulimit 才会成功（原先在 install 阶段才创建，全新主机会在 baseline 失败）
+      - type: baseline
+        name: 创建 rabbitmq 用户与目录
+        module: users
+        params:
+          user: "{{ .params.serviceUser }}"
+          shell: /sbin/nologin
+          home: "{{ dir .params.dataDir }}"
+          dirs:
+            - {path: "{{ .params.installDir }}", owner: "root:root", mode: "0755"}
+            - {path: "{{ dir .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.dataDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.configDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0750"}
+            - {path: "{{ .params.logDir }}", owner: "{{ .params.serviceUser }}:{{ .params.serviceUser }}", mode: "0755"}
       - type: baseline
         name: 配置 hosts
         module: hosts

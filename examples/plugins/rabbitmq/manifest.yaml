@@ -21,10 +21,13 @@ platform:
     - family: rhel
       versions: ["7"]
       idLike: [rocky, almalinux, centos]
+    - family: debian
+      versions: ["22.04"]
+      idLike: [ubuntu]
   arch: [amd64]
   minMemoryMB: 2048
   minDiskGB: 20
-  requiresPackages: [tar, xz, rpm]
+  requiresPackages: [tar, xz]
 
 software:
   - version: "4.2.9"

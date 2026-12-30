@@ -8,8 +8,8 @@ defaults:
 steps:
   - id: join-cluster
     name: 节点加入集群
-    description: 主节点通过 -n 远程操作其余节点（拓扑角色名是 broker，all-except-primary 会展开为空）
-    scope: {targets: primary}
+    description: 主节点通过 -n 远程操作其余节点（拓扑角色名是 broker，all-except-primary 会展开为空，primary 会命中全部 broker，故用 first）
+    scope: {targets: first}
     timeout: 900s
     check:
       type: command
@@ -18,4 +18,6 @@ steps:
       - type: command
         name: 远程加入集群
         timeout: 900s
-        run: "CTL=/usr/local/bin/rabbitmqctl-mw; P={{ (index .nodes 0).hostname }}; for n in {{ range $i, $x := .nodes }}{{ if ne $i 0 }}{{ $x.hostname }} {{ end }}{{ end }}; do timeout 60 $CTL -n rabbit@$n stop_app || true; sleep 5; timeout 90 $CTL -n rabbit@$n reset || true; sleep 5; timeout 180 $CTL -n rabbit@$n join_cluster rabbit@$P || (sleep 5; timeout 90 $CTL -n rabbit@$n reset; sleep 5; timeout 180 $CTL -n rabbit@$n join_cluster rabbit@$P); for t in 1 2 3; do timeout 120 $CTL -n rabbit@$n start_app && break; sleep 5; done; sleep 4; done"
+        # RabbitMQ 4.2 下对已停止节点执行 reset 会将本地 schema 清空且 start_app 无法通过 schema_integrity_check；
+        # 全新节点直接 stop_app -> join_cluster -> start_app 即可从主节点同步 schema。
+        run: "CTL=/usr/local/bin/rabbitmqctl-mw; P={{ (index .nodes 0).hostname }}; for n in {{ range $i, $x := .nodes }}{{ if ne $i 0 }}{{ $x.hostname }} {{ end }}{{ end }}; do if timeout 60 $CTL -n rabbit@$n -q cluster_status 2>/dev/null | grep -q \"rabbit@$P\"; then if ! timeout 60 $CTL -n rabbit@$n -q node_health_check >/dev/null 2>&1; then for t in 1 2 3; do timeout 120 $CTL -n rabbit@$n start_app && break; sleep 5; done; fi; continue; fi; timeout 60 $CTL -n rabbit@$n stop_app || true; sleep 3; timeout 180 $CTL -n rabbit@$n join_cluster rabbit@$P; for t in 1 2 3; do timeout 120 $CTL -n rabbit@$n start_app && break; sleep 5; done; sleep 4; done"
