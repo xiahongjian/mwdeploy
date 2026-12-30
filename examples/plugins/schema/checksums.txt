@@ -1,2 +1,0 @@
-9a77ee24cb5c6ed4d37100092f4c3bad4830099060ac9f274eaad7944e4c92d0  manifest.schema.json
-30d58d6421215c279e3a78b99f6869ca11fc7092d3e1bc732de2eb1cd0971a5b  steps.schema.json

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../schema/steps.schema.json
+# yaml-language-server: $schema=../../../schema/steps.schema.json
 phase: start
 
 defaults:

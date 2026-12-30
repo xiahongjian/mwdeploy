@@ -19,7 +19,7 @@ func TestExamplesMatchJSONSchema(t *testing.T) {
 
 	checked := 0
 	for _, entry := range entries {
-		if !entry.IsDir() || entry.Name() == "schema" {
+		if !entry.IsDir() {
 			continue
 		}
 		dir := filepath.Join(root, entry.Name())
@@ -28,7 +28,7 @@ func TestExamplesMatchJSONSchema(t *testing.T) {
 		if rerr != nil {
 			t.Fatalf("读取 %s 的 manifest 失败: %v", entry.Name(), rerr)
 		}
-		issues, serr := validateManifestDoc(dir, raw)
+		issues, serr := validateManifestDoc(raw)
 		if serr != nil {
 			t.Fatalf("%s manifest schema 校验出错: %v", entry.Name(), serr)
 		}
@@ -49,7 +49,7 @@ func TestExamplesMatchJSONSchema(t *testing.T) {
 			if rerr != nil {
 				t.Fatalf("读取 %s 失败: %v", f.Name(), rerr)
 			}
-			issues, serr := validateStepsDoc(dir, data)
+			issues, serr := validateStepsDoc(data)
 			if serr != nil {
 				t.Fatalf("%s/%s schema 校验出错: %v", entry.Name(), f.Name(), serr)
 			}
@@ -66,19 +66,8 @@ func TestExamplesMatchJSONSchema(t *testing.T) {
 
 // TestManifestSchemaRejectsInvalidDoc 确保 schema 能拦下结构错误的清单。
 func TestManifestSchemaRejectsInvalidDoc(t *testing.T) {
-	root := t.TempDir()
-	pluginDir := filepath.Join(root, "demo")
-	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
-		t.Fatalf("创建目录失败: %v", err)
-	}
-	// schema 目录与插件目录同级
-	if err := os.CopyFS(filepath.Join(root, "schema"),
-		os.DirFS(filepath.Join("..", "..", "examples", "plugins", "schema"))); err != nil {
-		t.Fatalf("复制 schema 失败: %v", err)
-	}
-
 	raw := []byte("apiVersion: mwdeploy.io/v1\nkind: MiddlewarePlugin\n")
-	issues, err := validateManifestDoc(pluginDir, raw)
+	issues, err := validateManifestDoc(raw)
 	if err != nil {
 		t.Fatalf("校验出错: %v", err)
 	}
@@ -95,7 +84,7 @@ platform: {compat: ">=0.1.0 <1.0.0", os: [{family: rhel}], arch: [amd64]}
 software: [{version: "1.0.0", source: {type: url, url: "https://example.com/a.tgz", sha256: "0000000000000000000000000000000000000000000000000000000000000000"}}]
 topologies: [{name: standalone, displayName: 单机, nodeRange: {min: 1, max: 1}, roles: {server: {}}, steps: {precheck: steps/precheck.yaml}}]
 `)
-	issues, err = validateManifestDoc(pluginDir, valid)
+	issues, err = validateManifestDoc(valid)
 	if err != nil {
 		t.Fatalf("校验出错: %v", err)
 	}
@@ -106,7 +95,7 @@ topologies: [{name: standalone, displayName: 单机, nodeRange: {min: 1, max: 1}
 
 // TestSchemaCoversManifestFields 保证 schema 顶层字段与 Manifest 结构体不漂移。
 func TestSchemaCoversManifestFields(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "examples", "plugins", "schema", "manifest.schema.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "schema", "manifest.schema.json"))
 	if err != nil {
 		t.Fatalf("读取 schema 失败: %v", err)
 	}

@@ -100,9 +100,9 @@ func ValidateDir(root, platformVersion string) (*ValidateResult, error) {
 	}
 	res.Manifest = m
 
-	// JSON Schema 结构校验（schema 目录存在时启用）
+	// JSON Schema 结构校验（内嵌 schema，不依赖插件目录相对路径）
 	if raw, rerr := os.ReadFile(StepFilePath(root, "manifest.yaml")); rerr == nil {
-		if schemaIssues, serr := validateManifestDoc(root, raw); serr != nil {
+		if schemaIssues, serr := validateManifestDoc(raw); serr != nil {
 			res.warnf("manifest.yaml", "JSON Schema 校验跳过: %v", serr)
 		} else {
 			res.Issues = append(res.Issues, schemaIssues...)

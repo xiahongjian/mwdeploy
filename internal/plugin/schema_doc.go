@@ -1,68 +1,73 @@
 package plugin
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
 	"gopkg.in/yaml.v3"
+
+	"github.com/mwdeploy/mwdeploy/schema"
 )
 
-// 说明：manifest.yaml / steps/*.yaml 的结构约束用 JSON Schema 描述（examples/plugins/schema/），
+// 说明：manifest.yaml / steps/*.yaml 的结构约束由平台级 schema 包内嵌的 JSON Schema 描述，
 // 这里在加载插件时做一层结构校验，业务语义仍由 validate.go 中的手写规则负责。
-// schema 目录缺失（例如发布包内）时自动跳过，不阻断加载。
+// 由于 schema 已内嵌二进制，plugin validate 在任何目录均可执行结构校验，无需依赖相对路径。
 
 var (
 	schemaMu    sync.Mutex
 	schemaCache = map[string]*jsonschema.Schema{}
 )
 
-// loadDocSchema 编译并缓存 JSON Schema。
-func loadDocSchema(path string) (*jsonschema.Schema, error) {
-	abs, err := filepath.Abs(path)
+// loadDocSchema 从内嵌资源编译并缓存指定名称的 JSON Schema。
+func loadDocSchema(name string) (*jsonschema.Schema, error) {
+	schemaMu.Lock()
+	defer schemaMu.Unlock()
+	if s, ok := schemaCache[name]; ok {
+		return s, nil
+	}
+	var data []byte
+	var err error
+	switch name {
+	case "manifest.schema.json":
+		data, err = schema.Manifest()
+	case "steps.schema.json":
+		data, err = schema.Steps()
+	default:
+		return nil, fmt.Errorf("未知 schema: %s", name)
+	}
 	if err != nil {
 		return nil, err
 	}
-	schemaMu.Lock()
-	defer schemaMu.Unlock()
-	if s, ok := schemaCache[abs]; ok {
-		return s, nil
-	}
 	compiler := jsonschema.NewCompiler()
 	compiler.Draft = jsonschema.Draft2020
-	s, cerr := compiler.Compile(abs)
+	url := "https://mwdeploy.io/schemas/v1/" + name
+	if err := compiler.AddResource(url, bytes.NewReader(data)); err != nil {
+		return nil, err
+	}
+	s, cerr := compiler.Compile(url)
 	if cerr != nil {
 		return nil, cerr
 	}
-	schemaCache[abs] = s
+	schemaCache[name] = s
 	return s, nil
 }
 
-// schemaDirOf 返回插件根目录同级的 schema 目录（examples/plugins/schema）。
-func schemaDirOf(root string) string {
-	return filepath.Join(filepath.Dir(filepath.Clean(root)), "schema")
-}
-
 // validateManifestDoc 用 manifest.schema.json 校验清单原文。
-func validateManifestDoc(root string, raw []byte) ([]Issue, error) {
-	return validateDocBySchema(root, "manifest.schema.json", raw)
+func validateManifestDoc(raw []byte) ([]Issue, error) {
+	return validateDocBySchema("manifest.schema.json", raw)
 }
 
 // validateStepsDoc 用 steps.schema.json 校验阶段文件原文。
-func validateStepsDoc(root string, raw []byte) ([]Issue, error) {
-	return validateDocBySchema(root, "steps.schema.json", raw)
+func validateStepsDoc(raw []byte) ([]Issue, error) {
+	return validateDocBySchema("steps.schema.json", raw)
 }
 
-func validateDocBySchema(root, schemaName string, raw []byte) ([]Issue, error) {
-	path := filepath.Join(schemaDirOf(root), schemaName)
-	if _, err := os.Stat(path); err != nil {
-		return nil, nil // 无 schema 目录时跳过
-	}
-	schema, err := loadDocSchema(path)
+func validateDocBySchema(schemaName string, raw []byte) ([]Issue, error) {
+	s, err := loadDocSchema(schemaName)
 	if err != nil {
 		return nil, fmt.Errorf("加载 %s 失败: %w", schemaName, err)
 	}
@@ -83,7 +88,7 @@ func validateDocBySchema(root, schemaName string, raw []byte) ([]Issue, error) {
 		return nil, fmt.Errorf("解析 JSON 失败: %w", derr)
 	}
 
-	if verr := schema.Validate(instance); verr != nil {
+	if verr := s.Validate(instance); verr != nil {
 		return toIssues(verr), nil
 	}
 	return nil, nil

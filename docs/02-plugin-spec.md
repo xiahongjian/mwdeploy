@@ -57,10 +57,11 @@
 
 ### 1.3 结构约束（JSON Schema）
 
-`schema/manifest.schema.json` 与 `schema/steps.schema.json` 用 JSON Schema（2020-12）描述 YAML 的结构约束：
+平台级契约 Schema 位于仓库根目录 `schema/manifest.schema.json` 与 `schema/steps.schema.json`，
+用 JSON Schema（2020-12）描述 YAML 的结构约束，并内嵌进平台二进制：
 
-- 每个 YAML 首行声明 `# yaml-language-server: $schema=<相对路径>`，编辑器可获得补全与实时校验；
-- `mwdeploy plugin validate` 在插件同级存在 `schema/` 时自动执行结构校验，缺失该目录则跳过；
+- 每个 YAML 首行声明 `# yaml-language-server: $schema=<相对路径>`（示例插件指向仓库根 `schema/`），编辑器可获得补全与实时校验；
+- `mwdeploy plugin validate` 使用内嵌 Schema 自动执行结构校验，不依赖插件目录相对路径，在任意目录校验自定义插件同样生效；
 - 仓库测试会校验全部示例插件满足 schema，并检查 schema 顶层字段与 Go 结构体不漂移。
 
 职责边界：JSON Schema 只管**结构**（必填、类型、枚举、正则、范围）；文件引用、角色与 nodeRange 兼容性、`params.*` 引用、模板语法由 `plugin validate` 的业务规则负责。
@@ -519,7 +520,7 @@ steps:
 | `all-except-primary` | 除主节点外全部 |
 | `first` | `nodes[0]` |
 
-> `scope.targets` 在 `examples/plugins/schema/{steps,manifest}.schema.json` 中约束为 `oneOf`：固定关键字枚举 `all/first/primary/all-except-primary`、模式 `^role:[A-Za-z0-9_.-]+$` 或非负整数数组（`minItems: 1`、`uniqueItems: true`）。`role:<role>` 是否已声明仍由 `plugin validate` 在加载期按 `manifest.topologies[].roles` 校验。
+> `scope.targets` 在 `schema/{steps,manifest}.schema.json` 中约束为 `oneOf`：固定关键字枚举 `all/first/primary/all-except-primary`、模式 `^role:[A-Za-z0-9_.-]+$` 或非负整数数组（`minItems: 1`、`uniqueItems: true`）。`role:<role>` 是否已声明仍由 `plugin validate` 在加载期按 `manifest.topologies[].roles` 校验。
 
 | `order` 取值 | 语义 | 典型用途 |
 | --- | --- | --- |
