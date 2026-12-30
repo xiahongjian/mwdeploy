@@ -73,7 +73,7 @@ func TestRedisPasswordPolicyAndFHSDefaults(t *testing.T) {
 
 func TestValidateDetectsUnknownField(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, dir, "manifest.yaml", `apiVersion: mwdeploy.io/v1alpha1
+	writeFile(t, dir, "manifest.yaml", `apiVersion: mwdeploy.io/v1
 kind: MiddlewarePlugin
 unexpectedField: true
 `)

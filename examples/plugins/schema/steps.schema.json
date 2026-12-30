@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mwdeploy.io/schemas/v1alpha1/steps.schema.json",
+  "$id": "https://mwdeploy.io/schemas/v1/steps.schema.json",
   "title": "MWDeploy 阶段步骤（steps/*.yaml）",
-  "description": "mwdeploy.io/v1alpha1 阶段文件的结构约束。check 必须为 command 动作，其它语义由 plugin validate 校验。",
+  "description": "mwdeploy.io/v1 阶段文件的结构约束。check 必须为 command 动作，其它语义由 plugin validate 校验。",
   "type": "object",
   "additionalProperties": false,
   "required": ["phase", "steps"],

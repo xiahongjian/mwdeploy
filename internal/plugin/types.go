@@ -8,7 +8,7 @@ import (
 )
 
 // APIVersion 是当前支持的插件契约版本。
-const APIVersion = "mwdeploy.io/v1alpha1"
+const APIVersion = "mwdeploy.io/v1"
 
 // KindPlugin 是清单类型。
 const KindPlugin = "MiddlewarePlugin"

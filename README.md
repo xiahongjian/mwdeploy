@@ -161,7 +161,7 @@ redis/
 清单片段（完整字段见 02 文档）：
 
 ```yaml
-apiVersion: mwdeploy.io/v1alpha1
+apiVersion: mwdeploy.io/v1
 kind: MiddlewarePlugin
 metadata:
   name: redis

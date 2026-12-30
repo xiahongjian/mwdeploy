@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../schema/manifest.schema.json
-apiVersion: mwdeploy.io/v1alpha1
+apiVersion: mwdeploy.io/v1
 kind: MiddlewarePlugin
 
 metadata:

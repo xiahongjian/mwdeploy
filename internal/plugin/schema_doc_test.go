@@ -77,7 +77,7 @@ func TestManifestSchemaRejectsInvalidDoc(t *testing.T) {
 		t.Fatalf("复制 schema 失败: %v", err)
 	}
 
-	raw := []byte("apiVersion: mwdeploy.io/v1alpha1\nkind: MiddlewarePlugin\n")
+	raw := []byte("apiVersion: mwdeploy.io/v1\nkind: MiddlewarePlugin\n")
 	issues, err := validateManifestDoc(pluginDir, raw)
 	if err != nil {
 		t.Fatalf("校验出错: %v", err)
@@ -88,7 +88,7 @@ func TestManifestSchemaRejectsInvalidDoc(t *testing.T) {
 
 	// 未知字段应被拒绝
 	valid := []byte(`
-apiVersion: mwdeploy.io/v1alpha1
+apiVersion: mwdeploy.io/v1
 kind: MiddlewarePlugin
 metadata: {name: demo, version: "1.0.0", displayName: Demo, category: cache, unknownField: 1}
 platform: {compat: ">=0.1.0 <1.0.0", os: [{family: rhel}], arch: [amd64]}

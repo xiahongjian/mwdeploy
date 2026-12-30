@@ -470,7 +470,7 @@ flowchart LR
 
 - 插件自身 `metadata.version` 遵循 SemVer；平台维护多版本共存（`name + version` 唯一）。
 - `platform.compat` 声明支持的平台版本区间（如 `>=0.1.0 <0.3.0`），不满足则状态置 `incompatible`，不允许创建新集群，但已存在的集群仍可查看/重试。
-- `apiVersion` 变化才代表契约破坏性变更（`mwdeploy.io/v1alpha1`）。
+- `apiVersion` 变化才代表契约破坏性变更（`mwdeploy.io/v1`）。
 
 ### 10.4 安全边界
 

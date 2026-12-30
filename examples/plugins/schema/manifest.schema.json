@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://mwdeploy.io/schemas/v1alpha1/manifest.schema.json",
+  "$id": "https://mwdeploy.io/schemas/v1/manifest.schema.json",
   "title": "MWDeploy 插件清单（manifest.yaml）",
-  "description": "mwdeploy.io/v1alpha1 插件清单的结构约束。业务语义（文件引用、角色兼容性等）由 mwdeploy plugin validate 补充校验。",
+  "description": "mwdeploy.io/v1 插件清单的结构约束。业务语义（文件引用、角色兼容性等）由 mwdeploy plugin validate 补充校验。",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "platform", "software", "topologies"],
   "properties": {
-    "apiVersion": { "const": "mwdeploy.io/v1alpha1" },
+    "apiVersion": { "const": "mwdeploy.io/v1" },
     "kind": { "const": "MiddlewarePlugin" },
     "metadata": {
       "type": "object",

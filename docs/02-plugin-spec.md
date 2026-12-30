@@ -1,6 +1,6 @@
 # 02 插件包（部署包）规范
 
-> 规范版本：`mwdeploy.io/v1alpha1`
+> 规范版本：`mwdeploy.io/v1`
 > 校验命令：`mwdeploy plugin validate ./examples/plugins/redis`
 > 本文是插件作者的唯一契约文档，所有字段给出类型、必填性、默认值与示例。
 
@@ -108,7 +108,7 @@ redis/                              # 目录名 = metadata.name
 ### 3.1 顶层骨架
 
 ```yaml
-apiVersion: mwdeploy.io/v1alpha1
+apiVersion: mwdeploy.io/v1
 kind: MiddlewarePlugin
 
 metadata: {}
@@ -122,7 +122,7 @@ reserved: {}
 
 | 字段 | 类型 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- | --- |
-| `apiVersion` | string | 是 | — | 固定 `mwdeploy.io/v1alpha1` |
+| `apiVersion` | string | 是 | — | 固定 `mwdeploy.io/v1` |
 | `kind` | string | 是 | — | 固定 `MiddlewarePlugin` |
 | `metadata` | object | 是 | — | 见 §3.2 |
 | `platform` | object | 是 | — | 见 §3.3 |
@@ -999,7 +999,7 @@ mwdeploy plugin sign ./redis --key ~/.mwdeploy/plugin.key
 
 ```yaml
 # manifest.yaml
-apiVersion: mwdeploy.io/v1alpha1
+apiVersion: mwdeploy.io/v1
 kind: MiddlewarePlugin
 metadata:
   name: demo
@@ -1084,5 +1084,6 @@ MWDEPLOY_PLUGINS_DIR=./data/plugins ./bin/mwdeploy --config config.yaml
 | 续跑 | 注入一次步骤失败 → 检查 `contextSnapshot` → 排除故障 → `POST /tasks/:id/retry` 续跑成功 |
 | 故障演练 | 断网、端口占用、磁盘满与平台重启四类场景见 `test/drill/run-drill.ps1` 与 `docs/07-install-guide.md` §12 |
 
-> 契约版本当前为 `mwdeploy.io/v1alpha1`（已在 M4/M5 阶段稳定）；按 §11 的演进规则，
-> 仅新增动作类型、新增阶段或修改字段语义时才升 `apiVersion`，计划于 v1.0 正式转正为 `mwdeploy.io/v1`。
+> 契约版本已正式转正为 `mwdeploy.io/v1`（M5 生产就绪，原 `v1alpha1` 插件需升级 `apiVersion` 并重新生成 `checksums.txt`）。
+> 按 §11 的演进规则，仅新增动作类型、新增阶段或修改字段语义时才升 `apiVersion`（下一个破坏性契约使用 `v1alpha2`），
+> 新增可选字段、模板或步骤内容只需提升 `metadata.version` 并更新 `checksums.txt`。
