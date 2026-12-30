@@ -103,6 +103,8 @@ func runServer(cmd *cobra.Command, args []string) error {
 	}
 
 	authSvc := service.NewAuthService(st.Users, cfg, keyring)
+	auditSvc := service.NewAuditService(st)
+	service.StartRetentionLoop(ctx, st, cfg.Security, logger)
 	boot, err := authSvc.Bootstrap(ctx)
 	if err != nil {
 		return err
@@ -112,7 +114,9 @@ func runServer(cmd *cobra.Command, args []string) error {
 			"username", boot.Username, "password", boot.Password)
 	}
 
+	m := metrics.New()
 	execFactory := executor.NewFactory(cfg)
+	execFactory.SetActiveHook(func(delta float64) { m.SSHActive.Add(delta) })
 	credSvc := service.NewCredentialService(st.Credentials, st.Hosts, keyring)
 	hostSvc := service.NewHostService(st.Hosts, credSvc, st.KnownHosts, execFactory, cfg)
 
@@ -154,11 +158,11 @@ func runServer(cmd *cobra.Command, args []string) error {
 	}
 	defer registry.Close()
 
-	m := metrics.New()
 	bus := ws.NewBus(st, m, logger)
 	runner := engine.NewRunner(st, execFactory, hostSvc, bus, cfg.Executor.MaxParallelHosts, logger)
 	clusterSvc := service.NewClusterService(st, pluginSvc, keyring)
 	taskSvc := service.NewTaskService(st, clusterSvc, runner, bus)
+	taskSvc.SetMetrics(m)
 	hub := ws.NewHub(bus)
 
 	if n, merr := st.Tasks.MarkInterrupted(ctx); merr == nil && n > 0 {
@@ -169,6 +173,7 @@ func runServer(cmd *cobra.Command, args []string) error {
 		Config:      cfg,
 		Store:       st,
 		Auth:        authSvc,
+		Audits:      auditSvc,
 		Hosts:       hostSvc,
 		Credentials: credSvc,
 		Plugins:     pluginSvc,

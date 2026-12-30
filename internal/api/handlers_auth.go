@@ -37,6 +37,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		fail(c, errs.BadRequest("请求参数不合法").WithDetail("body", err.Error()))
 		return
 	}
+	c.Set("mwdeploy.auditActor", req.Username)
 	res, err := h.auth.Login(c.Request.Context(), req.Username, req.Password)
 	if err != nil {
 		fail(c, err)

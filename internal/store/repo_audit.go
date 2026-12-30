@@ -53,6 +53,14 @@ func (r *AuditRepo) List(ctx context.Context, q AuditQuery) ([]AuditLog, int64, 
 	return items, total, err
 }
 
+// Actions 返回审计动作去重列表。
+func (r *AuditRepo) Actions(ctx context.Context) ([]string, error) {
+	var actions []string
+	err := r.db.WithContext(ctx).Model(&AuditLog{}).
+		Distinct("action").Order("action asc").Pluck("action", &actions).Error
+	return actions, err
+}
+
 // PurgeBefore 删除指定时间之前的审计日志。
 func (r *AuditRepo) PurgeBefore(ctx context.Context, t time.Time) (int64, error) {
 	res := r.db.WithContext(ctx).Where("created_at < ?", t).Delete(&AuditLog{})

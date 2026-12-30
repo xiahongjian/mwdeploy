@@ -23,6 +23,7 @@ type Deps struct {
 	Config      *config.Config
 	Store       *store.Store
 	Auth        *service.AuthService
+	Audits      *service.AuditService
 	Hosts       *service.HostService
 	Credentials *service.CredentialService
 	Plugins     *service.PluginService
@@ -78,11 +79,14 @@ func NewRouter(d Deps) *gin.Engine {
 	})
 	r.GET("/metrics", gin.WrapH(d.Metrics.Handler()))
 
-	v1 := r.Group("/api/v1")
+	v1 := r.Group("/api/v1", AuditMiddleware(d.Audits))
 	authH := &AuthHandler{auth: d.Auth}
 	v1.POST("/auth/login", authH.Login)
 
 	authed := v1.Group("", AuthRequired(d.Auth))
+	auditH := &AuditHandler{audits: d.Audits}
+	authed.GET("/audits", RequireRole(store.RoleAdmin), auditH.List)
+	authed.GET("/audits/actions", RequireRole(store.RoleAdmin), auditH.Actions)
 	authed.GET("/auth/me", authH.Me)
 	authed.POST("/auth/logout", authH.Logout)
 	authed.POST("/auth/password", authH.ChangePassword)
@@ -120,6 +124,7 @@ func NewRouter(d Deps) *gin.Engine {
 
 	clusterH := &ClusterHandler{clusters: d.Clusters, tasks: d.Tasks}
 	taskH := &TaskHandler{tasks: d.Tasks, hub: d.Hub}
+	authed.GET("/observability/summary", taskH.Summary)
 
 	authed.GET("/clusters", clusterH.List)
 	authed.GET("/clusters/:id", clusterH.Get)
