@@ -32,20 +32,29 @@
 ```
 
 ```bash
-sudo useradd -r -s /sbin/nologin mwdeploy
-sudo install -d -o mwdeploy -g mwdeploy -m 0750 /var/lib/mwdeploy
-sudo install -d -o mwdeploy -g mwdeploy -m 0750 /var/lib/mwdeploy/plugins
-sudo install -d -o root -g mwdeploy -m 0750 /etc/mwdeploy
-
-# 解压发布包（内含 mwdeploy 与 plugins/）
-sudo mkdir -p /opt/mwdeploy
+# 解压发布包（内含 mwdeploy、plugins/、deploy/install.sh 与 deploy/mwdeploy.service）
 sudo unzip mwdeploy-<version>-linux-amd64.zip -d /tmp
-sudo cp -r /tmp/mwdeploy-<version>-linux-amd64/. /opt/mwdeploy/
-sudo ln -sf /opt/mwdeploy/mwdeploy /usr/local/bin/mwdeploy
+cd /tmp/mwdeploy-<version>-linux-amd64
+sudo ./deploy/install.sh
 ```
+
+安装脚本会完成：创建 `mwdeploy` 系统用户与目录、安装二进制与 `plugins/` 到 `/opt/mwdeploy`、
+生成 `/etc/mwdeploy/config.yaml`（已存在则保留）、安装并启用 systemd 单元。
+可用 `MWDEPLOY_PREFIX` / `MWDEPLOY_CONFIG_DIR` / `MWDEPLOY_STATE_DIR` 覆盖路径，`--skip-service` 跳过服务启动。
+卸载：`sudo ./deploy/uninstall.sh`（默认保留配置与数据，`--purge` 一并删除）。
 
 > 插件目录按**可执行文件所在目录**定位：软链启动时仍解析到 `/opt/mwdeploy/mwdeploy`，
 > 因此 `plugins/` 必须与真实二进制同级，不能只复制二进制到 `/usr/local/bin`。
+
+**离线安装包**：`./build.ps1 -Target linux-amd64 -PackageOffline` 生成 `mwdeploy-<version>-linux-amd64-offline.tar.gz`，
+除上述内容外还包含 `docs/`、`download-packages.ps1`、所有插件的 `files/` 安装包缓存以及整包 `SHA256SUMS`，
+适用于无外网环境。离线校验：
+
+```bash
+cd mwdeploy-<version>-linux-amd64-offline
+sha256sum -c SHA256SUMS
+sudo ./deploy/install.sh
+```
 
 ---
 
@@ -83,8 +92,10 @@ export MWDEPLOY_MASTER_KEY=$(head -c 32 /dev/urandom | base64)
 
 ## 4. systemd 托管
 
+发布包的 `deploy/mwdeploy.service`（与仓库 `deploy/mwdeploy.service` 一致）已由 `install.sh` 安装到
+`/etc/systemd/system/mwdeploy.service`：
+
 ```ini
-# /etc/systemd/system/mwdeploy.service
 [Unit]
 Description=MWDeploy Middleware Deployment Platform
 After=network-online.target
@@ -98,10 +109,12 @@ ExecStart=/opt/mwdeploy/mwdeploy --config /etc/mwdeploy/config.yaml
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=65535
-# 若使用环境变量提供主密钥：
+# 若使用环境变量提供主密钥，取消注释并填入（也可用 EnvironmentFile）：
 # Environment=MWDEPLOY_MASTER_KEY=xxxxxxxx
+# EnvironmentFile=-/etc/mwdeploy/mwdeploy.env
 NoNewPrivileges=true
 ProtectSystem=strict
+ProtectHome=true
 ReadWritePaths=/var/lib/mwdeploy
 PrivateTmp=true
 
@@ -225,14 +238,10 @@ mwdeploy plugin sign ./redis --key ~/.mwdeploy/plugin.key
 sqlite3 /var/lib/mwdeploy/mwdeploy.db ".backup '/backup/mwdeploy-pre-upgrade.db'"
 cp /etc/mwdeploy/master.key /backup/
 
-# 2. 替换二进制与插件（插件不随二进制更新，必须同步替换 plugins/）
-sudo systemctl stop mwdeploy
+# 2. 替换二进制与插件（插件不随二进制更新，必须同步替换 plugins/；install.sh 可直接用于升级）
 sudo unzip mwdeploy-<version>-linux-amd64.zip -d /tmp
-sudo install -m 0755 /tmp/mwdeploy-<version>-linux-amd64/mwdeploy /opt/mwdeploy/mwdeploy
-sudo rm -rf /opt/mwdeploy/plugins
-sudo cp -r /tmp/mwdeploy-<version>-linux-amd64/plugins /opt/mwdeploy/plugins
-sudo chown -R root:root /opt/mwdeploy
-sudo systemctl start mwdeploy
+cd /tmp/mwdeploy-<version>-linux-amd64
+sudo ./deploy/install.sh
 
 # 3. 验证
 curl -fsS http://127.0.0.1:8080/readyz

@@ -1,0 +1,25 @@
+[Unit]
+Description=MWDeploy Middleware Deployment Platform
+Documentation=https://github.com/mwdeploy/mwdeploy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mwdeploy
+Group=mwdeploy
+ExecStart=/opt/mwdeploy/mwdeploy --config /etc/mwdeploy/config.yaml
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+# 若通过环境变量提供主密钥，取消注释并填入（也可用 EnvironmentFile）：
+# Environment=MWDEPLOY_MASTER_KEY=xxxxxxxx
+# EnvironmentFile=-/etc/mwdeploy/mwdeploy.env
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/mwdeploy
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

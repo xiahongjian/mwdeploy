@@ -4,7 +4,7 @@ PLATFORM ?= linux-amd64
 PKG_NAME = mwdeploy-$(VERSION)-$(PLATFORM)
 PKG_DIR = dist/$(PKG_NAME)
 
-.PHONY: all web build test lint clean smoke package
+.PHONY: all web build test lint clean smoke package package-split package-offline
 
 all: build
 
@@ -42,6 +42,14 @@ package: build
 	cp config.example.yaml README.md $(PKG_DIR)/
 	tar -czf dist/$(PKG_NAME).tar.gz -C dist $(PKG_NAME)
 	@echo "发布包: dist/$(PKG_NAME).tar.gz"
+
+# 平台包与插件包分开打包（PowerShell Core）
+package-split:
+	pwsh ./build.ps1 -SkipWeb -Target linux-amd64 -PackagePlatform -PackagePlugins -Version $(VERSION)
+
+# 离线全量包：含所有插件安装包缓存、systemd 单元、安装脚本与 SHA256SUMS
+package-offline:
+	pwsh ./build.ps1 -SkipWeb -PackageOffline -Version $(VERSION)
 
 clean:
 	rm -rf bin web/dist dist

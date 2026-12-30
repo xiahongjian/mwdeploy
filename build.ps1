@@ -8,6 +8,7 @@
 #   ./build.ps1 -PackagePlugins                   仅打包插件（plugins/，无需编译前后端）
 #   ./build.ps1 -PackagePlatform -PackagePlugins  分别打包平台与插件（两个独立发布包）
 #   ./build.ps1 -Target linux-amd64 -Package      构建并打包 linux-amd64 发布包
+#   ./build.ps1 -Target linux-amd64 -PackageOffline 构建离线全量包（含全部安装包与安装脚本）
 #   ./build.ps1 -Clean                            清理构建产物（保留 node_modules）
 #   ./build.ps1 -Version 1.0.0
 param(
@@ -15,6 +16,7 @@ param(
     [switch]$Package,
     [switch]$PackagePlatform,
     [switch]$PackagePlugins,
+    [switch]$PackageOffline,
     [switch]$Clean,
     [ValidateSet('windows-amd64', 'linux-amd64')]
     [string]$Target = 'windows-amd64',
@@ -53,6 +55,9 @@ if (-not $Version) {
     if (-not $Version) { $Version = "0.1.0-dev" }
 }
 
+# 离线包面向 Linux 部署（含 systemd 单元与安装脚本）
+if ($PackageOffline) { $Target = 'linux-amd64' }
+
 switch ($Target) {
     'windows-amd64' {
         $goOS = 'windows'
@@ -71,7 +76,31 @@ switch ($Target) {
 }
 
 # 仅打包插件时无需编译前后端
-$onlyPlugins = $PackagePlugins -and -not ($Package -or $PackagePlatform)
+$onlyPlugins = $PackagePlugins -and -not ($Package -or $PackagePlatform -or $PackageOffline)
+
+# 离线安装包：在打包前校验所有插件引用的本地安装包齐备
+function Assert-OfflinePackages {
+    $missing = @()
+    foreach ($dir in (Get-ChildItem -Path (Join-Path $root 'examples/plugins') -Directory)) {
+        $yamlFiles = @(Get-ChildItem -Path $dir.FullName -Recurse -Include '*.yaml', '*.yml' -File)
+        foreach ($f in $yamlFiles) {
+            $text = Get-Content -LiteralPath $f.FullName -Raw
+            foreach ($m in [regex]::Matches($text, 'files/[A-Za-z0-9_.-]+')) {
+                $rel = $m.Value
+                if ($rel.Contains('{{') -or $rel -match '-$') { continue }
+                $full = Join-Path $dir.FullName ($rel -replace '/', '\')
+                if (-not (Test-Path -LiteralPath $full)) {
+                    $short = "$($dir.Name)/$rel"
+                    if ($missing -notcontains $short) { $missing += $short }
+                }
+            }
+        }
+    }
+    if ($missing.Count -gt 0) {
+        throw ("离线包缺少以下安装包，请先运行 ./examples/plugins/download-packages.ps1：`n  " + ($missing -join "`n  "))
+    }
+    Write-Host "==> 离线包依赖校验通过（所有插件安装包齐备）" -ForegroundColor Green
+}
 
 if (-not $onlyPlugins) {
     if (-not $SkipWeb) {
@@ -118,7 +147,8 @@ function New-ReleaseArchive {
         [string]$Name,
         [array]$Items,
         [string]$Ext,
-        [string]$DistRoot
+        [string]$DistRoot,
+        [scriptblock]$BeforeArchive
     )
     $pkgDir = Join-Path $DistRoot $Name
     if (Test-Path $pkgDir) { Remove-Item $pkgDir -Recurse -Force }
@@ -130,6 +160,8 @@ function New-ReleaseArchive {
         $dst = Join-Path $pkgDir $item.Dest
         Copy-Item $src $dst -Recurse
     }
+
+    if ($BeforeArchive) { & $BeforeArchive $pkgDir }
 
     $archive = Join-Path $DistRoot "$Name.$Ext"
     if (Test-Path $archive) { Remove-Item $archive -Force }
@@ -145,14 +177,15 @@ function New-ReleaseArchive {
 }
 
 $distRoot = Join-Path $root "dist"
-if ($Package -or $PackagePlatform -or $PackagePlugins) {
+if ($Package -or $PackagePlatform -or $PackagePlugins -or $PackageOffline) {
     New-Item -ItemType Directory -Force -Path $distRoot | Out-Null
 }
 
 $platformItems = @(
     @{ Source = (Join-Path "bin" $buildBinary); Dest = $packageBinary },
     @{ Source = "config.example.yaml"; Dest = "config.example.yaml" },
-    @{ Source = "README.md"; Dest = "README.md" }
+    @{ Source = "README.md"; Dest = "README.md" },
+    @{ Source = "deploy"; Dest = "deploy" }
 )
 $pluginsItems = @(
     @{ Source = "examples/plugins"; Dest = "plugins" }
@@ -162,7 +195,31 @@ if ($Package) {
     Write-Host "==> 打包一体化发布包 ($Target)" -ForegroundColor Cyan
     $name = "mwdeploy-$Version-$Target"
     New-ReleaseArchive -Name $name -Items ($platformItems + $pluginsItems) -Ext $archiveExt -DistRoot $distRoot | Out-Null
-    Write-Host "   解压后运行 mwdeploy，插件从同级 plugins/ 加载"
+    Write-Host "   解压后运行 mwdeploy，插件从同级 plugins/ 加载；Linux 可用 deploy/install.sh 托管"
+}
+
+if ($PackageOffline) {
+    Assert-OfflinePackages
+    Write-Host "==> 打包离线全量安装包 ($Target)" -ForegroundColor Cyan
+    $name = "mwdeploy-$Version-$Target-offline"
+    $offlineItems = $platformItems + $pluginsItems + @(
+        @{ Source = "docs"; Dest = "docs" },
+        @{ Source = "examples/plugins/download-packages.ps1"; Dest = "download-packages.ps1" }
+    )
+    $genSums = {
+        param($dir)
+        # 生成整包 SHA256 清单，便于离线环境校验完整性
+        $sumFile = Join-Path $dir "SHA256SUMS"
+        $lines = Get-ChildItem -Path $dir -Recurse -File | Where-Object { $_.Name -ne 'SHA256SUMS' } |
+            Sort-Object FullName | ForEach-Object {
+                $rel = [System.IO.Path]::GetRelativePath($dir, $_.FullName).Replace('\', '/')
+                "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower())  $rel"
+            }
+        [System.IO.File]::WriteAllText($sumFile, (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
+    }
+    New-ReleaseArchive -Name $name -Items $offlineItems -Ext $archiveExt -DistRoot $distRoot -BeforeArchive $genSums | Out-Null
+    Write-Host "   离线包含全部插件与安装包缓存、systemd 单元、安装脚本与 SHA256SUMS"
+    Write-Host "   Linux 部署: sudo ./deploy/install.sh"
 }
 
 if ($PackagePlatform) {
