@@ -17,9 +17,16 @@
   },
   "$defs": {
     "targets": {
+      "description": "执行目标：固定关键字 all/first/primary/all-except-primary、role:<role> 或非负整数下标数组",
       "oneOf": [
-        { "type": "string" },
-        { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+        { "type": "string", "enum": ["all", "first", "primary", "all-except-primary"] },
+        { "type": "string", "pattern": "^role:[A-Za-z0-9_.-]+$" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 0 }
+        }
       ]
     },
     "scope": {

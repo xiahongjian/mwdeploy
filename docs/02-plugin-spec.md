@@ -511,11 +511,13 @@ steps:
 | `targets` 取值 | 含义 |
 | --- | --- |
 | `all` | 全部节点 |
-| `role:<role>` | 指定角色的节点，如 `role:replica` |
-| `index:[0,1]` | 按下标指定（0 基） |
+| `role:<role>` | 指定角色的节点，如 `role:replica`（角色需在当前拓扑中声明） |
+| `[0, 1]` | 整数数组，按下标指定（0 基，非空且不重复）；YAML 写作 `targets: [0, 1]` |
 | `primary` | `primary: true` 的节点 |
 | `all-except-primary` | 除主节点外全部 |
 | `first` | `nodes[0]` |
+
+> `scope.targets` 在 `examples/plugins/schema/{steps,manifest}.schema.json` 中约束为 `oneOf`：固定关键字枚举 `all/first/primary/all-except-primary`、模式 `^role:[A-Za-z0-9_.-]+$` 或非负整数数组（`minItems: 1`、`uniqueItems: true`）。`role:<role>` 是否已声明仍由 `plugin validate` 在加载期按 `manifest.topologies[].roles` 校验。
 
 | `order` 取值 | 语义 | 典型用途 |
 | --- | --- | --- |
