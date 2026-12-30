@@ -586,14 +586,16 @@ type Result struct {
 
 ```jsonc
 {
-  "backups": [{"host":"10.0.0.11","path":"/etc/redis/redis.conf","backup":"/etc/redis/redis.conf.bak.1732760000"}],
-  "createdDirs": ["/data/redis","/var/log/redis"],
-  "startedServices": ["redis"],
-  "renderedFiles": [{"host":"10.0.0.11","path":"/etc/redis/redis.conf","sha256":"..."}]
+  "backups": [{"host":"10.0.0.11","hostId":7,"path":"/etc/redis/redis.conf","backup":"/etc/redis/redis.conf.bak.1732760000"}],
+  "createdDirs": [{"host":"10.0.0.11","hostId":7,"path":"/data/redis"}],
+  "startedServices": [{"host":"10.0.0.11","hostId":7,"name":"redis"}],
+  "renderedFiles": [{"host":"10.0.0.11","hostId":7,"path":"/etc/redis/redis.conf","sha256":"..."}]
 }
 ```
 
-用途：① UI 展示"已产生的变更"；② 为后续 `reserved.rollback` 提供依据；③ 支持人工按快照处置。文档层给出每类中间件的人工回退命令（见 05 文档 §5）。
+用途：① UI 展示"已产生的变更"（任务详情页的「失败现场变更清单」，`GET /tasks/{id}` 返回 `contextSnapshot`）；② 为后续 `reserved.rollback` 提供依据；③ 支持人工按快照处置，同时并入 `GET /tasks/{id}/diagnostics`。文档层给出每类中间件的人工回退命令（见 05 文档 §5）。
+
+采集来源（动作执行时记录，失败/取消时落库）：`template` 写入前产生的备份与渲染文件摘要、`baseline.users` 创建/确保的目录、成功执行命令中 `systemctl enable|start|restart` 的服务名；`script` 等无法静态推断的动作不自动记录。
 
 ### 13.3 容错参数
 

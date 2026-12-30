@@ -77,6 +77,11 @@ type StepPlan struct {
 	Check       *plugin.Action  `json:"check,omitempty"`
 	Actions     []plugin.Action `json:"actions"`
 	Verify      []plugin.Action `json:"verify,omitempty"`
+
+	// 以下字段仅由 manifest.health 展开的健康检查步骤使用（追加在 verify 阶段）。
+	HealthID       string `json:"healthId,omitempty"`
+	HealthSeverity string `json:"healthSeverity,omitempty"`
+	HealthRolling  bool   `json:"healthRolling,omitempty"`
 }
 
 // Marshal 序列化为 gzip JSON。

@@ -14,7 +14,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, RotateCw, Square, Trash2 } from 'lucide-react'
 import dayjs from 'dayjs'
 import { api, errorText } from '../api/client'
-import type { ClusterDetail, Page, StepExecution, Task, TaskLog } from '../api/types'
+import type { ClusterDetail, ContextSnapshot, Page, StepExecution, Task, TaskLog } from '../api/types'
 import PhaseTimeline, { computePhases } from '../components/PhaseTimeline'
 import StepTable from '../components/StepTable'
 import LogConsole from '../components/LogConsole'
@@ -216,7 +216,106 @@ export default function TaskDetail() {
         </Col>
       </Row>
 
+      {task.contextSnapshot && <ContextSnapshotCard snapshot={task.contextSnapshot} />}
+
       <LogConsole taskId={taskId} hosts={hosts} />
     </div>
+  )
+}
+
+function ContextSnapshotCard({ snapshot }: { snapshot: ContextSnapshot }) {
+  const sectionTitle = (label: string, count: number) => (
+    <div className="mb-2 text-[12px] font-medium" style={{ color: brand.text }}>
+      {label}
+      <span className="ml-1 font-normal" style={{ color: brand.textMuted }}>
+        ({count})
+      </span>
+    </div>
+  )
+  const empty = (
+    <div className="text-[12px]" style={{ color: brand.textMuted }}>
+      -
+    </div>
+  )
+  const rowCls = 'border-b py-1.5 last:border-b-0'
+  return (
+    <Card
+      size="small"
+      title="失败现场变更清单"
+      extra={
+        <span className="text-[11px]" style={{ color: brand.textMuted }}>
+          失败/取消时目标机上已产生的变更，可用于人工回退
+        </span>
+      }
+    >
+      <Row gutter={[16, 16]}>
+        <Col xs={24} md={12} xl={6}>
+          {sectionTitle('备份文件', snapshot.backups.length)}
+          {snapshot.backups.length === 0
+            ? empty
+            : snapshot.backups.map((b) => (
+                <div key={`${b.hostId}-${b.path}-${b.backup}`} className={rowCls} style={{ borderColor: '#F1F5F9' }}>
+                  <div className="mono text-[11px]" style={{ color: brand.textMuted }}>
+                    {b.host}
+                  </div>
+                  <div className="mono break-all text-[12px]" style={{ color: brand.text }}>
+                    {b.path}
+                  </div>
+                  <div className="mono break-all text-[11px]" style={{ color: brand.textMuted }}>
+                    {b.backup}
+                  </div>
+                </div>
+              ))}
+        </Col>
+        <Col xs={24} md={12} xl={6}>
+          {sectionTitle('已创建目录', snapshot.createdDirs.length)}
+          {snapshot.createdDirs.length === 0
+            ? empty
+            : snapshot.createdDirs.map((d) => (
+                <div key={`${d.hostId}-${d.path}`} className={rowCls} style={{ borderColor: '#F1F5F9' }}>
+                  <div className="mono text-[11px]" style={{ color: brand.textMuted }}>
+                    {d.host}
+                  </div>
+                  <div className="mono break-all text-[12px]" style={{ color: brand.text }}>
+                    {d.path}
+                  </div>
+                </div>
+              ))}
+        </Col>
+        <Col xs={24} md={12} xl={6}>
+          {sectionTitle('已启动/启用服务', snapshot.startedServices.length)}
+          {snapshot.startedServices.length === 0
+            ? empty
+            : snapshot.startedServices.map((s) => (
+                <div key={`${s.hostId}-${s.name}`} className={`flex items-center justify-between gap-2 ${rowCls}`} style={{ borderColor: '#F1F5F9' }}>
+                  <span className="mono text-[12px]" style={{ color: brand.text }}>
+                    {s.name}
+                  </span>
+                  <span className="mono text-[11px]" style={{ color: brand.textMuted }}>
+                    {s.host}
+                  </span>
+                </div>
+              ))}
+        </Col>
+        <Col xs={24} md={12} xl={6}>
+          {sectionTitle('已渲染文件', snapshot.renderedFiles.length)}
+          {snapshot.renderedFiles.length === 0
+            ? empty
+            : snapshot.renderedFiles.map((f) => (
+                <div key={`${f.hostId}-${f.path}`} className={rowCls} style={{ borderColor: '#F1F5F9' }}>
+                  <div className="mono text-[11px]" style={{ color: brand.textMuted }}>
+                    {f.host}
+                  </div>
+                  <div className="mono break-all text-[12px]" style={{ color: brand.text }}>
+                    {f.path}
+                  </div>
+                  <div className="mono text-[11px]" style={{ color: brand.textMuted }} title={f.sha256}>
+                    sha256 {f.sha256.slice(0, 16)}…
+                  </div>
+                </div>
+              ))}
+        </Col>
+      </Row>
+    </Card>
   )
 }

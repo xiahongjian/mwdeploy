@@ -900,7 +900,11 @@ health:
 | `check` | Action | 是 | 一般为 `command` |
 | `severity` | string | 否 | `critical` 失败即校验失败；`warning` 仅告警 |
 
-`verify` 阶段默认执行**全部** `health` 检查并汇总；也可在 `steps/verify.yaml` 中引用单个检查（`{type: wait, until: cluster, params: {check: redis-ping}}`）。
+`verify` 阶段默认执行**全部** `health` 检查并汇总：Planner 把每个检查展开为 `verify` 阶段末尾的步骤（`stepId = health-<id>`，`alwaysRun: true`，按 `scope.targets` 扇出、按 `when` 逐节点求值），执行结果写入实例的最近一次健康快照（`cluster.health`，按检查项与主机列出）。
+
+- `severity: critical`：检查失败会使 `verify` 阶段与任务失败；
+- `severity: warning`：检查失败仅告警（步骤记为失败并标记 `errorCode=health_warning`，不影响任务成功与实例状态）；
+- `rolling: true` 的检查同时作为 `order: rolling` 步骤的推进闸门：每个节点步骤成功后立即执行该节点上的 rolling 检查，critical 失败会阻断后续节点滚动。
 
 ---
 

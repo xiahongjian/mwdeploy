@@ -170,8 +170,38 @@ export interface ClusterView {
   params: Record<string, unknown>
 }
 
+export interface HealthCheckResult {
+  id: string
+  name: string
+  severity: 'critical' | 'warning' | string
+  host: string
+  hostId: number
+  hostName?: string
+  nodeIndex: number
+  status: 'passed' | 'failed' | 'warning' | 'skipped' | string
+  message?: string
+  durationMs: number
+}
+
+export interface HealthSummary {
+  total: number
+  passed: number
+  failed: number
+  warning: number
+  skipped: number
+}
+
+export interface HealthSnapshot {
+  taskId: number
+  updatedAt: string
+  status: 'passed' | 'failed' | 'warning' | string
+  summary: HealthSummary
+  checks: HealthCheckResult[]
+}
+
 export interface ClusterDetail extends ClusterView {
   lastTask?: Task
+  health?: HealthSnapshot
 }
 
 export type TaskStatus =
@@ -182,6 +212,39 @@ export type TaskStatus =
   | 'partial'
   | 'failed'
   | 'canceled'
+
+export interface BackupChange {
+  host: string
+  hostId: number
+  path: string
+  backup: string
+}
+
+export interface DirChange {
+  host: string
+  hostId: number
+  path: string
+}
+
+export interface ServiceChange {
+  host: string
+  hostId: number
+  name: string
+}
+
+export interface FileChange {
+  host: string
+  hostId: number
+  path: string
+  sha256: string
+}
+
+export interface ContextSnapshot {
+  backups: BackupChange[]
+  createdDirs: DirChange[]
+  startedServices: ServiceChange[]
+  renderedFiles: FileChange[]
+}
 
 export interface Task {
   id: number
@@ -198,6 +261,7 @@ export interface Task {
   createdAt: string
   startedAt?: string
   finishedAt?: string
+  contextSnapshot?: ContextSnapshot
 }
 
 export type StepStatus =

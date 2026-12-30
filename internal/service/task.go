@@ -306,10 +306,11 @@ func (s *TaskService) Diagnostics(ctx context.Context, taskID uint64) (map[strin
 		plan = p
 	}
 	return map[string]any{
-		"task":  task,
-		"plan":  plan,
-		"steps": steps,
-		"logs":  logs,
+		"task":            task,
+		"plan":            plan,
+		"steps":           steps,
+		"logs":            logs,
+		"contextSnapshot": engine.ParseContextSnapshot(task.ContextSnapshot),
 	}, nil
 }
 

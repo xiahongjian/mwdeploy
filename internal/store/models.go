@@ -95,20 +95,22 @@ func (Plugin) TableName() string { return "plugins" }
 
 // Cluster 部署实例。
 type Cluster struct {
-	ID              uint64    `gorm:"primaryKey" json:"id"`
-	Name            string    `gorm:"size:64;uniqueIndex:uk_clusters_name" json:"name"`
-	PluginName      string    `gorm:"size:64;index:idx_clusters_plugin" json:"pluginName"`
-	PluginVersion   string    `gorm:"size:32" json:"pluginVersion"`
-	Topology        string    `gorm:"size:32" json:"topology"`
-	SoftwareVersion string    `gorm:"size:32" json:"softwareVersion"`
-	ParamsJSON      string    `gorm:"type:text" json:"-"`
-	SecretParamsEnc []byte    `gorm:"type:blob" json:"-"`
-	NodeCount       int       `json:"nodeCount"`
-	Status          string    `gorm:"size:16;index:idx_clusters_status" json:"status"`
-	LastTaskID      uint64    `json:"lastTaskId"`
-	CreatedBy       uint64    `json:"createdBy"`
-	CreatedAt       time.Time `json:"createdAt"`
-	UpdatedAt       time.Time `json:"updatedAt"`
+	ID              uint64     `gorm:"primaryKey" json:"id"`
+	Name            string     `gorm:"size:64;uniqueIndex:uk_clusters_name" json:"name"`
+	PluginName      string     `gorm:"size:64;index:idx_clusters_plugin" json:"pluginName"`
+	PluginVersion   string     `gorm:"size:32" json:"pluginVersion"`
+	Topology        string     `gorm:"size:32" json:"topology"`
+	SoftwareVersion string     `gorm:"size:32" json:"softwareVersion"`
+	ParamsJSON      string     `gorm:"type:text" json:"-"`
+	SecretParamsEnc []byte     `gorm:"type:blob" json:"-"`
+	NodeCount       int        `json:"nodeCount"`
+	Status          string     `gorm:"size:16;index:idx_clusters_status" json:"status"`
+	LastTaskID      uint64     `json:"lastTaskId"`
+	HealthJSON      string     `gorm:"type:text" json:"-"`
+	HealthAt        *time.Time `json:"-"`
+	CreatedBy       uint64     `json:"createdBy"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	UpdatedAt       time.Time  `json:"updatedAt"`
 }
 
 func (Cluster) TableName() string { return "clusters" }

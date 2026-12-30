@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mwdeploy/mwdeploy/internal/engine"
 	"github.com/mwdeploy/mwdeploy/internal/pkg/errs"
 	"github.com/mwdeploy/mwdeploy/internal/service"
 	"github.com/mwdeploy/mwdeploy/internal/store"
@@ -73,7 +74,13 @@ func (h *TaskHandler) Get(c *gin.Context) {
 		fail(c, terr)
 		return
 	}
-	ok(c, task)
+	ok(c, taskDetailResponse{Task: task, Snapshot: engine.ParseContextSnapshot(task.ContextSnapshot)})
+}
+
+// taskDetailResponse 在任务基本信息之外附带解析后的失败现场快照（变更清单）。
+type taskDetailResponse struct {
+	*store.Task
+	Snapshot *engine.ContextSnapshot `json:"contextSnapshot,omitempty"`
 }
 
 // Steps GET /tasks/:id/steps

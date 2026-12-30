@@ -66,7 +66,8 @@ type ClusterView struct {
 // ClusterDetail 是实例详情。
 type ClusterDetail struct {
 	ClusterView
-	LastTask *store.Task `json:"lastTask,omitempty"`
+	LastTask *store.Task            `json:"lastTask,omitempty"`
+	Health   *engine.HealthSnapshot `json:"health,omitempty"`
 }
 
 // Create 校验并创建实例；DryRun 时只返回计划校验结果。

@@ -34,6 +34,11 @@ type ExecEnvironment struct {
 	// IsFake 表示当前使用假执行器，部分断言与安装包解析会放宽。
 	IsFake bool
 	Logger func(level, line string)
+	// Changes 收集本次任务在各主机上产生的变更，用于失败时的现场快照；可为 nil。
+	Changes *ChangeRecorder
+	// Host / HostID 标识当前动作执行的目标主机。
+	Host   string
+	HostID uint64
 }
 
 // ActionRunner 执行单个动作。
@@ -50,6 +55,34 @@ func NewActionRunner(env *ExecEnvironment) *ActionRunner {
 
 // Render 渲染一段模板文本，供调用方获取最终命令。
 func (r *ActionRunner) Render(s string) (string, error) { return r.render(s) }
+
+func (r *ActionRunner) recordBackup(path, backup string) {
+	if r.env.Changes != nil {
+		r.env.Changes.RecordBackup(r.env.Host, r.env.HostID, path, backup)
+	}
+}
+
+func (r *ActionRunner) recordDir(path string) {
+	if r.env.Changes != nil && path != "" {
+		r.env.Changes.RecordDir(r.env.Host, r.env.HostID, path)
+	}
+}
+
+func (r *ActionRunner) recordFile(path, sum string) {
+	if r.env.Changes != nil && path != "" {
+		r.env.Changes.RecordFile(r.env.Host, r.env.HostID, path, sum)
+	}
+}
+
+func (r *ActionRunner) recordService(name string) {
+	if r.env.Changes != nil && name != "" {
+		r.env.Changes.RecordService(r.env.Host, r.env.HostID, name)
+	}
+}
+
+// startedServiceRe 从成功执行的命令中提取被启用/启动/重启的 systemd 服务名，
+// 用于失败快照里的“已启动服务”（脚本与模板之外最常见的变更来源）。
+var startedServiceRe = regexp.MustCompile(`systemctl\s+(?:enable\s+--now|enable|start|restart)\s+([A-Za-z][A-Za-z0-9@._-]*)`)
 
 // RunAll 顺序执行动作列表。
 func (r *ActionRunner) RunAll(ctx context.Context, actions []plugin.Action, isCheck bool) error {
@@ -167,7 +200,15 @@ func (r *ActionRunner) runCommand(ctx context.Context, a *plugin.Action, isCheck
 		}
 		return fmt.Errorf("命令退出码 %d: %s", res.ExitCode, truncate(msg, 400))
 	}
-	return r.checkExpect(expect, res)
+	if err := r.checkExpect(expect, res); err != nil {
+		return err
+	}
+	if !isCheck {
+		for _, m := range startedServiceRe.FindAllStringSubmatch(cmdline, -1) {
+			r.recordService(m[1])
+		}
+	}
+	return nil
 }
 
 // renderExpect 渲染断言中的模板片段（如 ^{{ .params.nofile }}$）。
@@ -410,6 +451,7 @@ func (r *ActionRunner) runTemplate(ctx context.Context, a *plugin.Action) error 
 			Sudo:       a.Sudo,
 		}); err == nil {
 			r.log("info", "已备份原文件到 "+backupPath)
+			r.recordBackup(dst, backupPath)
 		}
 	}
 
@@ -423,6 +465,7 @@ func (r *ActionRunner) runTemplate(ctx context.Context, a *plugin.Action) error 
 	}); err != nil {
 		return err
 	}
+	r.recordFile(dst, sha256Hex([]byte(rendered)))
 	r.log("info", fmt.Sprintf("已渲染 %s（%d 字节）", dst, len(rendered)))
 	return nil
 }
@@ -572,6 +615,16 @@ func (r *ActionRunner) runBaseline(ctx context.Context, a *plugin.Action) error 
 	}
 	if res.RebootRequired {
 		r.log("warn", fmt.Sprintf("[baseline:%s] 需要重启目标机后完全生效", a.Module))
+	}
+	if a.Module == "users" {
+		// users 模块会创建/确保一批目录，记录下来用于失败现场快照
+		if dirs, ok := params["dirs"].([]any); ok {
+			for _, item := range dirs {
+				if m, ok := item.(map[string]any); ok {
+					r.recordDir(fmt.Sprint(m["path"]))
+				}
+			}
+		}
 	}
 	return nil
 }

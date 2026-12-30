@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -715,6 +716,40 @@ func TestRetryResumesFromFailedStep(t *testing.T) {
 		t.Fatalf("期望首次任务失败，实际 %v", failed["status"])
 	}
 
+	// 失败任务应带失败现场快照（contextSnapshot）：已渲染文件与已创建目录
+	snap, ok := failed["contextSnapshot"].(map[string]any)
+	if !ok || snap == nil {
+		t.Fatalf("失败任务应返回 contextSnapshot，实际 %v", failed["contextSnapshot"])
+	}
+	rendered, _ := snap["renderedFiles"].([]any)
+	foundRedisConf := false
+	for _, item := range rendered {
+		m, _ := item.(map[string]any)
+		if m == nil {
+			continue
+		}
+		if path, _ := m["path"].(string); strings.HasSuffix(path, "redis.conf") {
+			foundRedisConf = true
+			if sum, _ := m["sha256"].(string); len(sum) != 64 {
+				t.Fatalf("渲染文件摘要异常: %v", m)
+			}
+		}
+	}
+	if !foundRedisConf {
+		t.Fatalf("失败快照应包含 redis.conf：%v", snap)
+	}
+	if dirs, _ := snap["createdDirs"].([]any); len(dirs) == 0 {
+		t.Fatalf("失败快照应包含已创建目录：%v", snap)
+	}
+
+	var diag map[string]any
+	if code := app.do("GET", fmt.Sprintf("/tasks/%d/diagnostics", failedTaskID), nil, &diag); code != http.StatusOK {
+		t.Fatalf("查询诊断信息失败: %d", code)
+	}
+	if diag["contextSnapshot"] == nil {
+		t.Fatal("诊断信息应包含 contextSnapshot")
+	}
+
 	var retryResp struct {
 		TaskID uint64 `json:"taskId"`
 	}
@@ -739,6 +774,36 @@ func TestRetryResumesFromFailedStep(t *testing.T) {
 	}
 	if status != "succeeded" {
 		t.Fatalf("续跑任务应成功，实际 %s", status)
+	}
+
+	// 健康校验：verify 阶段执行 manifest.health 并写入实例健康快照
+	var detail struct {
+		Health *struct {
+			Status  string         `json:"status"`
+			Summary map[string]int `json:"summary"`
+			Checks  []struct {
+				ID     string `json:"id"`
+				Status string `json:"status"`
+			} `json:"checks"`
+		} `json:"health"`
+	}
+	if code := app.do("GET", fmt.Sprintf("/clusters/%d", clusterID), nil, &detail); code != http.StatusOK {
+		t.Fatalf("查询实例健康快照失败: %d", code)
+	}
+	if detail.Health == nil {
+		t.Fatal("续跑成功后实例应包含健康快照")
+	}
+	if detail.Health.Status != "passed" || detail.Health.Summary["failed"] != 0 || len(detail.Health.Checks) == 0 {
+		t.Fatalf("健康快照应全部通过，实际 %+v", detail.Health)
+	}
+	hasPing := false
+	for _, c := range detail.Health.Checks {
+		if c.ID == "redis-ping" && c.Status == "passed" {
+			hasPing = true
+		}
+	}
+	if !hasPing {
+		t.Fatalf("健康快照应包含 redis-ping 检查：%+v", detail.Health.Checks)
 	}
 
 	carried := 0
@@ -957,10 +1022,17 @@ func TestDeployAllPlugins(t *testing.T) {
 			clusterID := app.createCluster(tc)
 			taskID := app.deploy(clusterID, true)
 
+			healthSteps := 0
 			for _, s := range app.steps(taskID) {
 				if s.Status != "succeeded" && s.Status != "skipped" {
 					t.Fatalf("步骤 %s/%s 状态异常: %s（%s）", s.Phase, s.StepID, s.Status, s.Error)
 				}
+				if strings.HasPrefix(s.StepID, "health-") {
+					healthSteps++
+				}
+			}
+			if tc.plugin != "os-baseline" && healthSteps == 0 {
+				t.Fatal("verify 阶段应执行 manifest.health 健康检查步骤")
 			}
 
 			var logs struct {
@@ -984,6 +1056,25 @@ func TestDeployAllPlugins(t *testing.T) {
 			}
 			if clusterView.Cluster.Status != "running" {
 				t.Fatalf("实例状态应为 running，实际 %s", clusterView.Cluster.Status)
+			}
+
+			var detail struct {
+				Health *struct {
+					Status  string         `json:"status"`
+					Summary map[string]int `json:"summary"`
+					Checks  []any          `json:"checks"`
+				} `json:"health"`
+			}
+			if code := app.do("GET", fmt.Sprintf("/clusters/%d", clusterID), nil, &detail); code != http.StatusOK {
+				t.Fatalf("查询实例健康快照失败: %d", code)
+			}
+			if tc.plugin != "os-baseline" {
+				if detail.Health == nil || len(detail.Health.Checks) == 0 {
+					t.Fatalf("实例应包含最近一次健康校验快照，实际 %+v", detail.Health)
+				}
+				if detail.Health.Status != "passed" || detail.Health.Summary["failed"] != 0 {
+					t.Fatalf("健康快照应全部通过，实际 %+v", detail.Health.Summary)
+				}
 			}
 
 			if tc.verifyIdempotent {

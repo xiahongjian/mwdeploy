@@ -163,7 +163,11 @@ func (h *ClusterHandler) Get(c *gin.Context) {
 	if len(tasks) > 0 {
 		last = &tasks[0]
 	}
-	ok(c, service.ClusterDetail{ClusterView: *view, LastTask: last})
+	detail := service.ClusterDetail{ClusterView: *view, LastTask: last}
+	if view.Cluster != nil && view.Cluster.HealthJSON != "" {
+		detail.Health = engine.ParseHealthSnapshot(view.Cluster.HealthJSON)
+	}
+	ok(c, detail)
 }
 
 // Delete DELETE /clusters/:id

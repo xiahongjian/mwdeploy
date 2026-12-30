@@ -15,7 +15,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react'
 import dayjs from 'dayjs'
 import { api, errorText } from '../api/client'
-import type { ClusterDetail as ClusterDetailType, Page, Task } from '../api/types'
+import type { ClusterDetail as ClusterDetailType, HealthCheckResult, Page, Task } from '../api/types'
 import StatusBadge from '../components/StatusBadge'
 import EmptyState from '../components/EmptyState'
 import { brand } from '../theme'
@@ -269,6 +269,85 @@ export default function ClusterDetail() {
           </Card>
         </Col>
       </Row>
+
+      <Card
+        size="small"
+        title="健康校验"
+        extra={
+          data.health ? (
+            <span className="flex items-center gap-2 text-[11px]" style={{ color: brand.textMuted }}>
+              <StatusBadge status={data.health.status} />
+              最近校验 {dayjs(data.health.updatedAt).format('MM-DD HH:mm:ss')} · 任务 #{data.health.taskId}
+            </span>
+          ) : null
+        }
+        styles={{ body: { padding: data.health ? 0 : 16 } }}
+      >
+        {!data.health ? (
+          <EmptyState
+            title="尚未执行健康校验"
+            description="点击右上角「健康校验」或完成一次部署后，这里会按检查项展示最近一次校验结果。"
+          />
+        ) : (
+          <Table<HealthCheckResult>
+            rowKey={(row) => `${row.id}-${row.nodeIndex}`}
+            size="small"
+            pagination={false}
+            dataSource={data.health.checks}
+            columns={[
+              {
+                title: '检查项',
+                render: (_, row) => (
+                  <div>
+                    <div className="text-[12px]">{row.name}</div>
+                    <div className="mono text-[11px]" style={{ color: brand.textMuted }}>
+                      {row.id}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                title: '级别',
+                dataIndex: 'severity',
+                width: 90,
+                render: (v: string) => (
+                  <Tag bordered={false} color={v === 'warning' ? 'orange' : 'default'} style={{ fontSize: 11 }}>
+                    {v === 'warning' ? '告警' : '关键'}
+                  </Tag>
+                ),
+              },
+              {
+                title: '主机',
+                width: 170,
+                render: (_, row) => (
+                  <span className="mono text-[12px]">{row.hostName ?? row.host}</span>
+                ),
+              },
+              {
+                title: '状态',
+                dataIndex: 'status',
+                width: 100,
+                render: (v: string) => <StatusBadge status={v} />,
+              },
+              {
+                title: '耗时',
+                dataIndex: 'durationMs',
+                width: 80,
+                render: (v: number) => <span className="text-[12px]">{v}ms</span>,
+              },
+              {
+                title: '信息',
+                dataIndex: 'message',
+                render: (v?: string) => (
+                  <span className="break-all text-[12px]" style={{ color: brand.textMuted }}>
+                    {v || '-'}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </Card>
     </div>
   )
 }

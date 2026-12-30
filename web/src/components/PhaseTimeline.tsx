@@ -42,6 +42,8 @@ export function computePhases(steps: StepExecution[]): PhaseInfo[] {
     p.total += 1
     p.durationMs += s.durationMs || 0
     if (s.status === 'succeeded') p.ok += 1
+    // warning 级健康检查失败仅告警，不计入阶段失败
+    else if (s.status === 'failed' && s.errorCode === 'health_warning') p.skip += 1
     else if (s.status === 'failed' || s.status === 'canceled') p.fail += 1
     else if (s.status === 'skipped') p.skip += 1
   })

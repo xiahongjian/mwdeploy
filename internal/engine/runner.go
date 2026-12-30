@@ -139,7 +139,7 @@ type resumeSpec struct {
 // Run 同步执行任务。
 func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params map[string]any) error {
 	if ctx.Err() != nil {
-		r.finish(ctx, task, store.TaskStatusCanceled, "", "任务已取消")
+		r.finish(ctx, task, store.TaskStatusCanceled, "", "任务已取消", nil)
 		return ctx.Err()
 	}
 	now := time.Now().UTC()
@@ -164,6 +164,8 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 		}
 	}
 
+	recorder := NewChangeRecorder()
+
 	execs, err := r.prepareSteps(ctx, task, plan)
 	if err != nil {
 		status := store.TaskStatusFailed
@@ -174,7 +176,7 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 			code = ""
 			message = "任务已取消"
 		}
-		r.finish(ctx, task, status, code, message)
+		r.finish(ctx, task, status, code, message, recorder)
 		return err
 	}
 
@@ -193,7 +195,7 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 
 	for pi, phase := range plan.Phases {
 		if ctx.Err() != nil {
-			r.finish(ctx, task, store.TaskStatusCanceled, "", "任务已取消")
+			r.finish(ctx, task, store.TaskStatusCanceled, "", "任务已取消", recorder)
 			return ctx.Err()
 		}
 
@@ -209,15 +211,19 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 		r.sink.TaskChanged(ctx, task)
 		r.sink.PhaseChanged(ctx, task.ID, phase.Name, "running", HostStats{})
 
-		stats, perr := r.runPhase(ctx, task, plan, params, phase, execs, resume, failedHosts)
+		stats, perr := r.runPhase(ctx, task, plan, params, phase, execs, resume, failedHosts, recorder)
 		totalFailed += stats.Fail
+		if phase.Name == "verify" {
+			// 健康校验阶段结束后汇总按检查项的结果，写入实例的最近一次健康快照
+			r.recordHealthSnapshot(ctx, task, plan, execs)
+		}
 		if perr != nil {
 			status := store.TaskStatusFailed
 			if errors.Is(perr, context.Canceled) {
 				status = store.TaskStatusCanceled
 			}
 			r.sink.PhaseChanged(ctx, task.ID, phase.Name, "failed", stats)
-			r.finish(ctx, task, status, "step_failed", perr.Error())
+			r.finish(ctx, task, status, "step_failed", perr.Error(), recorder)
 			return perr
 		}
 		if stats.Fail > 0 {
@@ -230,20 +236,29 @@ func (r *Runner) Run(ctx context.Context, task *store.Task, plan *Plan, params m
 	// onFailure=continue 时流程继续，但存在失败步骤的任务不能标记为成功
 	if totalFailed > 0 {
 		r.finish(ctx, task, store.TaskStatusFailed, "step_failed",
-			fmt.Sprintf("%d 个步骤执行失败，已按 onFailure 策略继续执行其余步骤", totalFailed))
+			fmt.Sprintf("%d 个步骤执行失败，已按 onFailure 策略继续执行其余步骤", totalFailed), recorder)
 		return nil
 	}
 
-	r.finish(ctx, task, store.TaskStatusSucceeded, "", "")
+	r.finish(ctx, task, store.TaskStatusSucceeded, "", "", recorder)
 	return nil
 }
 
-func (r *Runner) finish(ctx context.Context, task *store.Task, status, code, message string) {
+func (r *Runner) finish(ctx context.Context, task *store.Task, status, code, message string, rec *ChangeRecorder) {
 	now := time.Now().UTC()
 	task.Status = status
 	task.ErrorCode = code
 	task.ErrorMessage = truncate(message, 1000)
 	task.FinishedAt = &now
+	// 失败/取消时把已产生的变更清单写入 tasks.context_snapshot，供 UI 展示与人工回退/诊断
+	if rec != nil && !rec.Empty() &&
+		(status == store.TaskStatusFailed || status == store.TaskStatusCanceled || status == store.TaskStatusPartial) {
+		snap := rec.Snapshot()
+		if data, merr := json.Marshal(snap); merr == nil {
+			task.ContextSnapshot = data
+			r.log.Info("已记录失败现场快照", "taskId", task.ID, "changes", snap.Total())
+		}
+	}
 	// 只有成功才置 100%；失败/取消保留失败点进度，
 	// 否则会出现「第一个阶段就失败，进度却显示 100%」。
 	if status == store.TaskStatusSucceeded {
@@ -333,7 +348,8 @@ func (r *Runner) markCarriedOver(ctx context.Context, execs map[string]*store.St
 }
 
 func (r *Runner) runPhase(ctx context.Context, task *store.Task, plan *Plan, params map[string]any,
-	phase PhasePlan, execs map[string]*store.StepExecution, resume *resumeSpec, failedHosts map[uint64]bool) (HostStats, error) {
+	phase PhasePlan, execs map[string]*store.StepExecution, resume *resumeSpec, failedHosts map[uint64]bool,
+	recorder *ChangeRecorder) (HostStats, error) {
 	var stats HostStats
 	resumeStepReached := resume == nil || resume.Phase != phase.Name
 
@@ -376,7 +392,7 @@ func (r *Runner) runPhase(ctx context.Context, task *store.Task, plan *Plan, par
 			}
 		}
 
-		stepStats, err := r.runStep(ctx, task, plan, params, sp, targets, execs)
+		stepStats, err := r.runStep(ctx, task, plan, params, sp, targets, execs, recorder)
 		stats.OK += stepStats.OK
 		stats.Fail += stepStats.Fail
 		stats.Skip += stepStats.Skip
@@ -392,7 +408,7 @@ func (r *Runner) runPhase(ctx context.Context, task *store.Task, plan *Plan, par
 }
 
 func (r *Runner) runStep(ctx context.Context, task *store.Task, plan *Plan, params map[string]any,
-	sp StepPlan, targets []int, execs map[string]*store.StepExecution) (HostStats, error) {
+	sp StepPlan, targets []int, execs map[string]*store.StepExecution, recorder *ChangeRecorder) (HostStats, error) {
 	var stats HostStats
 	runOne := func(idx int) error {
 		node := plan.NodeByIndex(idx)
@@ -403,7 +419,12 @@ func (r *Runner) runStep(ctx context.Context, task *store.Task, plan *Plan, para
 		if rec == nil {
 			return nil
 		}
-		err := r.runStepOnTarget(ctx, task, plan, params, sp, node, rec)
+		err := r.runStepOnTarget(ctx, task, plan, params, sp, node, rec, recorder)
+		if err != nil && sp.HealthID != "" && sp.HealthSeverity == HealthSeverityWarning {
+			// warning 级健康检查失败仅告警，不阻断阶段与任务
+			stats.OK++
+			return nil
+		}
 		switch rec.Status {
 		case store.StepStatusSucceeded:
 			stats.OK++
@@ -460,7 +481,7 @@ func (r *Runner) runStep(ctx context.Context, task *store.Task, plan *Plan, para
 }
 
 func (r *Runner) runStepOnTarget(ctx context.Context, task *store.Task, plan *Plan, params map[string]any,
-	sp StepPlan, node *Node, rec *store.StepExecution) error {
+	sp StepPlan, node *Node, rec *store.StepExecution, recorder *ChangeRecorder) error {
 	if rec.Status == store.StepStatusSucceeded || rec.Status == store.StepStatusSkipped {
 		return nil
 	}
@@ -529,6 +550,9 @@ func (r *Runner) runStepOnTarget(ctx context.Context, task *store.Task, plan *Pl
 		PluginName: plan.PluginName,
 		IsFake:     r.factory.Mode() == "fake",
 		Logger:     logf,
+		Changes:    recorder,
+		Host:       node.IP,
+		HostID:     node.HostID,
 	}
 
 	now := time.Now().UTC()
@@ -574,6 +598,13 @@ func (r *Runner) runStepOnTarget(ctx context.Context, task *store.Task, plan *Pl
 		}
 	}
 
+	// rolling 顺序：该节点步骤成功后立即执行 rolling 健康检查作为推进闸门
+	if lastErr == nil && sp.Order == "rolling" && sp.Phase != "verify" && sp.HealthID == "" && ctx.Err() == nil {
+		if gateErr := r.runRollingGate(ctx, plan, node, env, logf); gateErr != nil {
+			lastErr = gateErr
+		}
+	}
+
 	finished := time.Now().UTC()
 	rec.FinishedAt = &finished
 	if rec.StartedAt != nil {
@@ -592,6 +623,9 @@ func (r *Runner) runStepOnTarget(ctx context.Context, task *store.Task, plan *Pl
 			rec.Status = store.StepStatusCanceled
 		}
 		rec.ErrorCode = errorCodeOf(lastErr)
+		if sp.HealthID != "" && sp.HealthSeverity == HealthSeverityWarning {
+			rec.ErrorCode = "health_warning"
+		}
 		rec.ErrorMessage = truncate(lastErr.Error(), 1000)
 	}
 	pctx, cancel := persistenceContext(ctx)

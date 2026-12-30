@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -75,6 +76,12 @@ func (r *ClusterRepo) Delete(ctx context.Context, id uint64) error {
 // UpdateStatus 更新集群状态。
 func (r *ClusterRepo) UpdateStatus(ctx context.Context, id uint64, status string) error {
 	return r.db.WithContext(ctx).Model(&Cluster{}).Where("id = ?", id).Update("status", status).Error
+}
+
+// UpdateHealth 写入实例最近一次健康校验快照。
+func (r *ClusterRepo) UpdateHealth(ctx context.Context, id uint64, snapshot string, at time.Time) error {
+	return r.db.WithContext(ctx).Model(&Cluster{}).Where("id = ?", id).
+		Updates(map[string]any{"health_json": snapshot, "health_at": at}).Error
 }
 
 // SetLastTask 记录最近任务。

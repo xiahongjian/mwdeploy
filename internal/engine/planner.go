@@ -178,7 +178,74 @@ func (p *Planner) Build(req PlanRequest) (*Plan, []plugin.Issue, error) {
 		}
 	}
 
+	// manifest.health 中的健康检查统一展开为 verify 阶段末尾的步骤：
+	// 部署时的 verify 阶段与单独的“健康校验”任务都会执行并按检查项汇总。
+	if healthSteps := buildHealthSteps(req.Plugin.Manifest.Health, topo, nodes, plan.Phases); len(healthSteps) > 0 {
+		attachHealthSteps(plan, healthSteps)
+	}
+
 	return plan, issues, nil
+}
+
+// buildHealthSteps 把 manifest.health 展开为步骤计划（仅追加到 verify 阶段）。
+func buildHealthSteps(checks []plugin.Check, topo *plugin.Topology, nodes []Node, existing []PhasePlan) []StepPlan {
+	used := map[string]bool{}
+	for _, p := range existing {
+		for _, s := range p.Steps {
+			used[s.StepID] = true
+		}
+	}
+	primary := primaryRole(topo)
+	out := make([]StepPlan, 0, len(checks))
+	for _, c := range checks {
+		if c.Check == nil {
+			continue
+		}
+		targets := resolveTargets(c.Scope.Targets, nodes, primary)
+		if len(targets) == 0 {
+			continue
+		}
+		id := "health-" + c.ID
+		for n := 1; used[id]; n++ {
+			id = fmt.Sprintf("health-%s-%d", c.ID, n)
+		}
+		used[id] = true
+		severity := firstNonEmpty(c.Severity, HealthSeverityCritical)
+		act := *c.Check
+		timeout := firstNonEmpty(c.Timeout, "30s")
+		if act.Timeout == "" {
+			act.Timeout = timeout
+		}
+		out = append(out, StepPlan{
+			Phase:          "verify",
+			StepID:         id,
+			Name:           "健康检查: " + c.Name,
+			Description:    "manifest.health/" + c.ID,
+			Order:          "parallel",
+			Concurrency:    10,
+			Targets:        targets,
+			When:           c.When,
+			Timeout:        timeout,
+			OnFailure:      "abort",
+			AlwaysRun:      true,
+			Actions:        []plugin.Action{act},
+			HealthID:       c.ID,
+			HealthSeverity: severity,
+			HealthRolling:  c.Rolling,
+		})
+	}
+	return out
+}
+
+// attachHealthSteps 把健康检查步骤并入 verify 阶段；没有 verify 阶段时补一个。
+func attachHealthSteps(plan *Plan, steps []StepPlan) {
+	for i := range plan.Phases {
+		if plan.Phases[i].Name == "verify" {
+			plan.Phases[i].Steps = append(plan.Phases[i].Steps, steps...)
+			return
+		}
+	}
+	plan.Phases = append(plan.Phases, PhasePlan{Name: "verify", Steps: steps})
 }
 
 func buildStepPlan(topo *plugin.Topology, sf *plugin.StepFile, phase string, s plugin.Step, nodes []Node) StepPlan {

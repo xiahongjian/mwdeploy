@@ -28,6 +28,8 @@ type Kind =
   | 'invalid'
   | 'incompatible'
   | 'untrusted'
+  | 'passed'
+  | 'warning'
 
 interface Spec {
   label: string
@@ -55,6 +57,8 @@ const specs: Record<string, Spec> = {
   invalid: { label: '校验失败', color: brand.danger, bg: '#FEF2F2', Icon: XCircle },
   incompatible: { label: '版本不兼容', color: brand.warning, bg: '#FFFBEB', Icon: AlertTriangle },
   untrusted: { label: '未受信任', color: brand.danger, bg: '#FEF2F2', Icon: XCircle },
+  passed: { label: '通过', color: brand.success, bg: '#F0FDF4', Icon: CheckCircle2 },
+  warning: { label: '告警', color: brand.warning, bg: '#FFFBEB', Icon: AlertTriangle },
 }
 
 const clusterRunning: Spec = {

@@ -139,6 +139,8 @@ CREATE TABLE clusters (
   node_count       INTEGER NOT NULL,
   status           VARCHAR(16) NOT NULL, -- draft|deploying|running|failed|partial|stopped
   last_task_id     BIGINT,
+  health_json      TEXT,                 -- 最近一次 verify/健康校验快照（按检查项汇总）
+  health_at        DATETIME,             -- 健康快照写入时间
   created_by       BIGINT NOT NULL,
   created_at       DATETIME NOT NULL,
   updated_at       DATETIME NOT NULL,
@@ -176,6 +178,18 @@ CREATE TABLE cluster_nodes (
 );
 CREATE INDEX idx_cluster_nodes_host ON cluster_nodes(host_id);
 ```
+
+> **健康快照**（`GET /clusters/{id}` 的 `health` 字段，由 `verify` 阶段执行 `manifest.health` 后写入）：
+>
+> ```jsonc
+> {
+>   "taskId": 42, "updatedAt": "2026-12-28T06:00:00Z", "status": "passed",   // passed | warning | failed
+>   "summary": {"total": 3, "passed": 3, "failed": 0, "warning": 0, "skipped": 0},
+>   "checks": [{"id": "redis-ping", "name": "健康检查: PING 探活", "severity": "critical",
+>               "host": "10.0.0.11", "hostId": 7, "hostName": "node1", "nodeIndex": 0,
+>               "status": "passed", "message": "", "durationMs": 120}]
+> }
+> ```
 
 ### 2.8 tasks
 
@@ -479,7 +493,7 @@ CREATE TABLE settings (
 | GET | `/clusters` | 列表（`status`、`pluginName`、`keyword`） |
 | POST | `/clusters` | 创建（`dryRun=true` 仅校验，不落库） |
 | PATCH | `/clusters/{id}` | 修改参数（仅参数可变；`dryRun=true` 仅校验；参数传 `******` 表示保留原敏感值） |
-| GET | `/clusters/{id}` | 详情（含节点、最近任务、健康快照） |
+| GET | `/clusters/{id}` | 详情（含节点、最近任务、健康快照 `health`） |
 | GET | `/clusters/{id}/params/reveal` | 编辑页回显：解密已保存的敏感参数，仅返回 `secret` 字段（需 admin/operator） |
 | DELETE | `/clusters/{id}` | 删除（有运行中任务 409） |
 | GET | `/clusters/{id}/plan` | 预览执行计划（阶段 → 步骤 → 主机，含将执行的命令摘要） |
@@ -521,7 +535,7 @@ CREATE TABLE settings (
 | --- | --- | --- |
 | POST | `/clusters/{id}/tasks` | 创建任务（`type=deploy\|verify\|retry`） |
 | GET | `/tasks` | 列表（`clusterId`、`status`、`type`） |
-| GET | `/tasks/{id}` | 详情（阶段进度、步骤汇总、错误） |
+| GET | `/tasks/{id}` | 详情（阶段进度、步骤汇总、错误）；失败/取消任务附带解析后的 `contextSnapshot`（备份、已创建目录、已启动服务、已渲染文件） |
 | GET | `/tasks/{id}/steps` | 步骤执行明细（可按 `phase`、`status`、`hostId` 过滤） |
 | GET | `/tasks/{id}/logs` | 日志补拉（`afterSeq`、`hostId`、`level`，`limit` ≤ 1000） |
 | POST | `/tasks/{id}/cancel` | 取消（协作式） |
