@@ -4,7 +4,7 @@
 
 平台不硬编码任何中间件逻辑，**所有中间件能力由声明式部署包（插件）提供**：新增一个中间件 = 新增一个目录，平台代码零改动。
 
-> **当前状态**：M1–M4 已实现并通过端到端验证（Go 后端 + React 控制台 + 单二进制内嵌前端）：插件热加载与校验、七阶段编排、幂等与续跑、实时日志、RBAC、凭据加密、Prometheus 指标；**14 个插件随发布包分发**（13 个中间件/运行时 + 1 个系统基线，二进制 + `plugins/` 目录），并在假执行器下全部跑通完整部署（含失败注入回归：重试、onFailure、断点续跑）。M5（真实主机打磨与生产化交付细节）仍在推进。
+> **当前状态**：M1–M5 已全部实现并通过端到端验证（Go 后端 + React 控制台 + 单二进制内嵌前端与契约 Schema）：插件热加载与校验、七阶段编排、幂等与续跑、实时日志、RBAC、凭据加密、全量命令审计与日志保留、Prometheus 指标与成功率/慢步骤面板、写操作审计、失败现场快照与健康校验；**14 个插件随发布包分发**（13 个中间件/运行时 + 1 个系统基线，二进制 + `plugins/` 目录），契约已转正 `mwdeploy.io/v1`，并在 Docker 真实 SSH 目标机下全部部署成功（含端口占用/断网/磁盘满/进程中断四类故障演练与断点续跑）。交付支持 systemd 托管、平台/插件分包与离线全量包。凭据轮换、RPM/DEB 打包未纳入本期范围。
 
 ---
 
@@ -18,7 +18,7 @@
 | 后端 | Go 1.23 + Gin + GORM + SQLite（默认）/ MySQL |
 | 前端 | React 18 + TypeScript + Ant Design 5 + xterm.js |
 | 推送 | WebSocket 实时日志与状态，DB 为权威源 |
-| 交付 | 单二进制（内嵌前端），无外部依赖 |
+| 交付 | 单二进制（内嵌前端与契约 Schema），无外部依赖；支持平台/插件分包、离线全量包与 systemd 托管 |
 
 ```mermaid
 flowchart LR
@@ -81,6 +81,10 @@ cd web && npm install && npm run dev
 ./build.ps1 -Target linux-amd64
 # 仅构建后端（复用已内嵌前端）
 ./build.ps1 -SkipWeb
+# 打包：一体化 / 平台与插件分包 / 离线全量包（含全部安装包、SHA256SUMS）
+./build.ps1 -Package
+./build.ps1 -PackagePlatform -PackagePlugins
+./build.ps1 -PackageOffline
 # 清理构建产物（保留 web/node_modules）
 ./build.ps1 -Clean
 # 一键构建（Linux/macOS）
@@ -105,6 +109,7 @@ go run ./cmd/mwdeploy plugin validate ./examples/plugins/redis
 | [docs/04-data-model-api.md](docs/04-data-model-api.md) | 12 张表结构、REST API、WebSocket 协议、控制台页面与表单渲染规范 | 前后端 |
 | [docs/05-deploy-workflows.md](docs/05-deploy-workflows.md) | Redis 哨兵与 MySQL InnoDB Cluster 端到端流程、其余拓扑要点、故障处置 | 全员 |
 | [docs/06-roadmap-risk.md](docs/06-roadmap-risk.md) | 分阶段实施路线、14 项风险、关键取舍、扩展预留 | 负责人 |
+| [docs/07-install-guide.md](docs/07-install-guide.md) | 安装与运维手册：目录规划、systemd 托管、监控告警、备份恢复、升级与故障演练 | 运维 |
 
 **推荐阅读顺序**：`README → 01 → 02 → 05 → 示例插件 → 03/04（按角色）`。
 
@@ -113,22 +118,28 @@ go run ./cmd/mwdeploy plugin validate ./examples/plugins/redis
 ## 目录结构
 
 ```text
-deploy/
+.
 ├── cmd/mwdeploy/            # 服务入口 + plugin validate CLI
 ├── internal/
-│   ├── api/                 # 路由、中间件、处理器
-│   ├── service/             # 主机、凭据、插件、实例、任务用例
+│   ├── api/                 # 路由、中间件、处理器、审计
+│   ├── service/             # 主机、凭据、插件、实例、任务用例、保留策略
 │   ├── plugin/              # 清单解析、四层校验、注册表热加载
 │   ├── engine/              # Planner、Runner、动作执行、变量与表达式
 │   ├── executor/            # SSH/SFTP 执行器、facts 采集、假执行器
 │   ├── baseline/            # 10 个系统基线模块
 │   ├── template/            # 模板渲染与自定义函数
+│   ├── metrics/             # Prometheus 指标
 │   ├── store/               # GORM 模型与仓储
 │   ├── ws/                  # 事件总线与 WebSocket
 │   └── webfs/               # 内嵌前端静态资源
+├── schema/                  # 插件契约 JSON Schema（v1，内嵌进平台二进制）
+├── deploy/                  # systemd 单元、install.sh / uninstall.sh
 ├── web/                     # React + TS + AntD 控制台
-├── docs/                    # 设计文档（1–6）
+├── docs/                    # 设计文档（1–7，含安装与运维手册）
 ├── examples/plugins/        # 14 个插件包（打包时复制为发布包的 plugins/）
+├── test/
+│   ├── docker/              # Docker 容器端到端验证与故障快照验证
+│   └── drill/               # 故障演练脚本（断网/端口占用/磁盘满/中断）
 ├── config.example.yaml
 ├── Makefile / build.ps1
 └── README.md
@@ -264,14 +275,14 @@ topologies:
 
 ---
 
-## 后续计划
+## 里程碑（M1–M5 已全部完成）
 
-| 里程碑 | 内容 |
-| --- | --- |
-| M1 | 骨架：配置/DB/鉴权/主机/凭据/插件加载 + `plugin validate` CLI |
-| M2 | 引擎：Planner + Runner + SSH 执行器 + 实时日志（redis 单机闭环） |
-| M3 | 高可用闭环：角色分配、集群阶段、续跑、快照、健康校验 |
-| M4 | 十类中间件/运行时与系统基线插件全覆盖 + 失败注入测试 |
-| M5 | 生产就绪：审计、指标、打包、Linux 交叉编译、运维手册 |
+| 里程碑 | 内容 | 状态 |
+| --- | --- | --- |
+| M1 | 骨架：配置/DB/鉴权/主机/凭据/插件加载 + `plugin validate` CLI | ✅ |
+| M2 | 引擎：Planner + Runner + SSH 执行器 + 实时日志（redis 单机闭环） | ✅ |
+| M3 | 高可用闭环：角色分配、集群阶段、续跑、快照、健康校验 | ✅ |
+| M4 | 十类中间件/运行时与系统基线插件全覆盖 + 失败注入测试 | ✅（14 个插件，Docker 真实 SSH 目标机全量验证） |
+| M5 | 生产就绪：审计与日志保留、指标与可观测面板、分包与离线安装包、Linux 交叉编译、systemd 托管、运维手册与故障演练、契约转正 `v1` | ✅（凭据轮换、RPM/DEB 打包未纳入本期） |
 
-详见 [docs/06-roadmap-risk.md](docs/06-roadmap-risk.md)。
+后续演进（角色组、升级/回滚、Agent 模式）见 [docs/06-roadmap-risk.md](docs/06-roadmap-risk.md)。
