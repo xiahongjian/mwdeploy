@@ -30,19 +30,8 @@ platform:
   requiresPackages: [libaio, numactl, tar]
 
 software:
-  - version: "8.0.36"
-    default: true
-    source:
-      type: file
-      # 官方下载地址（安装包不入库，用 examples/plugins/download-packages.ps1 一键下载）
-      url: "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz"
-      file: "files/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz"
-      sha256: "ffd80e375834dd07e25cc3c7f03ae1950668ec606655c9cb2eafdfb7e37d6026"
-    install:
-      type: tarball
-      stripComponents: 1
-
   - version: "8.0.42"
+    default: true
     source:
       type: file
       # glibc 2.17 构建，兼容 CentOS 7

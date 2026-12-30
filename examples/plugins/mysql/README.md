@@ -1,6 +1,6 @@
 # MySQL 部署插件（示例）
 
-覆盖单机与 InnoDB Cluster（Group Replication + MySQL Router）两种拓扑，支持选择 8.0.36（默认）与 8.0.42（glibc 2.17，兼容 CentOS 7）两个服务端版本。
+覆盖单机与 InnoDB Cluster（Group Replication + MySQL Router）两种拓扑，服务端版本为 8.0.42（glibc 2.17，兼容 CentOS 7）。
 
 ## 拓扑
 
@@ -29,17 +29,16 @@ Router 为 `assign: colocated` 角色，由 `primary`/`secondary` 的 `alsoRuns`
 平台需要预先缓存以下文件（`upload` 的 `src` 使用 `artifacts://` 协议）：
 
 ```
-mysql/<version>/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz
 mysql/<version>/mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz
 mysql-shell/<version>/mysql-shell-8.0.36-linux-glibc2.28-x86_64.tar.gz
-mysql-router/<version>/mysql-router-8.0.36-linux-glibc2.28-x86_64.tar.xz
+mysql-router/<version>/mysql-router-8.0.42-linux-glibc2.28-x86_64.tar.xz
 ```
 
 也可将 `upload.src` 改为 `files/` 内置路径实现完全离线。
 
 ## 已知约束与风险
 
-- `mysql-shell` / `mysql-router` 仍使用 8.0.36 包；8.0.42 目前只提供服务端 tarball，集群拓扑如需完全同版本需补充对应 Router/Shell 包。
+- `mysql-shell` 默认采用 8.0.36 包（由 `mysqlShellVersion` 参数指定），`mysql-router` 版本跟随服务端版本（当前 8.0.42）；如需 Shell 与服务端完全同版本，需补充对应 Shell 包。
 - 示例为单主模式（`multiPrimary: false`）。多主需额外评估冲突检测与应用改造。
 - `clone` 恢复方式要求目标节点磁盘空间不小于源库；大库场景应评估网络与时间窗口。
 - Group Replication 对时间同步敏感，`baseline` 已强制 `chrony` 校验。

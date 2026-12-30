@@ -4,7 +4,7 @@ param(
 )
 
 # 校验插件安装包是否齐备，并准备 Docker 验证需要的 MySQL Shell / Router artifacts。
-# 不再自动改写 manifest 的 sha256 与 checksums.txt，避免本地损坏/替换的包误改仓库文件。
+# 不再自动改写 manifest 的 sha256 与 checksums.txt，避免本地替换的包误改仓库文件。
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $root
@@ -12,7 +12,6 @@ Set-Location $root
 $pkgs = @(
     @{ plugin = 'redis';         file = 'redis-6.2.6.tar.gz' },
     @{ plugin = 'nginx';         file = 'nginx-1.24.0.tar.gz' },
-    @{ plugin = 'mysql';         file = 'mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz'; note = '本地可能已截断，run.ps1 默认改用 8.0.42' },
     @{ plugin = 'mysql';         file = 'mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz' },
     @{ plugin = 'rabbitmq';      file = 'rabbitmq-server-generic-unix-4.2.9.tar.xz' },
     @{ plugin = 'rabbitmq';      file = 'erlang-27.3.4.11-1.el7.x86_64.rpm' },

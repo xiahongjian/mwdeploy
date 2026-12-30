@@ -118,7 +118,7 @@ $cases = @(
        params = @{ installDir = '/opt/redis'; password = 'Redis#2026' } },
     @{ name = 'nginx-ha'; plugin = 'nginx'; topology = 'ha'; group = 'ubuntu'; nodes = [Math]::Min(2, $ubuntuHosts.Count)
        params = @{ installDir = '/opt/nginx'; vrrpPassword = 'Vrrp#26'; vip = '127.0.0.100' } },
-    # 本地 mysql-8.0.36 安装包已损坏（34MB 截断），使用校验通过的 8.0.42 + 对应版本 router artifacts
+    # 服务端仅提供 8.0.42，搭配对应版本 router artifacts
     @{ name = 'mysql-innodbcluster'; plugin = 'mysql'; topology = 'innodbcluster'; group = 'ubuntu'; nodes = [Math]::Min(3, $ubuntuHosts.Count); softwareVersion = '8.0.42'
        params = @{ installDir = '/opt/mysql'; rootPassword = 'Mysql#2026Pass' } },
     @{ name = 'mysql-standalone'; plugin = 'mysql'; topology = 'standalone'; group = 'ubuntu'; nodes = 1; hostIndex = [Math]::Min(3, $ubuntuHosts.Count - 1); softwareVersion = '8.0.42'

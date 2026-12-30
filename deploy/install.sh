@@ -60,21 +60,29 @@ else
     echo "   发布包不含 plugins/，将使用 $CONFIG_DIR/config.yaml 中 plugins.dir 指定的外部插件目录"
 fi
 chown -R root:root "$PREFIX"
+install -d -m 0755 /usr/local/bin
 ln -sf "$PREFIX/$BIN_NAME" /usr/local/bin/mwdeploy
 
 echo "==> 安装配置"
 if [[ ! -f "$CONFIG_DIR/config.yaml" ]]; then
-    install -m 0640 -o root -g mwdeploy "$ROOT/config.example.yaml" "$CONFIG_DIR/config.yaml"
-    echo "   已生成 $CONFIG_DIR/config.yaml，请按需修改"
+    # 将示例配置中的相对 ./data 路径改写为服务可写的 STATE_DIR 绝对路径
+    # （systemd 单元启用 ProtectSystem=strict，仅 ReadWritePaths=/var/lib/mwdeploy 可写）
+    sed -e "s#\"./data/mwdeploy.db\"#\"$STATE_DIR/mwdeploy.db\"#" \
+        -e "s#\"./data/plugins\"#\"$STATE_DIR/plugins\"#" \
+        -e "s#\"./data/master.key\"#\"$STATE_DIR/master.key\"#" \
+        "$ROOT/config.example.yaml" > "$CONFIG_DIR/config.yaml"
+    chown root:mwdeploy "$CONFIG_DIR/config.yaml"
+    chmod 0640 "$CONFIG_DIR/config.yaml"
+    echo "   已生成 $CONFIG_DIR/config.yaml（数据路径指向 $STATE_DIR），请按需修改"
 else
     echo "   已存在 $CONFIG_DIR/config.yaml，保留不覆盖"
 fi
 
 if [[ -f "$UNIT_SRC" ]]; then
     echo "==> 安装 systemd 单元"
-    # 单元中的路径与默认 PREFIX / CONFIG_DIR 一致；自定义路径需自行调整单元
-    if [[ "$PREFIX" != "/opt/mwdeploy" || "$CONFIG_DIR" != "/etc/mwdeploy" ]]; then
-        echo "   注意：自定义 --prefix/--config-dir 时需同步修改 $UNIT_NAME 中的 ExecStart" >&2
+    # 单元中的路径与默认 PREFIX / CONFIG_DIR / STATE_DIR 一致；自定义路径需自行调整单元
+    if [[ "$PREFIX" != "/opt/mwdeploy" || "$CONFIG_DIR" != "/etc/mwdeploy" || "$STATE_DIR" != "/var/lib/mwdeploy" ]]; then
+        echo "   注意：自定义 --prefix/--config-dir/--state-dir 时需同步修改 $UNIT_NAME 中的 ExecStart、WorkingDirectory 与 ReadWritePaths" >&2
     fi
     install -m 0644 "$UNIT_SRC" "$UNIT_DST"
     if [[ "$SKIP_SERVICE" -eq 0 ]] && command -v systemctl >/dev/null 2>&1; then

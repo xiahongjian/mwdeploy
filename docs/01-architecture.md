@@ -538,7 +538,7 @@ type Result struct {
 | 项 | 设计 |
 | --- | --- |
 | 存储 | `credentials.secret_enc` 字段，AES-256-GCM，`nonce` 随机 12B，AAD = `credentialID` |
-| 主密钥 | 环境变量 `MWDEPLOY_MASTER_KEY`（base64 32B）优先；否则读 `/etc/mwdeploy/master.key`（0600，启动时校验权限） |
+| 主密钥 | 环境变量 `MWDEPLOY_MASTER_KEY`（base64 32B）优先；否则读 `security.masterKeyFile`（安装后为 `/var/lib/mwdeploy/master.key`，0600，首次启动自动生成） |
 | 使用 | 仅在建立 SSH 连接时解密到内存，不落日志、不返回前端（API 只返回 `hasSecret: true`） |
 | 轮换 | 预留 `key_id` 字段，支持多密钥解密 + 后台重加密 |
 | 传输 | 平台 → 目标机使用 SSH 通道；下发配置文件中的密码通过 `template` 渲染后立即 `chmod 600` |
@@ -636,7 +636,7 @@ type Result struct {
 ```
 /usr/local/bin/mwdeploy
 /etc/mwdeploy/config.yaml          # 主配置
-/etc/mwdeploy/master.key           # 主密钥（0600，可选）
+/var/lib/mwdeploy/master.key        # 主密钥（0600，可选）
 /var/lib/mwdeploy/mwdeploy.db      # SQLite（默认）
 /var/lib/mwdeploy/plugins/         # 插件目录
 /var/lib/mwdeploy/artifacts/       # 安装包缓存（可选）

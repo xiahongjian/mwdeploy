@@ -58,7 +58,7 @@ Windows 宿主机 ──HTTP 127.0.0.1:18141──► mw-platform 容器（Ubunt
 | os-baseline | os-baseline | hosts 3 台 | — | 容器内 selinux/firewalld/swap 为 `not_applicable` |
 | redis-sentinel | redis | sentinel 3 台 | 6.2.6 | 源码编译；哨兵命令不带 `-a`（哨兵未设密码） |
 | nginx-ha | nginx | ha 2 台（VIP 127.0.0.100） | 1.24.0 | 源码编译；keepalived 已预装进镜像 |
-| mysql-innodbcluster | mysql | innodbcluster 3 台 | 8.0.42 | 本地 8.0.36 包已截断；artifacts: shell 8.0.36 + router 8.0.42 |
+| mysql-innodbcluster | mysql | innodbcluster 3 台 | 8.0.42 | artifacts: shell 8.0.36 + router 8.0.42 |
 | mysql-standalone | mysql | standalone 1 台（target-4） | 8.0.42 | 作为 nacos/xxl-job 的外部 MySQL |
 | elasticsearch-cluster | elasticsearch | cluster 3 台 | 6.8.12 | 系统 JDK 11；heap 512m；各节点并行启动 |
 | rabbitmq-cluster | rabbitmq | cluster 3 台 | 4.2.9 | Erlang 27.3.4.11 deb 归档（Ubuntu 22.04 源） |
@@ -75,5 +75,4 @@ Windows 宿主机 ──HTTP 127.0.0.1:18141──► mw-platform 容器（Ubunt
 - 镜像基于 Ubuntu 22.04：`selinux`、`firewalld`、`swap` 模块在容器内多为 `not_applicable`，只能验证「不报错」，无法验证真实生效。
 - `systemd` 依赖容器以 `--privileged` 运行（Ubuntu 镜像镜像内已启用 sshd）。
 - **EL7 / RabbitMQ**：RabbitMQ 插件 precheck 强制 RHEL/CentOS 7 且使用 el7 Erlang RPM。EL7 的 systemd 219 不支持 cgroup v2，在当前 Docker Desktop（WSL2，cgroup v2 统一层级）中容器 PID 1 无法初始化（无 D-Bus、sshd 不会启动），即使 `--privileged --cgroupns=host --security-opt seccomp=unconfined` 也不行。若需在 Docker 验证 RabbitMQ，需要扩展插件支持 RHEL 8/9 并替换 el8/el9 Erlang RPM 后使用 Rocky/Alma 8/9 目标镜像。
-- 本地 `mysql-8.0.36` 安装包为 34MB 截断文件（manifest 仍记录原 sha256），验证使用完整且摘要匹配的 `8.0.42` 版本。
 - MySQL 集群完整停止后再部署需要人工 `dba.rebootClusterFromCompleteOutage()`（插件未覆盖该恢复路径），验证脚本在全新数据目录上部署。

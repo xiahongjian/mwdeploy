@@ -8,6 +8,7 @@ Wants=network-online.target
 Type=simple
 User=mwdeploy
 Group=mwdeploy
+WorkingDirectory=/var/lib/mwdeploy
 ExecStart=/opt/mwdeploy/mwdeploy --config /etc/mwdeploy/config.yaml
 Restart=on-failure
 RestartSec=5

@@ -82,7 +82,7 @@ stateDiagram-v2
 
 | 场景 | 行为 |
 | --- | --- |
-| 首次启动无主密钥 | 生成 32B 随机密钥写入 `/etc/mwdeploy/master.key`（0600），日志告警提示自行备份 |
+| 首次启动无主密钥 | 生成 32B 随机密钥写入 `security.masterKeyFile`（安装后为 `/var/lib/mwdeploy/master.key`，0600），日志告警提示自行备份 |
 | 主密钥丢失 | 所有凭据不可用，需重新录入；文档不提供绕过方案 |
 | 轮换 | 新密钥写入 `key_id`，后台任务解密旧密文并重加密，全部完成后切换默认 key |
 | API 返回 | 永不返回 secret；仅 `hasSecret: true`、`fingerprint` |

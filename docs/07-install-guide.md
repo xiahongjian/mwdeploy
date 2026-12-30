@@ -23,8 +23,8 @@
 ├── mwdeploy                     # 可执行文件
 └── plugins/                     # 随包插件（必须与可执行文件同级）
 /usr/local/bin/mwdeploy          # 指向 /opt/mwdeploy/mwdeploy 的软链
-/etc/mwdeploy/config.yaml        # 配置
-/etc/mwdeploy/master.key         # 主密钥（0600，首次启动自动生成）
+/etc/mwdeploy/config.yaml        # 配置（只读，install.sh 已将数据路径指向 STATE_DIR）
+/var/lib/mwdeploy/master.key     # 主密钥（0600，首次启动自动生成）
 /var/lib/mwdeploy/mwdeploy.db    # SQLite 数据库
 /var/lib/mwdeploy/plugins/       # 自定义插件目录（可覆盖随包版本）
 /var/lib/mwdeploy/artifacts/     # 安装包缓存（可选）
@@ -78,7 +78,7 @@ sudo vi /etc/mwdeploy/config.yaml
 | `plugins.trust.publicKeyFile` | 团队公钥路径 | 配合 `mwdeploy plugin sign` 使用 |
 | `executor.mode` | `ssh` | `fake` 仅用于演示 |
 | `executor.maxParallelHosts` | 20（默认）| 目标机 `sshd` 的 `MaxStartups` 通常为 10:30:100 |
-| `security.masterKeyFile` | `/etc/mwdeploy/master.key` | 必须备份 |
+| `security.masterKeyFile` | `/var/lib/mwdeploy/master.key` | 必须备份 |
 
 主密钥可用环境变量替代：
 
@@ -105,6 +105,7 @@ Wants=network-online.target
 Type=simple
 User=mwdeploy
 Group=mwdeploy
+WorkingDirectory=/var/lib/mwdeploy
 ExecStart=/opt/mwdeploy/mwdeploy --config /etc/mwdeploy/config.yaml
 Restart=on-failure
 RestartSec=5
@@ -199,7 +200,7 @@ mwdeploy plugin sign ./redis --key ~/.mwdeploy/plugin.key
 | 对象 | 方法 |
 | --- | --- |
 | 元数据库 | `sqlite3 /var/lib/mwdeploy/mwdeploy.db ".backup '/backup/mwdeploy-$(date +%F).db'"`（运行中也可安全备份） |
-| 主密钥 | 单独离线保存 `/etc/mwdeploy/master.key`，与数据库分开存放 |
+| 主密钥 | 单独离线保存 `/var/lib/mwdeploy/master.key`，与数据库分开存放 |
 | 插件目录 | 直接打包 `plugins/`（纯文本，体积极小） |
 | 配置 | 纳入配置管理（Ansible/Git） |
 
@@ -236,7 +237,7 @@ mwdeploy plugin sign ./redis --key ~/.mwdeploy/plugin.key
 ```bash
 # 1. 备份
 sqlite3 /var/lib/mwdeploy/mwdeploy.db ".backup '/backup/mwdeploy-pre-upgrade.db'"
-cp /etc/mwdeploy/master.key /backup/
+cp /var/lib/mwdeploy/master.key /backup/
 
 # 2. 替换二进制与插件（插件不随二进制更新，必须同步替换 plugins/；install.sh 可直接用于升级）
 sudo unzip mwdeploy-<version>-linux-amd64.zip -d /tmp

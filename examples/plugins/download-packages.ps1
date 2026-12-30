@@ -37,9 +37,6 @@ $pkgs = @(
     @{ Plugin='rabbitmq';     File='files/rabbitmq-server-generic-unix-4.2.9.tar.xz';
        Url='https://github.com/rabbitmq/rabbitmq-server/releases/download/v4.2.9/rabbitmq-server-generic-unix-4.2.9.tar.xz';
        Sha='974df01a83a5c26843925827981603e2f955ba7f38236a7b3f9142e182ad8083' },
-    @{ Plugin='mysql';        File='files/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz';
-       Url='https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.36-linux-glibc2.28-x86_64.tar.xz';
-       Sha='ffd80e375834dd07e25cc3c7f03ae1950668ec606655c9cb2eafdfb7e37d6026' },
     @{ Plugin='mysql';        File='files/mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz';
        Url='https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-8.0.42-linux-glibc2.17-x86_64.tar.xz';
        Sha='de93b2d48adb33434fe5f6658f99a9f2a8b75345b802cb1951f041ade0668603' },
