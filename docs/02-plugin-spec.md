@@ -157,7 +157,7 @@ metadata:
 
 ```yaml
 platform:
-  compat: ">=0.1.0 <1.0.0"         # 必填，平台版本区间（SemVer 约束语法）
+  compat: ">=0.1.0 <2.0.0"         # 必填，平台版本区间（SemVer 约束语法）
   os:                               # 必填，支持的 OS 家族与版本
     - family: rhel
       versions: ["8", "9"]
@@ -1009,7 +1009,7 @@ metadata:
   category: other
   description: 用于学习规范的最小插件
 platform:
-  compat: ">=0.1.0 <1.0.0"
+  compat: ">=0.1.0 <2.0.0"
   os:
     - {family: rhel, versions: ["8", "9"]}
   arch: [amd64]

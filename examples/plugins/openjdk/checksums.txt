@@ -1,6 +1,6 @@
 aadc35414317a23db3827b284a5865fd74ec662f26c1f94f200136d9fc9248e3  files/microsoft-jdk-11.0.33.1-linux-x64.tar.gz
 52e7079430dfb8fd1954c62c1edca4218dea1fdd54569a633f0da0bebeac9292  files/microsoft-jdk-11.0.33.1-linux-x64.tar.gz.sha256sum.txt
-d7f6692142000ae242fe47c5cf619bf6d337c43c40c6be71c2907bbd09a95f17  manifest.yaml
+1175ea248d978cbbf2225b8bbd626684c1137cccddcd1692cd661e75ba3dbb32  manifest.yaml
 4acabff101f4aadf992b6a78984d2a7ffc5e6331f54feadbf0b3db0af5300bb9  README.md
 7a55df81732185da799e269ccfa5c7aa7c347469e741af88210bcf1c37b6e07e  schema/params.json
 fd5241a4648252cf2bd7e966a386002d17ba65fb417be54c22781f8d45715b32  steps/baseline.yaml

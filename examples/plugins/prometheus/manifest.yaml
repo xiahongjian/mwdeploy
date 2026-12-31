@@ -16,7 +16,7 @@ metadata:
   tags: [monitoring, metrics, tsdb]
 
 platform:
-  compat: ">=0.1.0 <1.0.0"
+  compat: ">=0.1.0 <2.0.0"
   os:
     - family: rhel
       versions: ["7", "8", "9"]
