@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 920" width="1440" height="920" role="img" aria-labelledby="fig2-title fig2-desc">
+  <title id="fig2-title">依赖关系与首次安装顺序</title>
+  <desc id="fig2-desc">系统基线先经审批。OpenJDK 是 Elasticsearch、Logstash、Nacos 和 XXL-JOB 的 JDK 前置；MySQL 是 Nacos 与 XXL-JOB 的数据库前置；Elasticsearch 是 Logstash 的运行期目标。Node Exporter、Prometheus、Grafana 之间需要部署后手工配置。Nginx、Redis、RabbitMQ、MinIO 无硬前置。</desc>
+  <defs>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1E40AF"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#B45309"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0F766E"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6D28D9"/>
+    </marker>
+  </defs>
+  <style>
+    svg { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', Arial, sans-serif; }
+    .title { font-size: 30px; font-weight: 700; fill: #0F172A; }
+    .subtitle { font-size: 15px; fill: #475569; }
+    .panelTitle { font-size: 15px; font-weight: 700; }
+    .nodeTitle { font-size: 14px; font-weight: 700; fill: #0F172A; }
+    .nodeBody { font-size: 11.5px; fill: #475569; }
+    .small { font-size: 12px; fill: #475569; }
+    .muted { font-size: 11.5px; fill: #64748B; }
+    .tiny { font-size: 11px; fill: #64748B; }
+    .pill { font-size: 12.5px; font-weight: 600; fill: #1E3A8A; text-anchor: middle; }
+    .chip { font-size: 13px; font-weight: 600; fill: #1E293B; text-anchor: middle; }
+  </style>
+
+  <rect width="1440" height="920" fill="#F8FAFC"/>
+
+  <text x="56" y="52" class="title">依赖关系与首次安装顺序</text>
+  <text x="56" y="82" class="subtitle">章节按指定顺序讲解；第一次部署时，先满足下面的硬前置，再按依赖推进。</text>
+
+  <!-- 推荐首次安装路径 -->
+  <rect x="56" y="106" width="1328" height="86" rx="14" fill="#EEF2FF" stroke="#C7D2FE"/>
+  <text x="78" y="130" style="font-size:13px;font-weight:700;fill:#1E40AF;">推荐首次安装路径（箭头仅表示先后；前置满足后可结合变更窗口调整）</text>
+
+  <rect x="166" y="142" width="88" height="32" rx="9" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="210" y="163" class="pill">系统基线</text>
+  <path d="M260 158 H304" stroke="#4F46E5" stroke-width="2.2" fill="none" marker-end="url(#arrowPurple)"/>
+
+  <rect x="310" y="142" width="92" height="32" rx="9" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="356" y="163" class="pill">OpenJDK</text>
+  <path d="M408 158 H452" stroke="#4F46E5" stroke-width="2.2" fill="none" marker-end="url(#arrowPurple)"/>
+
+  <rect x="458" y="142" width="76" height="32" rx="9" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="496" y="163" class="pill">MySQL</text>
+  <path d="M540 158 H584" stroke="#4F46E5" stroke-width="2.2" fill="none" marker-end="url(#arrowPurple)"/>
+
+  <rect x="590" y="142" width="112" height="32" rx="9" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="646" y="163" class="pill">Elasticsearch</text>
+  <path d="M708 158 H752" stroke="#4F46E5" stroke-width="2.2" fill="none" marker-end="url(#arrowPurple)"/>
+
+  <rect x="758" y="142" width="86" height="32" rx="9" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="801" y="163" class="pill">Logstash</text>
+  <path d="M850 158 H894" stroke="#4F46E5" stroke-width="2.2" fill="none" marker-end="url(#arrowPurple)"/>
+
+  <rect x="900" y="142" width="128" height="32" rx="9" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="964" y="163" class="pill">Nacos / XXL-JOB</text>
+  <path d="M1034 158 H1078" stroke="#4F46E5" stroke-width="2.2" fill="none" marker-end="url(#arrowPurple)"/>
+
+  <rect x="1084" y="142" width="190" height="32" rx="9" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="1179" y="163" class="pill">其余组件（含观测链）</text>
+
+  <!-- 硬前置 -->
+  <rect x="56" y="214" width="850" height="492" rx="16" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="80" y="246" class="panelTitle" style="fill:#1E40AF;">硬前置：不满足就不要开始</text>
+  <text x="80" y="266" class="tiny">实线：蓝线 = JDK 前置　橙线 = MySQL 前置　灰绿线 = 运行期配置</text>
+  <text x="742" y="266" class="tiny">所有插件部署前：基线已审批</text>
+
+  <!-- 节点 -->
+  <rect x="86" y="292" width="194" height="74" rx="11" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.5"/>
+  <rect x="86" y="292" width="6" height="74" rx="3" fill="#1E40AF"/>
+  <text x="104" y="320" class="nodeTitle">OpenJDK</text>
+  <text x="104" y="339" class="nodeBody">Microsoft Build JDK 11（x64）</text>
+  <text x="104" y="355" class="nodeBody">ES / Logstash / Nacos / XXL 前置</text>
+
+  <rect x="86" y="468" width="194" height="74" rx="11" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.5"/>
+  <rect x="86" y="468" width="6" height="74" rx="3" fill="#B45309"/>
+  <text x="104" y="496" class="nodeTitle">MySQL</text>
+  <text x="104" y="515" class="nodeBody">服务端 8.0 · 单机无高可用</text>
+  <text x="104" y="531" class="nodeBody">先建应用专用库与最小权限账号</text>
+
+  <rect x="420" y="284" width="204" height="74" rx="11" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="436" y="310" class="nodeTitle">Elasticsearch</text>
+  <text x="436" y="329" class="nodeBody">单节点 · 9200 / 9300</text>
+  <text x="436" y="345" class="nodeBody">依赖 JDK 8/11</text>
+
+  <rect x="700" y="284" width="184" height="74" rx="11" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="716" y="310" class="nodeTitle">Logstash</text>
+  <text x="716" y="329" class="nodeBody">单节点 · 9600 API</text>
+  <text x="716" y="345" class="nodeBody">依赖 JDK 8/11 与 ES</text>
+
+  <rect x="420" y="438" width="204" height="74" rx="11" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="436" y="464" class="nodeTitle">Nacos</text>
+  <text x="436" y="483" class="nodeBody">单节点 · 8848 / 9848</text>
+  <text x="436" y="499" class="nodeBody">依赖 JDK、MySQL 5.7+</text>
+
+  <rect x="420" y="558" width="204" height="74" rx="11" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="436" y="584" class="nodeTitle">XXL-JOB Admin</text>
+  <text x="436" y="603" class="nodeBody">单节点 · 18080 /xxl-job-admin</text>
+  <text x="436" y="619" class="nodeBody">依赖 JDK、MySQL、初始化账号</text>
+
+  <!-- 蓝线：JDK 前置 -->
+  <path d="M280 304 H420" stroke="#1E40AF" stroke-width="2" fill="none" marker-end="url(#arrowBlue)"/>
+  <text x="350" y="296" text-anchor="middle" style="font-size:10.5px;fill:#1E40AF;">JDK</text>
+  <path d="M280 340 H350 V462 H420" stroke="#1E40AF" stroke-width="2" fill="none" marker-end="url(#arrowBlue)"/>
+  <path d="M280 354 H368 V582 H420" stroke="#1E40AF" stroke-width="2" fill="none" marker-end="url(#arrowBlue)"/>
+
+  <!-- 橙线：MySQL 前置 -->
+  <path d="M280 486 H420" stroke="#B45309" stroke-width="2" fill="none" marker-end="url(#arrowAmber)"/>
+  <path d="M280 512 H336 V592 H420" stroke="#B45309" stroke-width="2" fill="none" marker-end="url(#arrowAmber)"/>
+
+  <!-- 运行期配置 -->
+  <path d="M624 314 H700" stroke="#0F766E" stroke-width="2" fill="none" marker-end="url(#arrowTeal)"/>
+  <text x="662" y="304" text-anchor="middle" style="font-size:10.5px;fill:#0F766E;">esHosts</text>
+
+  <text x="80" y="678" class="tiny">OpenJDK 安装时保留 linkCommands=true，确保 ES/Logstash 的 java 探测与 Nacos/XXL 的 javaBin 有可用路径。</text>
+  <text x="80" y="696" class="tiny">Logstash 同时需要 Java 8/11 和可达的 Elasticsearch；它的预检不会替你先装好二者。</text>
+
+  <!-- 手工集成 -->
+  <rect x="930" y="214" width="454" height="492" rx="16" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="956" y="246" class="panelTitle" style="fill:#6D28D9;">手工集成：装好不等于已接通</text>
+  <text x="956" y="266" class="tiny">虚线：部署后需登录产品手工配置，不是自动集成。</text>
+
+  <rect x="974" y="282" width="366" height="62" rx="11" fill="#FAF5FF" stroke="#D8B4FE" stroke-width="1.4"/>
+  <text x="992" y="307" class="nodeTitle">Node Exporter</text>
+  <text x="992" y="326" class="nodeBody">单机 / 批量 · 默认 :9100 · 无认证</text>
+
+  <path d="M1157 344 V404" stroke="#6D28D9" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrowPurple)"/>
+  <text x="1172" y="370" style="font-size:11.5px;fill:#6D28D9;">手工添加抓取目标</text>
+  <text x="1172" y="386" style="font-size:11.5px;fill:#6D28D9;">或修改 extraScrapeConfigs</text>
+
+  <rect x="974" y="406" width="366" height="62" rx="11" fill="#FAF5FF" stroke="#D8B4FE" stroke-width="1.4"/>
+  <text x="992" y="431" class="nodeTitle">Prometheus</text>
+  <text x="992" y="450" class="nodeBody">单机 · 默认 :9090 · 默认只抓取自身</text>
+
+  <path d="M1157 468 V528" stroke="#6D28D9" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrowPurple)"/>
+  <text x="1172" y="502" style="font-size:11.5px;fill:#6D28D9;">手工添加 Prometheus 数据源与面板</text>
+
+  <rect x="974" y="530" width="366" height="62" rx="11" fill="#FAF5FF" stroke="#D8B4FE" stroke-width="1.4"/>
+  <text x="992" y="555" class="nodeTitle">Grafana</text>
+  <text x="992" y="574" class="nodeBody">单机 · 默认 :3000 · 数据存本地 SQLite</text>
+
+  <text x="956" y="630" class="tiny">Node Exporter：装好后不会自动出现在 Prometheus 的抓取目标里。</text>
+  <text x="956" y="650" class="tiny">Grafana：不会自动创建数据源或业务面板；管理员密码在首次初始化时生效。</text>
+  <text x="956" y="670" class="tiny">三条属于观测链路，可以独立部署；若不接入，不影响其他组件的单机部署。</text>
+
+  <!-- 无硬前置 -->
+  <rect x="56" y="724" width="1328" height="148" rx="16" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="80" y="754" class="panelTitle" style="fill:#334155;">无硬前置：可按变更窗口安排</text>
+  <text x="1338" y="754" text-anchor="end" class="tiny">端口为默认值，详见附录；RabbitMQ 的 OS 限制仍须先核对</text>
+
+  <rect x="80" y="778" width="296" height="46" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="228" y="806" class="chip">Nginx · 80（无内置 TLS）</text>
+  <rect x="398" y="778" width="296" height="46" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="546" y="806" class="chip">Redis · 6379</text>
+  <rect x="716" y="778" width="296" height="46" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="864" y="806" class="chip">RabbitMQ · 5672 / 15672</text>
+  <rect x="1034" y="778" width="306" height="46" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="1187" y="806" class="chip">MinIO · 9000 / 9001</text>
+
+  <text x="80" y="852" class="tiny">观测三件套在右上展示：若不做集成，也可按单机分别部署。上述组件不要求先安装数据库、JDK 或其他中间件。</text>
+
+  <text x="56" y="902" style="font-size:12px;fill:#64748B;">本文第 4 章按指定顺序介绍；真正首次安装请按本图先完成前置。端口、默认值与完整条件以各插件章节和附录为准。</text>
+</svg>

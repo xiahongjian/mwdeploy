@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 840" width="1440" height="840" role="img" aria-labelledby="fig3-title fig3-desc">
+  <title id="fig3-title">部署失败时的处理路径</title>
+  <desc id="fig3-desc">任务失败后先读错误并保留现场，再修根因，之后续跑失败节点并重新验收；仍失败则回到读错误。平台没有自动回滚和中间件卸载；强制部署、健康校验、取消任务和删除实例都不能替代修复。</desc>
+  <defs>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+    </marker>
+  </defs>
+  <style>
+    svg { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', Arial, sans-serif; }
+    .title { font-size: 30px; font-weight: 700; fill: #0F172A; }
+    .subtitle { font-size: 15px; fill: #475569; }
+    .cardTitle { font-size: 15px; font-weight: 700; fill: #0F172A; }
+    .body { font-size: 12px; fill: #334155; }
+    .small { font-size: 11.5px; fill: #475569; }
+    .muted { font-size: 11.5px; fill: #64748B; }
+    .miniTitle { font-size: 13px; font-weight: 700; fill: #0F172A; }
+  </style>
+
+  <rect width="1440" height="840" fill="#F8FAFC"/>
+  <text x="56" y="52" class="title">部署失败时怎么处理</text>
+  <text x="56" y="82" class="subtitle">先定位并保留现场，再修复根因；平台只支持续跑，不会自动回滚或卸载。</text>
+
+  <!-- 左侧主路径 -->
+  <rect x="56" y="112" width="520" height="134" rx="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <circle cx="90" cy="150" r="17" fill="#FEE2E2"/>
+  <text x="90" y="156" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#B91C1C;">1</text>
+  <text x="118" y="155" class="cardTitle">读错误：先保留现场</text>
+  <text x="82" y="187" class="body">任务顶部错误码 / 错误信息 + 步骤表展开的错误详情</text>
+  <text x="82" y="209" class="body">失败现场变更清单：文件、目录、服务、配置</text>
+  <text x="82" y="231" class="body">任务日志与失败步骤；需要时先下载留档</text>
+
+  <path d="M316 246 V268" stroke="#64748B" stroke-width="1.8" fill="none" marker-end="url(#arrowSlate)"/>
+
+  <rect x="56" y="268" width="520" height="158" rx="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <circle cx="90" cy="306" r="17" fill="#FEF3C7"/>
+  <text x="90" y="312" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#B45309;">2</text>
+  <text x="118" y="311" class="cardTitle">修根因：不要把重跑当修复</text>
+  <text x="82" y="343" class="body">端口占用、依赖 / 仓库、磁盘 / 内存、权限、SSH / 网络</text>
+  <text x="82" y="365" class="body">JDK、数据库账号与连通性、Elasticsearch 可达性</text>
+  <text x="82" y="387" class="body">修复后确认受影响服务状态；必要时先快照再人工回退</text>
+  <text x="82" y="409" class="body" style="font-weight:700;fill:#B91C1C;">平台没有自动回滚，也没有中间件卸载按钮</text>
+
+  <path d="M316 426 V448" stroke="#64748B" stroke-width="1.8" fill="none" marker-end="url(#arrowSlate)"/>
+
+  <rect x="56" y="448" width="520" height="138" rx="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <circle cx="90" cy="486" r="17" fill="#DBEAFE"/>
+  <text x="90" y="492" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#1E40AF;">3</text>
+  <text x="118" y="491" class="cardTitle">续跑：从失败点继续</text>
+  <text x="82" y="523" class="body">任务详情 → 续跑失败节点；会创建新的续跑任务</text>
+  <text x="82" y="545" class="body">已完成步骤按幂等检查跳过，或沿用续跑点之前的结果</text>
+  <text x="82" y="567" class="body">根因未修复前，不要用“强制部署”重跑全部动作</text>
+
+  <path d="M316 586 V608" stroke="#64748B" stroke-width="1.8" fill="none" marker-end="url(#arrowSlate)"/>
+
+  <rect x="56" y="608" width="520" height="146" rx="14" fill="#FFFFFF" stroke="#86EFAC" stroke-width="1.5"/>
+  <circle cx="90" cy="646" r="17" fill="#DCFCE7"/>
+  <text x="90" y="652" text-anchor="middle" style="font-size:14px;font-weight:700;fill:#15803D;">4</text>
+  <text x="118" y="651" class="cardTitle">再验收，必要时回到 ①</text>
+  <text x="82" y="684" class="body">任务成功 + 实例“已完成” + 健康校验通过</text>
+  <text x="82" y="706" class="body">再按对应插件章节核对端口、URL 或命令输出</text>
+  <text x="82" y="728" class="body">任务成功不等于业务已验收；仍失败就带着新错误回到 ①</text>
+
+  <!-- 仍失败循环 -->
+  <path d="M576 681 H610 V179 H576" stroke="#64748B" stroke-width="1.8" stroke-dasharray="6 5" fill="none" marker-end="url(#arrowSlate)"/>
+  <text transform="translate(628 430) rotate(-90)" text-anchor="middle" style="font-size:11.5px;fill:#475569;">仍失败 → 回到 ①</text>
+
+  <!-- 右侧：四个按钮 -->
+  <rect x="660" y="112" width="724" height="642" rx="16" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="686" y="146" style="font-size:17px;font-weight:700;fill:#0F172A;">四个按钮，不要用错</text>
+  <text x="686" y="168" class="small">它们是操作工具，不是失败后的万能重试。</text>
+
+  <!-- 开始部署 -->
+  <rect x="684" y="190" width="328" height="148" rx="12" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="704" y="219" style="font-size:14px;font-weight:700;fill:#1E40AF;">开始部署</text>
+  <text x="704" y="244" class="small">从实例详情发起一次新的部署任务。</text>
+  <text x="704" y="264" class="small">中断后的首选是任务页的“续跑失败节点”，</text>
+  <text x="704" y="284" class="small">可保留父子任务关系；重新部署也会按</text>
+  <text x="704" y="304" class="small">幂等检查跳过已完成步骤。</text>
+
+  <!-- 强制部署 -->
+  <rect x="1032" y="190" width="328" height="148" rx="12" fill="#FEF2F2" stroke="#FECACA"/>
+  <text x="1052" y="219" style="font-size:14px;font-weight:700;fill:#B91C1C;">强制部署</text>
+  <text x="1052" y="244" class="small">忽略所有步骤的幂等检查，重跑全部动作。</text>
+  <text x="1052" y="264" class="small">不是失败排障的第一步；只在确认要</text>
+  <text x="1052" y="284" class="small">全量重跑时使用。它会重复改动系统，</text>
+  <text x="1052" y="304" class="small">先确认变更影响与回退手段。</text>
+
+  <!-- 健康校验 -->
+  <rect x="684" y="350" width="328" height="148" rx="12" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="704" y="379" style="font-size:14px;font-weight:700;fill:#0F766E;">健康校验</text>
+  <text x="704" y="404" class="small">只执行健康校验（verify）阶段。</text>
+  <text x="704" y="424" class="small">不安装、不重装、不修复依赖，不能</text>
+  <text x="704" y="444" class="small">替代一次失败的部署。</text>
+  <text x="704" y="464" class="small">部署成功后可用它复核最近一次结果。</text>
+
+  <!-- 删除实例 -->
+  <rect x="1032" y="350" width="328" height="148" rx="12" fill="#FEF2F2" stroke="#FECACA"/>
+  <text x="1052" y="379" style="font-size:14px;font-weight:700;fill:#B91C1C;">删除实例</text>
+  <text x="1052" y="404" class="small">只删除平台记录，并一并删除历史任务</text>
+  <text x="1052" y="424" class="small">与日志；不会卸载目标机上的中间件。</text>
+  <text x="1052" y="444" class="small">需要保留证据、回查故障时不要删除；</text>
+  <text x="1052" y="464" class="small">先下载日志并留存失败现场再决定。</text>
+
+  <!-- 取消与边界 -->
+  <rect x="684" y="516" width="676" height="86" rx="12" fill="#FFFBEB" stroke="#FDE68A"/>
+  <text x="704" y="542" class="miniTitle">取消任务会怎样？</text>
+  <text x="704" y="563" class="small">只终止当前任务；已完成的文件、配置和服务变更不会自动回滚。</text>
+  <text x="704" y="583" class="small">需要回退时，按快照 / 备份人工处理，处理后再走一次验收。</text>
+
+  <rect x="684" y="616" width="676" height="116" rx="12" fill="#FEF2F2" stroke="#FECACA"/>
+  <text x="704" y="643" class="miniTitle" style="fill:#991B1B;">先记住平台边界</text>
+  <text x="704" y="666" class="small">没有自动回滚、没有整任务自动重试、没有中间件卸载按钮。</text>
+  <text x="704" y="686" class="small" style="font-weight:700;fill:#991B1B;">删除实例 ≠ 卸载　·　续跑 ≠ 回滚</text>
+  <text x="704" y="708" class="small">反复失败时，保留失败任务、日志和失败现场，再查插件章节与平台日志。</text>
+
+  <text x="56" y="804" style="font-size:12px;fill:#64748B;">具体插件的验证方法、依赖与注意事项见第 4 章对应小节；本图只说明通用的失败处理顺序。</text>
+</svg>

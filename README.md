@@ -110,8 +110,9 @@ go run ./cmd/mwdeploy plugin validate ./examples/plugins/redis
 | [docs/05-deploy-workflows.md](docs/05-deploy-workflows.md) | Redis 哨兵与 MySQL InnoDB Cluster 端到端流程、其余拓扑要点、故障处置 | 全员 |
 | [docs/06-roadmap-risk.md](docs/06-roadmap-risk.md) | 分阶段实施路线、14 项风险、关键取舍、扩展预留 | 负责人 |
 | [docs/07-install-guide.md](docs/07-install-guide.md) | 安装与运维手册：目录规划、systemd 托管、监控告警、备份恢复、升级与故障演练 | 运维 |
+| [docs/08-single-node-production-guide.md](docs/08-single-node-production-guide.md) | **生产环境单机中间件部署指南**：用控制台在一台生产服务器上安装 14 个内置插件，只讲单机拓扑；含界面截图、依赖顺序、完成判定与生产注意事项 | 运维 / 最终用户 |
 
-**推荐阅读顺序**：`README → 01 → 02 → 05 → 示例插件 → 03/04（按角色）`。
+**推荐阅读顺序**：`README → 01 → 02 → 05 → 示例插件 → 03/04（按角色）`；准备在生产主机部署内置中间件：`07 → 08`。
 
 ---
 

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 840" width="1440" height="840" role="img" aria-labelledby="fig1-title fig1-desc">
+  <title id="fig1-title">单机部署的作用范围</title>
+  <desc id="fig1-desc">操作者通过浏览器访问独立部署的 MWDeploy 平台，平台通过 SSH 和 SFTP 管理一台生产 Linux 服务器。目标机不安装 Agent，每个插件部署为一个单机实例；单机不等于高可用。</desc>
+  <defs>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <style>
+    svg { font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', Arial, sans-serif; }
+    .title { font-size: 30px; font-weight: 700; fill: #0F172A; }
+    .subtitle { font-size: 15px; fill: #475569; }
+    .h2 { font-size: 19px; font-weight: 700; fill: #0F172A; }
+    .h3 { font-size: 14px; font-weight: 700; fill: #1E293B; }
+    .body { font-size: 13px; fill: #334155; }
+    .small { font-size: 12px; fill: #475569; }
+    .muted { font-size: 12px; fill: #64748B; }
+    .white { fill: #FFFFFF; }
+    .chipText { font-size: 13.5px; font-weight: 600; fill: #1E293B; text-anchor: middle; }
+  </style>
+
+  <rect width="1440" height="840" fill="#F8FAFC"/>
+
+  <text x="56" y="56" class="title">单机部署的作用范围</text>
+  <text x="56" y="86" class="subtitle">平台独立部署，通过 SSH / SFTP 管理一台生产服务器；目标机不安装 Agent。</text>
+  <rect x="1184" y="34" width="200" height="34" rx="17" fill="#FFF7ED" stroke="#FED7AA"/>
+  <text x="1284" y="56" text-anchor="middle" style="font-size:13px;font-weight:700;fill:#9A3412;">单机拓扑 · 非高可用</text>
+
+  <!-- 操作者 / 浏览器 -->
+  <rect x="56" y="258" width="178" height="174" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="145" y="288" text-anchor="middle" class="small" style="font-weight:600;fill:#334155;">操作者</text>
+  <rect x="78" y="302" width="134" height="76" rx="8" fill="#F1F5FD" stroke="#1E40AF" stroke-width="1.5"/>
+  <rect x="88" y="313" width="42" height="7" rx="3.5" fill="#1E40AF" opacity="0.85"/>
+  <rect x="136" y="313" width="24" height="7" rx="3.5" fill="#93C5FD"/>
+  <rect x="166" y="313" width="16" height="7" rx="3.5" fill="#C7D2FE"/>
+  <rect x="88" y="332" width="114" height="28" rx="5" fill="#FFFFFF" stroke="#C7D2FE"/>
+  <path d="M99 346 H150 M99 353 H176" stroke="#93C5FD" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M145 378 V391 M128 391 H162" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+  <text x="145" y="414" text-anchor="middle" class="body" style="font-weight:600;">浏览器</text>
+  <text x="145" y="432" text-anchor="middle" class="muted">控制台操作与任务日志</text>
+
+  <path d="M238 344 H314" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrowSlate)"/>
+  <text x="252" y="328" class="muted">控制台访问</text>
+
+  <!-- MWDeploy 平台 -->
+  <rect x="320" y="206" width="270" height="282" rx="18" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect x="320" y="206" width="270" height="10" rx="5" fill="#1E40AF"/>
+  <rect x="340" y="230" width="72" height="24" rx="12" fill="#EEF2FF"/>
+  <text x="376" y="247" text-anchor="middle" style="font-size:11.5px;font-weight:700;fill:#1E40AF;">管理机</text>
+  <text x="340" y="280" class="h2">MWDeploy 平台</text>
+  <text x="340" y="301" class="muted">平台自身安装与加固见 docs/07</text>
+
+  <rect x="340" y="322" width="110" height="42" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="395" y="348" text-anchor="middle" class="body" style="font-weight:600;">控制台</text>
+  <rect x="460" y="322" width="110" height="42" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="515" y="348" text-anchor="middle" class="body" style="font-weight:600;">部署编排</text>
+  <rect x="340" y="376" width="110" height="42" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="395" y="402" text-anchor="middle" class="body" style="font-weight:600;">插件包</text>
+  <rect x="460" y="376" width="110" height="42" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="515" y="402" text-anchor="middle" class="body" style="font-weight:600;">任务与日志</text>
+  <text x="340" y="450" class="small">Agentless：只依赖目标机 SSH + sudo</text>
+  <text x="340" y="470" class="muted">元数据默认保存在平台本机 SQLite</text>
+
+  <!-- 管理通道 -->
+  <path d="M598 344 H704" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrowSlate)"/>
+  <text x="650" y="328" text-anchor="middle" class="small" style="font-weight:600;">SSH 22 / SFTP</text>
+  <text x="650" y="366" text-anchor="middle" class="muted">审批、执行、健康校验</text>
+
+  <!-- 目标主机 -->
+  <rect x="720" y="144" width="664" height="600" rx="18" fill="#FFFFFF" stroke="#64748B" stroke-width="1.7"/>
+  <rect x="720" y="144" width="664" height="10" rx="5" fill="#0F172A"/>
+  <text x="748" y="190" class="h2">一台生产 Linux 服务器</text>
+  <rect x="1248" y="166" width="110" height="28" rx="14" fill="#F1F5F9" stroke="#CBD5E1"/>
+  <text x="1303" y="185" text-anchor="middle" style="font-size:11.5px;font-weight:700;fill:#334155;">单机目标</text>
+  <text x="748" y="213" class="muted">OS 与 CPU 架构按各插件兼容表核对；多台主机不在本文范围</text>
+
+  <rect x="744" y="234" width="616" height="58" rx="10" fill="#FFF7ED" stroke="#FED7AA"/>
+  <text x="762" y="259" style="font-size:14px;font-weight:700;fill:#9A3412;">系统基线（主机基线，仅选 1 台）</text>
+  <text x="762" y="279" style="font-size:11.5px;fill:#9A3412;">前置审批：SELinux、防火墙、swap、内核参数等；默认值不是生产推荐值</text>
+
+  <text x="748" y="326" class="small" style="font-weight:700;fill:#334155;">单机中间件实例（每个实例只占 1 个节点）</text>
+
+  <g>
+    <rect x="744" y="340" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="840" y="365" class="chipText">Node Exporter</text>
+    <rect x="952" y="340" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1048" y="365" class="chipText">Prometheus</text>
+    <rect x="1160" y="340" width="200" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1260" y="365" class="chipText">Grafana</text>
+
+    <rect x="744" y="388" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="840" y="413" class="chipText">Elasticsearch</text>
+    <rect x="952" y="388" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1048" y="413" class="chipText">Logstash</text>
+    <rect x="1160" y="388" width="200" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1260" y="413" class="chipText">OpenJDK</text>
+
+    <rect x="744" y="436" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="840" y="461" class="chipText">Nginx</text>
+    <rect x="952" y="436" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1048" y="461" class="chipText">Redis</text>
+    <rect x="1160" y="436" width="200" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1260" y="461" class="chipText">MySQL</text>
+
+    <rect x="744" y="484" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="840" y="509" class="chipText">Nacos</text>
+    <rect x="952" y="484" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1048" y="509" class="chipText">XXL-JOB Admin</text>
+    <rect x="1160" y="484" width="200" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="1260" y="509" class="chipText">RabbitMQ</text>
+
+    <rect x="744" y="532" width="192" height="38" rx="9" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="840" y="557" class="chipText">MinIO</text>
+  </g>
+
+  <rect x="744" y="596" width="616" height="50" rx="10" fill="#FEF2F2" stroke="#FECACA"/>
+  <text x="762" y="618" style="font-size:13px;font-weight:700;fill:#991B1B;">单机 ≠ 高可用</text>
+  <text x="762" y="636" style="font-size:11.5px;fill:#991B1B;">节点故障会影响业务；需要主从、集群或 VIP 时，本文不适用。</text>
+  <text x="748" y="680" class="small">是否把全部插件共置在同一台主机：还需单独核对容量、OS/架构与安全策略，</text>
+  <text x="748" y="698" class="small">并把每项的最低资源要求当作“安装门槛”，而不是生产容量规划。</text>
+  <text x="748" y="722" class="muted">圆角框为单机实例；同一台主机可部署多个实例，但每个实例仍是一个节点。</text>
+
+  <!-- 范围条 -->
+  <rect x="56" y="766" width="1328" height="50" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="76" y="797" class="body"><tspan style="font-weight:700;fill:#0F172A;">本文范围：</tspan>已可用的平台 + 一台目标机上的单机部署　　<tspan style="font-weight:700;fill:#B91C1C;">不包含：</tspan>平台安装、集群/高可用、自动卸载/回滚、证书签发</text>
+</svg>
